@@ -1,0 +1,131 @@
+﻿<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Khám phá và so sánh combo nước uống kèm chỗ ngồi học tập tại HubPass.">
+  <title>Combo học tập &amp; làm việc | HubPass</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#"><span class="brand-mark" aria-hidden="true">H</span>Hub<span>Pass</span></a>
+      <nav aria-label="Điều hướng chính">
+        <a href="#combos">Khám phá combo</a>
+        <a href="#compare">So sánh</a>
+        <a href="#faq">Hỏi đáp</a>
+      </nav>
+      <button class="button outline" type="button" id="open-cart">Giỏ hàng <span id="cart-count">0</span></button>
+    </div>
+  </header>
+  <main>
+    <section class="hero wrap" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow">HUBPASS SMART STUDY HUB</p>
+        <h1 id="hero-title">Một chỗ ngồi.<br>Một ly nước.<br><em>Cả ngày tập trung.</em></h1>
+        <p>Chọn combo nước uống và chỗ ngồi chung cho một ngày học tập, làm việc theo nhịp của bạn.</p>
+        <div class="actions">
+          <a class="button primary" href="#combos">Khám phá combo</a>
+          <a class="button outline" href="#compare">So sánh combo</a>
+        </div>
+      </div>
+      <div class="hero-photo" role="img" aria-label="Không gian cà phê với bàn ghế và ánh sáng tự nhiên"></div>
+    </section>
+
+    <section class="wrap section" id="combos" aria-labelledby="combo-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">NƯỚC UỐNG + CHỖ NGỒI CHUNG</p>
+          <h2 id="combo-title">Chọn combo của bạn</h2>
+        </div>
+        <div class="filters" role="group" aria-label="Lọc theo số người">
+          <button type="button" data-filter="all" aria-pressed="true">Tất cả</button>
+          <button type="button" data-filter="1" aria-pressed="false">Một người</button>
+          <button type="button" data-filter="2" aria-pressed="false">Hai người</button>
+        </div>
+      </div>
+      <div class="cards" id="product-list">
+        <article class="card" data-product="focus" data-people="1" data-price="59000" data-drink="1 cà phê sữa" data-use="Học cá nhân, làm việc từ xa">
+          <div class="card-photo"><img src="https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&amp;fit=crop&amp;w=700&amp;q=80" alt="" loading="lazy"></div>
+          <div class="card-body">
+            <p>1 người · Dùng trong ngày</p>
+            <h3>Focus Pass</h3>
+            <p>1 cà phê sữa và 1 chỗ ngồi chung.</p>
+            <strong class="price">59.000 ₫</strong>
+          </div>
+          <div class="card-footer">
+            <button type="button" class="button primary" data-add="focus" aria-label="Thêm Focus Pass vào giỏ">Thêm vào giỏ</button>
+            <label><input type="checkbox" value="focus" aria-label="So sánh Focus Pass"> So sánh</label>
+          </div>
+        </article>
+        <article class="card" data-product="matcha" data-people="1" data-price="69000" data-drink="1 matcha latte" data-use="Đọc sách, ôn bài cá nhân">
+          <div class="card-photo"><img src="https://images.unsplash.com/photo-1515823064-d6e0c04616a7?auto=format&amp;fit=crop&amp;w=700&amp;q=80" alt="" loading="lazy"></div>
+          <div class="card-body">
+            <p>1 người · Dùng trong ngày</p>
+            <h3>Matcha Break</h3>
+            <p>1 matcha latte và 1 chỗ ngồi chung.</p>
+            <strong class="price">69.000 ₫</strong>
+          </div>
+          <div class="card-footer">
+            <button type="button" class="button primary" data-add="matcha" aria-label="Thêm Matcha Break vào giỏ">Thêm vào giỏ</button>
+            <label><input type="checkbox" value="matcha" aria-label="So sánh Matcha Break"> So sánh</label>
+          </div>
+        </article>
+        <article class="card" data-product="duo" data-people="2" data-price="119000" data-drink="2 đồ uống (cà phê sữa hoặc matcha latte)" data-use="Học cùng bạn, làm dự án đôi">
+          <div class="card-photo"><img src="https://images.unsplash.com/photo-1521017432531-fbd92d768814?auto=format&amp;fit=crop&amp;w=700&amp;q=80" alt="" loading="lazy"></div>
+          <div class="card-body">
+            <p>2 người · Dùng trong ngày</p>
+            <h3>Study Duo</h3>
+            <p>2 đồ uống (cà phê sữa hoặc matcha latte) và 2 chỗ ngồi chung.</p>
+            <strong class="price">119.000 ₫</strong>
+          </div>
+          <div class="card-footer">
+            <button type="button" class="button primary" data-add="duo" aria-label="Thêm Study Duo vào giỏ">Thêm vào giỏ</button>
+            <label><input type="checkbox" value="duo" aria-label="So sánh Study Duo"> So sánh</label>
+          </div>
+        </article>
+      </div>
+      <noscript>Bật JavaScript để lọc combo, so sánh và sử dụng giỏ hàng.</noscript>
+    </section>
+
+    <section id="compare" class="comparison section" aria-labelledby="compare-title">
+      <div class="wrap">
+        <p class="eyebrow">BẢNG QUYỀN LỢI</p>
+        <h2 id="compare-title">So sánh các combo</h2>
+        <p>Chọn từ hai combo trong danh sách để so sánh. Khi chưa chọn, bảng hiển thị tất cả combo.</p>
+        <p id="compare-status" role="status"></p>
+        <div id="compare-table" class="table-scroll" hidden tabindex="0" role="region" aria-label="Bảng so sánh combo"></div>
+      </div>
+    </section>
+
+    <section class="wrap section faq" id="faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">Hỏi đáp</h2>
+      <div>
+        <details><summary>Combo có giới hạn số giờ sử dụng không?</summary><p>Bạn có thể sử dụng chỗ ngồi chung trong suốt ngày đã chọn, trong giờ hoạt động và tùy sức chứa của HubPass.</p></details>
+        <details><summary>Combo có bao gồm phòng riêng không?</summary><p>Các combo trên trang áp dụng cho khu vực chỗ ngồi chung.</p></details>
+        <details><summary>Đơn demo có giữ chỗ hoặc thu tiền không?</summary><p>Đơn demo chỉ được tạo trên trình duyệt. Việc tạo đơn không giữ chỗ và không phát sinh thanh toán.</p></details>
+      </div>
+    </section>
+  </main>
+  <footer><div class="wrap footer-inner"><strong>HubPass</strong><span>Smart Study Hub</span></div></footer>
+
+  <dialog id="cart-dialog" aria-labelledby="cart-title">
+    <div class="dialog-heading">
+      <h2 id="cart-title">Giỏ hàng</h2>
+      <form method="dialog"><button class="button outline close" aria-label="Đóng giỏ hàng">×</button></form>
+    </div>
+    <div id="cart-items"></div>
+    <form id="order-form" hidden>
+      <div class="total"><strong>Tổng cộng</strong><strong id="cart-total"></strong></div>
+      <label for="visit-date">Ngày sử dụng dự kiến</label>
+      <input type="date" id="visit-date" required>
+      <p class="muted">Đơn demo không giữ chỗ và không thu tiền.</p>
+      <button class="button primary" type="submit">Tạo đơn demo</button>
+    </form>
+    <p id="order-result" role="status" hidden></p>
+  </dialog>
+  <div id="notification" class="notification" role="status" aria-live="polite"></div>
+</body>
+</html>
