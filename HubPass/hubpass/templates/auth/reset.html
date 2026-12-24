@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% from "macros.html" import csrf %}
+{% block title %}Đặt lại mật khẩu{% endblock %}
+{% block content %}<div class="container section"><div class="panel" style="max-width:440px;margin:auto"><h1 style="font-size:1.8rem">Đặt lại mật khẩu</h1>
+<form method="post">{{ csrf() }}<div class="field"><label for="password">Mật khẩu mới</label><input id="password" name="password" type="password" autocomplete="new-password" required><span class="hint">Tối thiểu 8 ký tự, có chữ và số.</span></div>
+<div class="field"><label for="password2">Nhập lại</label><input id="password2" name="password2" type="password" autocomplete="new-password" required></div><button class="btn btn-block" type="submit">Đổi mật khẩu</button></form></div></div>{% endblock %}

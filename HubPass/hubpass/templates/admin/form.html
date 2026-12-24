@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% from "macros.html" import csrf, badge %}
+{% block title %}{{ s.title }}{% endblock %}
+{% block content %}<div class="container"><div class="page-head"><div class="crumbs"><a href="/admin">Quản trị</a> / <a href="/admin/{{ entity }}">{{ s.title }}</a> / {{ 'Sửa' if row else 'Thêm mới' }}</div><h1>{{ 'Sửa' if row else 'Thêm' }} · {{ s.title }}</h1></div>
+<form class="panel" method="post" style="max-width:860px">{{ csrf() }}<div class="form-grid">{% for f in s.fields %}
+{% if f.type == 'bool' %}<div class="field"><label class="check"><input type="checkbox" name="{{ f.name }}" value="1" {{ 'checked' if vals[f.name] in (1, '1', True) else '' }}> {{ f.label }}</label></div>
+{% else %}<div class="field" {% if f.type == 'textarea' %}style="grid-column:1/-1"{% endif %}><label for="f-{{ f.name }}">{{ f.label }}{% if f.req %} *{% endif %}</label>
+{% if f.type == 'select' %}<select id="f-{{ f.name }}" name="{{ f.name }}" {{ 'required' if f.req }}>{% for v, l in opts(f) %}<option value="{{ v }}" {{ 'selected' if vals[f.name]|string == v|string else '' }}>{{ l }}</option>{% endfor %}</select>
+{% elif f.type == 'textarea' %}<textarea id="f-{{ f.name }}" name="{{ f.name }}">{{ vals[f.name] }}</textarea>
+{% elif f.type == 'datetime' %}<input id="f-{{ f.name }}" type="datetime-local" name="{{ f.name }}" value="{{ vals[f.name] }}" {{ 'required' if f.req }}>
+{% elif f.type in ('number','money') %}<input id="f-{{ f.name }}" type="number" name="{{ f.name }}" value="{{ vals[f.name] }}" {{ 'required' if f.req }} {% if f.type == 'money' %}step="1000" min="0"{% endif %}>
+{% elif f.type == 'float' %}<input id="f-{{ f.name }}" type="number" step="0.05" name="{{ f.name }}" value="{{ vals[f.name] }}" {{ 'required' if f.req }}>
+{% else %}<input id="f-{{ f.name }}" type="text" name="{{ f.name }}" value="{{ vals[f.name] }}" {{ 'required' if f.req }}>{% endif %}
+{% if f.help %}<span class="hint">{{ f.help }}</span>{% endif %}</div>{% endif %}{% endfor %}</div>
+<div class="row"><button class="btn" type="submit">Lưu</button><a class="btn btn-ghost" href="/admin/{{ entity }}">Hủy</a></div></form>
+{% if entity == 'rooms' and rid %}<div class="panel mt"><h2>Đơn đang bị ảnh hưởng ({{ affected|length }})</h2>{% if affected %}<p class="small">Nếu phòng bảo trì, xử lý các đơn dưới đây: đổi sang phòng tương đương (qua lễ tân) hoặc hủy do cơ sở.</p>
+<div class="table-wrap"><table class="table"><tbody>{% for b in affected %}<tr><td><a href="/staff/booking/{{ b.code }}">{{ b.code }}</a></td><td>{{ b.customer_name }}</td><td>{{ b.start_at|dd }} {{ b.start_at|tm }}–{{ b.end_at|tm }}</td><td>{{ badge(b.status) }}</td></tr>{% endfor %}</tbody></table></div>
+<form method="post" action="/admin/rooms/{{ rid }}/cancel-affected" data-confirm="Hủy TẤT CẢ đơn này (hoàn 100% + voucher đền bù)?" class="mt-s">{{ csrf() }}<button class="btn btn-danger" type="submit">Hủy tất cả (hoàn 100% + voucher đền bù)</button></form>{% else %}<p class="muted">Không có.</p>{% endif %}</div>{% endif %}</div>{% endblock %}

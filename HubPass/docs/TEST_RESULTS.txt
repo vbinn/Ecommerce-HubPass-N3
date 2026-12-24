@@ -1,0 +1,33 @@
+npm test  (Node.js v22.24.0, Linux, 24/12/2026)
+
+    ok 1 - làm tròn, định dạng tiền và JSON giống bản Python
+    ok 2 - đọc được mật khẩu do bản Python (werkzeug) tạo
+    ok 3 - mã QR có kích thước đúng và từ chối nội dung quá dài
+ok 1 - Hàm nền
+    ok 1 - đặt → webhook SePay → vé QR → check-in → check-out → đánh giá
+    ok 2 - hai khách cùng đặt một giờ: chỉ một người giữ được chỗ
+    ok 3 - đơn không trả tiền tự hết hạn và nhả phòng
+    ok 4 - hủy sớm hoàn 100%, hủy sát giờ hoàn 50%
+    ok 5 - thiếu tiền, thừa tiền, chuyển trùng
+    ok 6 - khách vãng lai trả tiền mặt phải mở ca trước
+    ok 7 - mua combo, nhận nước một lần, check-in/out
+ok 2 - Đặt phòng
+    ok 1 - POST thiếu hoặc sai CSRF bị chặn
+    ok 2 - webhook và cửa IoT cần khóa riêng
+    ok 3 - phân quyền theo vai trò
+    ok 4 - không xem hay sửa được đơn của người khác
+    ok 5 - khóa tạm sau 5 lần sai mật khẩu, giới hạn theo IP
+    ok 6 - không chuyển hướng ra ngoài, cookie giả bị bỏ qua
+    ok 7 - header an toàn, cookie HttpOnly, dữ liệu xấu không làm hỏng trang
+    ok 8 - đăng ký, xác minh email rồi mới đặt được; đặt lại mật khẩu
+ok 3 - Bảo mật
+    ok 1 - mọi trang quản trị và nhân viên đều mở được
+    ok 2 - tạo voucher, chặn mã trùng và thời gian sai
+    ok 3 - đổi cấu hình có kiểm tra và ghi nhật ký
+    ok 4 - xuất CSV và tải bản sao lưu
+    ok 5 - mô phỏng thanh toán tắt được khi chạy thật
+ok 4 - Quản trị
+# tests 23
+# pass 23
+# fail 0
+# duration_ms 4607.972145

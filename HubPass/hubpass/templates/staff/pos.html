@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% from "macros.html" import csrf %}
+{% block title %}Bán tại quầy{% endblock %}
+{% block content %}<div class="container"><div class="page-head"><h1>Bán đồ ăn &amp; nước tại quầy</h1><p class="muted">Thu tiền ngay khi giao. Không ghi nợ.</p></div>
+{% if not shift %}<div class="flash warn">Chưa mở ca: thu tiền mặt cần <a href="/staff/shift">mở ca</a>. Bạn vẫn có thể thu qua QR.</div>{% endif %}
+<form method="post" class="split">{{ csrf() }}<div class="panel"><h2>Thực đơn</h2><div class="grid g2">{% for i in items %}<div class="row between"><label for="q{{ i.id }}"><strong>{{ i.name }}</strong><br><span class="small muted">{{ i.price|vnd }}{% if i.stock is not none %} · còn {{ i.stock }}{% endif %}</span></label>{% if i.status == 'AVAILABLE' %}<input id="q{{ i.id }}" type="number" min="0" max="20" value="0" name="qty_{{ i.id }}" style="width:80px">{% else %}<span class="badge b-bad">Hết</span>{% endif %}</div>{% endfor %}</div></div>
+<div class="panel"><h2>Thanh toán</h2><div class="field"><label for="nm">Tên khách (tùy chọn)</label><input id="nm" name="name" maxlength="60"></div><div class="field"><label for="loc">Giao tới (tùy chọn)</label><input id="loc" name="location" maxlength="80" placeholder="Ví dụ Phòng đơn 3"></div>
+<div class="field"><label for="m">Hình thức</label><select id="m" name="method"><option value="cash">Tiền mặt</option><option value="qr">QR chuyển khoản</option></select></div><button class="btn btn-block" type="submit">Tạo đơn và thu tiền</button></div></form></div>{% endblock %}
