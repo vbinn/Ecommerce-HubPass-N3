@@ -108,4 +108,4 @@ Người chưa đăng nhập (khách vãng lai) chỉ được xem, tìm kiếm,
 - Combo dùng trong ngày hoạt động, giới hạn theo sức chứa.
 
 ## Tài liệu kèm theo
-[Phân tích chi tiết: quy trình mua hàng, Use Case, Activity Diagram](docs/HubPass-Phan-tich-yeu-cau.md)
+[Phân tích chi tiết: quy trình mua hàng, Use Case, Activity Diagram](https://docs.google.com/document/d/1hyAFJOPgYK_3fpVt1o4MUJWVOWD48vHsVVBgYfLZoGQ/edit?tab=t.lxivlvthnbnl))
