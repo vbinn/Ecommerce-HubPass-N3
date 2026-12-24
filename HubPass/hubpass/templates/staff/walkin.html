@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% from "macros.html" import csrf %}
+{% block title %}Khách vãng lai{% endblock %}
+{% block content %}<div class="container"><div class="page-head"><div class="crumbs"><a href="/staff">Lễ tân</a> / Khách vãng lai</div><h1>Tạo đơn cho khách vãng lai</h1><p class="muted">Thu tiền trước khi cấp mã. Tiền mặt cần mở ca làm việc.</p></div>
+{% if not shift %}<div class="flash warn">Bạn chưa mở ca. Thu tiền mặt cần <a href="/staff/shift">mở ca</a>; bạn vẫn có thể chọn thanh toán QR.</div>{% endif %}
+<form class="panel" method="post" style="max-width:760px">{{ csrf() }}<div class="form-grid">
+<div class="field"><label for="room">Phòng</label><select id="room" name="room" required>{% for r in rooms %}<option value="{{ r.id }}" {{ 'selected' if f.get('room')|string == r.id|string else '' }}>{{ r.name }} · {{ r.capacity }} {{ 'chỗ' if r.booking_mode == 'SEAT' else 'người' }} · {{ r.price_per_hour|vnd }}</option>{% endfor %}</select></div>
+<div class="field"><label for="date">Ngày</label><input id="date" type="date" name="date" value="{{ f.get('date', now_l.strftime('%Y-%m-%d')) }}" required></div>
+<div class="field"><label for="start">Giờ bắt đầu</label><input id="start" type="time" step="1800" name="start" value="{{ f.get('start', now_l.strftime('%H:%M')) }}" required></div>
+<div class="field"><label for="hours">Thời lượng (giờ)</label><select id="hours" name="hours">{% for h in [1,1.5,2,3,4,6,8] %}<option value="{{ h }}" {{ 'selected' if f.get('hours')|string == h|string else '' }}>{{ h }}</option>{% endfor %}</select></div>
+<div class="field"><label for="people">Số người / số ghế</label><input id="people" type="number" name="people" min="1" max="100" value="{{ f.get('people', 1) }}"></div>
+<div class="field"><label for="scope">Phòng 100 chỗ: hình thức</label><select id="scope" name="scope"><option value="SEATS">Đặt ghế</option><option value="WHOLE">Thuê nguyên phòng</option></select></div>
+<div class="field"><label for="name">Tên khách</label><input id="name" name="name" value="{{ f.get('name','') }}" required></div><div class="field"><label for="phone">Số điện thoại</label><input id="phone" type="tel" name="phone" value="{{ f.get('phone','') }}"></div>
+<div class="field"><label for="voucher">Mã giảm giá</label><input id="voucher" name="voucher" value="{{ f.get('voucher','') }}"></div>
+<div class="field"><label for="method">Thanh toán</label><select id="method" name="method"><option value="cash">Tiền mặt</option><option value="qr">QR chuyển khoản</option></select></div></div>
+<label class="check mb"><input type="checkbox" name="checkin_now" value="1" checked> Check-in ngay sau khi thu tiền (nếu đã đến giờ)</label><button class="btn" type="submit">Tạo đơn</button></form></div>{% endblock %}

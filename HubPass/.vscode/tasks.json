@@ -1,0 +1,30 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Cài thư viện",
+      "type": "shell",
+      "command": "npm install",
+      "options": {
+        "cwd": "${workspaceFolder}/backend-node"
+      }
+    },
+    {
+      "label": "Chạy kiểm thử",
+      "type": "shell",
+      "command": "npm test",
+      "options": {
+        "cwd": "${workspaceFolder}/backend-node"
+      },
+      "group": "test"
+    },
+    {
+      "label": "Đặt lại CSDL mẫu",
+      "type": "shell",
+      "command": "npm run reset-db",
+      "options": {
+        "cwd": "${workspaceFolder}/backend-node"
+      }
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{% extends "base.html" %}{% from "macros.html" import csrf %}
+{% block title %}Xác nhận đặt phòng{% endblock %}
+{% block content %}<div class="container"><div class="page-head"><div class="crumbs"><a href="/rooms/{{ room.id }}">{{ room.name }}</a> / Xác nhận</div><h1>Xác nhận đặt phòng</h1></div>
+{% if err %}<div class="flash error">{{ err }} <a href="/rooms/{{ room.id }}">Chọn giờ khác</a></div>{% endif %}
+{% if need_verify %}<div class="flash warn">Bạn cần xác minh email trước khi đặt. Vào <a href="/me">Tài khoản</a> để gửi lại email xác minh.</div>{% endif %}
+<form method="post" action="/book" id="cart-box" data-room="{{ room.id }}" data-date="{{ src.get('date') }}" data-start="{{ src.get('start') }}" data-hours="{{ hours }}" data-people="{{ people }}" data-seats="{{ seats }}" data-scope="{{ scope if room.booking_mode == 'SEAT' else '' }}" data-fee="{{ fee }}">
+{{ csrf() }}<input type="hidden" name="room" value="{{ room.id }}"><input type="hidden" name="date" value="{{ src.get('date') }}"><input type="hidden" name="start" value="{{ src.get('start') }}"><input type="hidden" name="hours" value="{{ hours }}"><input type="hidden" name="people" value="{{ people }}"><input type="hidden" name="seats" value="{{ seats }}">{% if room.booking_mode == 'SEAT' %}<input type="hidden" name="scope" value="{{ scope }}">{% endif %}
+<div class="split"><div class="stack">
+  <div class="panel"><h2>{{ room.name }}</h2><dl class="kv"><dt>Loại</dt><dd>{{ room.type_name }} · tầng {{ room.floor }}</dd><dt>Thời gian</dt><dd>{{ start|dlong }}, {{ start|tm }} – {{ end|tm }} ({{ ((end-start).total_seconds()/3600)|round(1)|string|replace('.0','') }} giờ)</dd>
+  <dt>{{ 'Số ghế' if scope == 'SEATS' else 'Số người' }}</dt><dd>{{ people }}{{ ' (thuê nguyên phòng)' if scope == 'WHOLE' else '' }}</dd></dl></div>
+  <div class="panel"><h2>Thêm đồ ăn, nước (tùy chọn)</h2><p class="small muted">Giao tới phòng lúc bắt đầu, phí phục vụ {{ fee|vnd }}/đơn. Thanh toán chung với đơn phòng.</p>
+  <div class="grid g2">{% for i in items %}{% if i.status == 'AVAILABLE' %}<div class="row between"><label for="q{{ i.id }}"><strong>{{ i.name }}</strong><br><span class="small muted">{{ i.price|vnd }}</span></label><input id="q{{ i.id }}" type="number" min="0" max="20" value="0" name="qty_{{ i.id }}" data-price="{{ i.price }}" style="width:84px" aria-label="Số lượng {{ i.name }}"></div>{% endif %}{% endfor %}</div></div>
+  <div class="panel"><h2>Ghi chú</h2><div class="field" style="margin:0"><label for="notes" class="sr-only">Ghi chú</label><textarea id="notes" name="notes" maxlength="300" placeholder="Ví dụ: cần bàn xếp chữ U, cần ổ cắm thêm…"></textarea></div></div>
+</div>
+<aside class="panel" style="position:sticky;top:80px"><h2>Thanh toán</h2>
+  <div class="field"><label for="voucher">Mã giảm giá</label><input id="voucher" name="voucher" autocomplete="off" placeholder="Nhập mã nếu có"><span id="vmsg" class="small muted" aria-live="polite"></span></div>
+  <dl class="kv" id="sum"><dt>Tiền phòng</dt><dd id="s-base" class="money">{{ q.base_amount|vnd }}</dd><dt>Ưu đãi{{ ' (' ~ q.discount_label ~ ')' if q.discount_label else '' }}</dt><dd id="s-promo" class="money">-{{ q.promo_discount|vnd }}</dd><dt>Voucher</dt><dd id="s-voucher" class="money">-0đ</dd><dt>Đồ ăn, nước + phí</dt><dd id="s-addons" class="money">0đ</dd>
+  <dt><strong>Tổng cộng</strong></dt><dd><span id="s-total" class="price">{{ q.room_total|vnd }}</span></dd></dl>
+  <p id="sum-err" class="errtxt" role="alert" hidden></p>
+  <p class="small muted mt-s">Bạn có {{ hold }} phút để thanh toán sau khi bấm nút bên dưới; quá hạn chỗ sẽ được nhả. Hủy trước {{ cancel_hours }} giờ hoàn 100% – xem <a href="/p/refund-policy">chính sách</a>.</p>
+  {% if pend >= 2 %}<div class="flash warn">Bạn đang có {{ pend }} đơn chờ thanh toán. <a href="/me/bookings">Xử lý trước</a>.</div>{% endif %}
+  <button class="btn btn-block" type="submit" {{ 'disabled' if err or need_verify else '' }}>Tiếp tục thanh toán</button></aside>
+</div></form></div>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/booking.js') }}"></script>{% endblock %}

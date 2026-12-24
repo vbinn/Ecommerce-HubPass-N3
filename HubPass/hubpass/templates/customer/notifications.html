@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% from "macros.html" import csrf %}
+{% block title %}Thông báo{% endblock %}
+{% block content %}<div class="container"><div class="page-head row between"><h1>Thông báo</h1><form method="post" action="/me/notifications/read-all">{{ csrf() }}<button class="btn btn-ghost btn-sm" type="submit">Đánh dấu đã đọc tất cả</button></form></div>
+{% for n in rows %}<a class="panel mt-s" href="/me/notifications/{{ n.id }}/go" style="display:block;text-decoration:none;color:inherit;{{ 'border-left:4px solid var(--blue)' if not n.read_at else '' }}"><strong>{{ n.title }}</strong> <span class="small muted">· {{ n.created_at|dt }}</span><p class="small" style="margin:.2rem 0 0">{{ n.body }}</p></a>{% else %}<div class="empty">Chưa có thông báo.</div>{% endfor %}</div>{% endblock %}

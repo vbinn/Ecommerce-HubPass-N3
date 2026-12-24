@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Cửa IoT mô phỏng{% endblock %}
+{% block content %}<div class="container"><div class="page-head"><div class="crumbs"><a href="/staff">Lễ tân</a> / Cửa IoT</div><h1>Thiết bị cửa (mô phỏng)</h1><p class="muted">Mô phỏng bộ đọc QR gắn ở cửa phòng. Thiết bị gọi API <code>POST /api/iot/open</code> kèm khóa thiết bị. Mã hợp lệ sẽ tự check-in và “mở cửa”. Khi có phần cứng thật, chỉ cần thay trình mô phỏng này bằng thiết bị gọi cùng API.</p></div>
+<div class="door" style="max-width:480px"><div><span class="led" id="led" aria-hidden="true"></span></div><p id="door-msg" aria-live="polite" style="margin:.6rem 0">Sẵn sàng</p>
+<form id="door-form" class="stack" style="text-align:left"><div class="field"><label for="device" style="color:#fff">Cửa phòng</label><select id="device">{% for d in devices %}<option value="{{ d.device_key }}">{{ d.room_name }}</option>{% endfor %}</select></div>
+<div class="field"><label for="door-code" style="color:#fff">Mã quét</label><input id="door-code" autocomplete="off" autocapitalize="characters" required></div><button class="btn btn-hl btn-block" type="submit">Quét</button></form></div></div>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/staff.js') }}"></script>{% endblock %}

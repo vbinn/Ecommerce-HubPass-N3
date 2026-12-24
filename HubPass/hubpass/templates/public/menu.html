@@ -1,0 +1,4 @@
+{% extends "base.html" %}
+{% block title %}Đồ ăn và nước{% endblock %}
+{% block content %}<div class="container"><div class="page-head"><h1>Đồ ăn &amp; nước</h1><p class="muted">Gọi tại quầy hoặc đặt kèm khi đặt phòng (giao tới phòng, phí phục vụ {{ fee|vnd }}/đơn). Khi đang dùng phòng bạn có thể gọi thêm trong trang đơn của mình.</p></div>
+{% for key, g in groups.items() %}{% if g[1] %}<h2 class="mt">{{ g[0] }}</h2><div class="grid g3">{% for i in g[1] %}<div class="panel row between"><div><strong>{{ i.name }}</strong>{% if i.status == 'SOLD_OUT' %}<br><span class="badge b-bad">Hết hàng</span>{% endif %}</div><span class="money">{{ i.price|vnd }}</span></div>{% endfor %}</div>{% endif %}{% endfor %}</div>{% endblock %}
