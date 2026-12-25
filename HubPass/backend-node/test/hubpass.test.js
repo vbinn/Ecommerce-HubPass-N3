@@ -159,11 +159,51 @@ describe('Bảo mật', () => {
     assert.equal((await c.get('/static/%2e%2e%2fconfig.py')).status >= 400, true);
     assert.equal((await c.req('POST', '/login', { body: 'a='.padEnd(1.2e6, 'x'), headers: { 'content-type': 'application/x-www-form-urlencoded' } })).status, 413);
   });
+  it('đăng ký kiểm tra email, tên miền và số điện thoại Việt Nam bắt buộc', async () => {
+    const c = new Client(), d = { full_name: 'Minh Tùng', email: 'tung@sv.ueh.edu.vn', phone: '0912345678', password: 'Matkhau123', password2: 'Matkhau123' };
+    for (const email of ['t..ung@x.vn', 'tung@-x.vn', 'tung@x..vn', 'tung@x.c', 'tung@@gmail.com', 'a'.repeat(65) + '@x.vn', 'a@' + 'x'.repeat(64) + '.vn'])
+      assert.match((await c.post('/register', { ...d, email })).text, /email hoặc tên miền không hợp lệ/);
+    for (const phone of ['', '0112345678', '091234567', '+840912345678', '09+12345678', '091234567a']) {
+      const r = await c.post('/register', { ...d, phone });
+      assert.equal(r.status, 400);
+      assert.match(r.text, phone ? /Số điện thoại Việt Nam không hợp lệ/ : /Vui lòng nhập số điện thoại/);
+    }
+    for (const [domain, expected] of [['gmil.com', 'gmail.com'], ['gmial.com', 'gmail.com'], ['outloook.com', 'outlook.com'], ['yahoo.con', 'yahoo.com']]) {
+      const r = await c.post('/register', { ...d, email: 'tung@' + domain });
+      assert.equal(r.status, 400);
+      assert.ok(r.text.includes('tung@' + expected));
+      assert.match(r.text, /name="confirm_email"/);
+    }
+    const invalid = await c.post('/register', { ...d, email: 'tung@gmailcom', confirm_email: 'tung@gmailcom' });
+    assert.equal(invalid.status, 400);
+    assert.match(invalid.text, /tung@gmail\.com/);
+    assert.doesNotMatch(invalid.text, /name="confirm_email"/);
+    const email = 'tung@gmal.com';
+    assert.equal((await c.post('/register', { ...d, email, confirm_email: 'tung@gail.com' })).status, 400);
+    assert.equal((await c.post('/register', { ...d, email, confirm_email: email, phone: ' +84 912\t345 678 ' })).status, 302);
+    assert.equal(db.q1('SELECT phone FROM users WHERE email=?', [email]).phone, '+84912345678');
+  });
+  it('đăng ký kiểm tra họ tên, mật khẩu, email trùng và giữ tên miền riêng', async () => {
+    const c = new Client(), d = { full_name: ' Nguyễn   Minh-Tùng ', email: 'Tung+1@SV.UEH.EDU.VN', phone: '024 1234 5678', password: 'Matkhau1', password2: 'Matkhau1' };
+    for (const [fields, message] of [
+      [{ full_name: '  ' }, /nhập họ tên/], [{ full_name: 'Tùng123' }, /Họ tên cần/],
+      [{ password: 'abcdefgh' }, /cả chữ và số/], [{ password2: '' }, /nhập lại mật khẩu/],
+      [{ password2: 'Matkhau2' }, /không khớp/],
+    ]) assert.match((await c.post('/register', { ...d, ...fields })).text, message);
+    assert.equal((await c.post('/register', d)).status, 302);
+    const email = d.email.toLowerCase();
+    assert.equal(db.q1('SELECT full_name FROM users WHERE email=?', [email]).full_name, 'Nguyễn Minh-Tùng');
+    await c.post('/logout');
+    assert.match((await c.post('/register', { ...d, email })).text, /đã được đăng ký/);
+  });
   it('đăng ký, xác minh email rồi mới đặt được; đặt lại mật khẩu', async () => {
-    const c = new Client(), d = { full_name: '<img src=x>', email: 'moi@x.vn', password: 'Matkhau123', password2: 'Matkhau123' };
+    const c = new Client(), d = { full_name: 'Minh Tùng', email: 'moi@x.vn', phone: '0912345678', password: 'Matkhau123', password2: 'Matkhau123' };
+    const rejected = await c.post('/register', { ...d, full_name: '<img src=x>' });
+    assert.equal(rejected.status, 400);
+    assert.match(rejected.text, /&lt;img src=x&gt;/);
     assert.equal((await c.post('/register', { ...d, password: 'ngan1' })).status, 400);
     assert.equal((await c.post('/register', d)).status, 302);
-    assert.ok((await c.get('/me')).text.includes('&lt;img src=x&gt;'));
+    assert.ok((await c.get('/me')).text.includes(d.full_name));
     assert.equal((await c.post('/book', form())).status, 200);
     const link = (re) => re.exec(db.q1("SELECT body FROM email_outbox WHERE to_email='moi@x.vn' ORDER BY id DESC").body)[0];
     await c.get(link(/\/verify\/\S+/));

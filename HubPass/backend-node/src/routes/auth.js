@@ -9,9 +9,33 @@ const { checkPassword, hashPassword, loginRequired, sha256, token } = require('.
 const audit = require('../services/audit');
 const notify = require('../services/notify');
 const { genCode } = require('../services/common');
-const { back, PHONE_RE, safeNext } = require('./helpers');
+const { back, safeNext } = require('./helpers');
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const VN_PHONE_RE = /^(?:0|\+84)(?:[35789]\d{8}|2\d{9})$/;
+const COMMON_DOMAINS = ['gmail.com', 'outlook.com', 'hotmail.com', 'yahoo.com', 'yahoo.com.vn', 'icloud.com', 'live.com', 'proton.me', 'protonmail.com'];
+
+// Sau tiền tố chung, thử bỏ, thêm, thay hoặc đảo hai ký tự liền kề.
+function oneTypo(a, b) {
+  if (Math.abs(a.length - b.length) > 1 || a === b) return false;
+  let i = 0;
+  while (a[i] === b[i]) i++;
+  if (a.length > b.length) return a.slice(i + 1) === b.slice(i);
+  if (a.length < b.length) return a.slice(i) === b.slice(i + 1);
+  return a.slice(i + 1) === b.slice(i + 1) ||
+    (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+}
+
+function validRegistrationEmail(email) {
+  const [local, domain] = email.split('@');
+  if (email.length > 254 || !EMAIL_RE.test(email) || local.length > 64 ||
+      !/^[a-z0-9!#$%&'*+/=?^_`{|}~.-]+$/.test(local) || /^\.|\.\.|\.$/.test(local) ||
+      !/^[\p{L}\p{M}\p{N}.-]+$/u.test(domain)) return false;
+  const ascii = require('node:url').domainToASCII(domain);
+  return local.length + 1 + ascii.length <= 254 &&
+    ascii.split('.').every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)) &&
+    /\.(?:[a-z]{2,63}|xn--[a-z0-9-]+)$/.test(ascii);
+}
 const ipHits = new Map();                                   // chống dò mật khẩu theo IP (trong bộ nhớ)
 function throttle(ip, limit = 20, seconds = 600) {
   const now = Date.now(), hits = (ipHits.get(ip) || []).filter((t) => now - t < seconds * 1000);
@@ -50,16 +74,29 @@ function startSession(c, uid) { c.session.clear(); c.session.set('uid', uid); }
 function register(c) {
   if (c.user) return redirect('/me');
   if (c.method === 'GET') return render('auth/register.html', { form: {} });
-  const f = c.form, name = f.get('full_name', '').trim(), email = f.get('email', '').trim().toLowerCase(), phone = f.get('phone', '').trim();
-  const err = [...name].length < 2 ? 'Vui lòng nhập họ tên.'
-    : !EMAIL_RE.test(email) ? 'Email không hợp lệ.'
-      : phone && !PHONE_RE.test(phone) ? 'Số điện thoại không hợp lệ.'
-        : newPasswordError(f) || (db.q1('SELECT 1 FROM users WHERE email=?', [email]) ? 'Email này đã được đăng ký.' : null);
+  const f = c.form, name = f.get('full_name', '').trim().normalize('NFC').replace(/\s+/gu, ' ');
+  const email = f.get('email', '').trim().toLowerCase(), phone = f.get('phone', '').replace(/\s/g, '');
+  const [local, domain, extra] = email.split('@');
+  const validEmail = validRegistrationEmail(email);
+  const suggestion = domain && extra === undefined && !COMMON_DOMAINS.includes(domain)
+    && COMMON_DOMAINS.find(d => oneTypo(domain, d) && validRegistrationEmail(local + '@' + d));
+  const confirmed = f.get('confirm_email') === email;
+  const validName = /^\p{L}[\p{L}\p{M}]*(?:[ '.’-]\p{L}[\p{L}\p{M}]*)*$/u.test(name) && /\p{L}.*\p{L}/u.test(name);
+  const err = !name ? 'Vui lòng nhập họ tên.'
+    : !validName ? 'Họ tên cần ít nhất hai chữ cái, không chứa số hoặc ký tự lạ.'
+    : suggestion && (!confirmed || !validEmail)
+      ? `Có phải bạn muốn nhập ${local}@${suggestion}? ${validEmail ? 'Hãy sửa email hoặc xác nhận giữ nguyên.' : 'Vui lòng sửa tên miền không hợp lệ.'}`
+    : !validEmail ? 'Địa chỉ email hoặc tên miền không hợp lệ.'
+    : !phone ? 'Vui lòng nhập số điện thoại.'
+    : !VN_PHONE_RE.test(phone) ? 'Số điện thoại Việt Nam không hợp lệ.'
+    : !f.get('password', '').trim() ? 'Vui lòng nhập mật khẩu.'
+    : !f.get('password2', '') ? 'Vui lòng nhập lại mật khẩu.'
+    : newPasswordError(f) || (db.q1('SELECT 1 FROM users WHERE email=?', [email]) ? 'Email này đã được đăng ký.' : null);
   if (err) {
     flash(err, 'error');
-    return render('auth/register.html', { form: f }, 400);
+    return render('auth/register.html', { form: f, confirmEmail: validEmail && suggestion ? email : null, confirmed }, 400);
   }
-  const id = db.insert('users', { email, password_hash: hashPassword(f.get('password')), full_name: name, phone: phone || null, role: 'CUSTOMER', email_verified: 0,
+  const id = db.insert('users', { email, password_hash: hashPassword(f.get('password')), full_name: name, phone, role: 'CUSTOMER', email_verified: 0,
     member_code: genCode('HP', 6), created_at: clock.nowDb() });
   const user = db.q1('SELECT * FROM users WHERE id=?', [id]);
   startSession(c, id);
