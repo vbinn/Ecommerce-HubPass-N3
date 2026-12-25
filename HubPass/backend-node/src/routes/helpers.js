@@ -6,6 +6,7 @@ const { cur, flash } = require('../context');
 const { abort, redirect } = require('../http');
 const { round, round1, toFloat, toInt, ValueError } = require('../py');
 const { BusinessError } = require('../services/common');
+const seatMap = require('../services/seats');
 
 exports.DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 exports.PHONE_RE = /^[0-9+ ]{9,14}$/;
@@ -39,6 +40,8 @@ exports.getRoom = (id) => {
 exports.scopeFor = (room, args) => {
   if (room.booking_mode !== 'SEAT') return ['ROOM', 0];
   if (args.get('scope') === 'WHOLE') return ['WHOLE', room.capacity];
+  const picked = seatMap.parse(args.get('seat_codes')).length;   // đã chọn trên sơ đồ thì số ghế tính theo sơ đồ
+  if (picked) return ['SEATS', picked];
   return ['SEATS', exports.intArg(args, 'seats', exports.intArg(args, 'people', 1, 1), 1, room.capacity)];
 };
 

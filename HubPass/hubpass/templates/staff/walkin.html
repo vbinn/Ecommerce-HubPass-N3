@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% from "macros.html" import csrf %}
+{% extends "base.html" %}{% from "macros.html" import csrf, seatmap %}
 {% block title %}Khách vãng lai{% endblock %}
 {% block content %}<div class="container"><div class="page-head"><div class="crumbs"><a href="/staff">Lễ tân</a> / Khách vãng lai</div><h1>Tạo đơn cho khách vãng lai</h1><p class="muted">Thu tiền trước khi cấp mã. Tiền mặt cần mở ca làm việc.</p></div>
 {% if not shift %}<div class="flash warn">Bạn chưa mở ca. Thu tiền mặt cần <a href="/staff/shift">mở ca</a>; bạn vẫn có thể chọn thanh toán QR.</div>{% endif %}
@@ -8,8 +8,10 @@
 <div class="field"><label for="start">Giờ bắt đầu</label><input id="start" type="time" step="1800" name="start" value="{{ f.get('start', now_l.strftime('%H:%M')) }}" required></div>
 <div class="field"><label for="hours">Thời lượng (giờ)</label><select id="hours" name="hours">{% for h in [1,1.5,2,3,4,6,8] %}<option value="{{ h }}" {{ 'selected' if f.get('hours')|string == h|string else '' }}>{{ h }}</option>{% endfor %}</select></div>
 <div class="field"><label for="people">Số người / số ghế</label><input id="people" type="number" name="people" min="1" max="100" value="{{ f.get('people', 1) }}"></div>
-<div class="field"><label for="scope">Phòng 100 chỗ: hình thức</label><select id="scope" name="scope"><option value="SEATS">Đặt ghế</option><option value="WHOLE">Thuê nguyên phòng</option></select></div>
+<div class="field"><label for="scope">Phòng 100 chỗ: hình thức</label><select id="scope" name="scope"><option value="SEATS">Đặt ghế</option><option value="WHOLE" {{ 'selected' if f.get('scope') == 'WHOLE' else '' }}>Thuê nguyên phòng</option></select></div>
 <div class="field"><label for="name">Tên khách</label><input id="name" name="name" value="{{ f.get('name','') }}" required></div><div class="field"><label for="phone">Số điện thoại</label><input id="phone" type="tel" name="phone" value="{{ f.get('phone','') }}"></div>
 <div class="field"><label for="voucher">Mã giảm giá</label><input id="voucher" name="voucher" value="{{ f.get('voucher','') }}"></div>
 <div class="field"><label for="method">Thanh toán</label><select id="method" name="method"><option value="cash">Tiền mặt</option><option value="qr">QR chuyển khoản</option></select></div></div>
+<div data-seat-walkin data-room="{{ hall_id }}" hidden><p>Ghế: <strong data-seat-label>{{ (f.get('seat_codes') or 'hệ thống tự xếp')|replace(',', ', ') }}</strong></p>{{ seatmap(hall_id) }}</div><input type="hidden" name="seat_codes" value="{{ f.get('seat_codes') or '' }}">
 <label class="check mb"><input type="checkbox" name="checkin_now" value="1" checked> Check-in ngay sau khi thu tiền (nếu đã đến giờ)</label><button class="btn" type="submit">Tạo đơn</button></form></div>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/seats.js') }}"></script>{% endblock %}

@@ -16,6 +16,23 @@ function open() {
   conn.exec('PRAGMA busy_timeout=30000');
   conn.exec('PRAGMA journal_mode=WAL');
   conn.exec(fs.readFileSync(path.join(config.APP, 'schema.sql'), 'utf8'));
+  tx(migrate);
+}
+/** CSDL tạo từ bản cũ: thêm các cột còn thiếu, giữ nguyên dữ liệu. */
+function migrate() {
+  const add = (table, col, def) => {
+    if (conn.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === col)) return false;
+    conn.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+    return true;
+  };
+  add('combos', 'hours', 'INTEGER NOT NULL DEFAULT 0');
+  add('combos', 'drink_qty', 'INTEGER NOT NULL DEFAULT 1');
+  add('combos', 'list_price', 'INTEGER NOT NULL DEFAULT 0');
+  add('bookings', 'seat_codes', 'TEXT');
+  add('combo_orders', 'seat_codes', 'TEXT');
+  add('combo_orders', 'hours', 'INTEGER NOT NULL DEFAULT 0');
+  add('combo_orders', 'drink_qty', 'INTEGER NOT NULL DEFAULT 1');
+  if (add('combo_orders', 'drinks_claimed', 'INTEGER NOT NULL DEFAULT 0')) conn.exec('UPDATE combo_orders SET drinks_claimed=1 WHERE drink_claimed_at IS NOT NULL');
 }
 function close() {
   if (conn) conn.close();

@@ -8,6 +8,8 @@ const access = require('../services/access');
 const availability = require('../services/availability');
 const payments = require('../services/payments');
 const pricing = require('../services/pricing');
+const combos = require('../services/combos');
+const seatMap = require('../services/seats');
 const { BusinessError, REF_TABLE } = require('../services/common');
 const { DATE_RE, getRoom, intArg, parseRange, scopeFor } = require('./helpers');
 
@@ -17,6 +19,7 @@ const quote = (c) => orError(() => {
   const a = c.args, room = getRoom(intArg(a, 'room')), [start, end] = parseRange(a.get('date'), a.get('start'), a.get('hours')), [scope, seats] = scopeFor(room, a);
   availability.validateWindow(start, end);
   availability.checkAvailable(room, start, end, scope, seats);
+  if (scope === 'SEATS') seatMap.assign(room, start, end, seats, seatMap.parse(a.get('seat_codes')));
   const { voucher, ...q } = pricing.quote(room, start, end, scope, seats, c.user, (a.get('voucher') || '').trim() || null);
   return json({ ok: true, ...q });
 }, (error) => json({ ok: false, error }));
@@ -26,6 +29,16 @@ function timeline(c) {
   if (!DATE_RE.test(day)) abort(400);
   return json({ slots: availability.timeline(room, day), closed: availability.closedReason(day) });
 }
+
+/** Sơ đồ ghế khu học chung. Có start: ghế bận trong khung giờ đó; không có start: ghế cho combo cả ngày. Không lộ ai đang giữ ghế. */
+const seats = (c) => orError(() => {
+  const a = c.args, room = getRoom(+c.params.id);
+  if (room.booking_mode !== 'SEAT') abort(404);
+  const hourly = !!a.get('start'), range = parseRange(a.get('date'), a.get('start') || '00:00', a.get('hours'));
+  const [start, end] = hourly ? range : seatMap.comboWindow(a.get('date'));
+  const left = hourly ? availability.hallSeatsLeft(room, start, end) : combos.dayStatus(a.get('date')).left;
+  return json({ ok: true, rows: seatMap.layout(room), taken: [...seatMap.taken(room, start, end).codes], left });
+}, (error) => json({ ok: false, error }));
 
 function payStatus(c) {
   const p = payments.getByCode(c.params.code), u = c.user;
@@ -48,6 +61,7 @@ function iotOpen(c) {
 module.exports = (r) => {
   r.get('/api/quote', quote);
   r.get('/api/rooms/:id(\\d+)/timeline', timeline);
+  r.get('/api/rooms/:id(\\d+)/seats', seats);
   r.get('/api/pay/:code/status', payStatus);
   r.post('/api/iot/open', iotOpen);
 };

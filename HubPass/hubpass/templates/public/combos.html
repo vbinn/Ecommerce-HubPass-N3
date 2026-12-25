@@ -1,11 +1,15 @@
-{% extends "base.html" %}{% from "macros.html" import csrf %}
+{% extends "base.html" %}{% from "macros.html" import csrf, seatmap %}
 {% block title %}Combo chỗ ngồi{% endblock %}
-{% block content %}<div class="container"><div class="page-head"><h1>Combo chỗ ngồi trong ngày</h1><p class="muted">Một chỗ ở khu học chung không giới hạn giờ trong ngày, kèm đồ uống. Số combo mỗi ngày có hạn để bảo đảm có chỗ.</p></div>
+{% block content %}<div class="container"><div class="page-head"><h1>Combo chỗ ngồi kèm nước</h1><p class="muted">Một chỗ ở khu học chung kèm đồ uống, theo giờ hoặc cả ngày. Ngồi càng lâu càng tiết kiệm so với mua lẻ. Số combo mỗi ngày có hạn để bảo đảm có chỗ.</p></div>
 <form method="get" class="row mb"><div class="field" style="margin:0"><label for="d">Ngày sử dụng</label><input id="d" type="date" name="date" value="{{ day }}" min="{{ today }}" max="{{ max_date }}" data-autosubmit></div>
 <div class="panel" style="padding:.7rem 1rem"><strong>{{ status.left }}</strong> / {{ status.quota }} combo còn lại{% if status.whole %} · <span class="badge b-bad">Phòng được thuê nguyên phòng</span>{% endif %}{% if status.closed %} · <span class="badge b-bad">Đóng cửa</span>{% endif %}</div></form>
-<div class="grid g2">{% for c in combos %}<div class="panel"><h2>{{ c.name }}</h2><p>{{ c.description }}</p><p class="small muted">Đồ uống: {{ c.drink_name }}</p><p class="price">{{ c.price|vnd }}</p>
-{% if me and me.role == 'CUSTOMER' %}<form method="post" action="/combos/buy">{{ csrf() }}<input type="hidden" name="combo" value="{{ c.id }}"><input type="hidden" name="date" value="{{ day }}">
-<div class="field"><label for="v{{ c.id }}">Mã giảm giá (nếu có)</label><input id="v{{ c.id }}" name="voucher" placeholder="Ví dụ COMBO5K"></div>
+{% if hall.room and not status.closed and not status.whole %}<section class="panel mb" aria-label="Chọn ghế"><h2>Chọn ghế</h2><p class="small muted">Ghế được giữ cho bạn cả ngày. Chưa chọn thì hệ thống tự xếp.</p>{{ seatmap(hall.room.id, 'data-seat-day="' ~ day ~ '"') }}</section>{% endif %}
+<div class="grid g2">{% for c in combos %}<div class="panel"><h2>{{ c.name }}</h2><p>{{ c.description }}</p><p class="chips"><span class="chip">{{ c.hours ~ ' giờ từ lúc check-in' if c.hours else 'Cả ngày' }}</span><span class="chip">{{ c.drink_qty }} ly nước</span></p><p class="small muted">Đồ uống: {{ c.drink_name }}</p>
+<p class="price">{{ c.price|vnd }}{% if c.list_price > c.price %} <small><s>{{ c.list_price|vnd }}</s></small> <span class="badge b-hl">Tiết kiệm {{ (c.list_price - c.price)|vnd }}</span>{% endif %}</p>
+{% if me and me.role == 'CUSTOMER' %}<form method="post" action="/combos/buy">{{ csrf() }}<input type="hidden" name="combo" value="{{ c.id }}"><input type="hidden" name="date" value="{{ day }}"><input type="hidden" name="seat">
+<p class="small">Ghế: <strong data-seat-label>hệ thống tự xếp</strong></p><div class="field"><label for="v{{ c.id }}">Mã giảm giá (nếu có)</label><input id="v{{ c.id }}" name="voucher" placeholder="Ví dụ COMBO5K"></div>
 <button class="btn btn-hl btn-block" type="submit" {{ 'disabled' if status.left <= 0 else '' }}>{{ 'Hết combo' if status.left <= 0 else 'Mua cho ngày ' ~ day|dmy }}</button></form>
 {% elif me %}<p class="muted small">Chỉ tài khoản khách hàng mua online. Nhân viên bán tại quầy.</p>{% else %}<a class="btn btn-block" href="/login?next=/combos">Đăng nhập để mua</a>{% endif %}</div>{% endfor %}</div>
-<p class="muted small mt">Khu học chung đang có {{ hall.seats_in_use + hall.combos_in_use }}/{{ hall.capacity }} người. Combo không hoàn tiền sau khi đã check-in; hủy trước ngày dùng theo <a href="/p/refund-policy">chính sách hoàn tiền</a>.</p></div>{% endblock %}
+<p class="muted small mt">Giá gạch ngang là giá tham khảo khi đặt ghế theo giờ và gọi món riêng; combo cả ngày so với đặt ghế 8 giờ.</p>
+<p class="muted small">Khu học chung đang có {{ hall.seats_in_use + hall.combos_in_use }}/{{ hall.capacity }} người. Combo không hoàn tiền sau khi đã check-in; hủy trước ngày dùng theo <a href="/p/refund-policy">chính sách hoàn tiền</a>.</p></div>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/seats.js') }}"></script>{% endblock %}

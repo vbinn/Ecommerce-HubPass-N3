@@ -28,10 +28,10 @@ function pay(c) {
   if (p.ref_type === 'booking') {
     const room = db.q1('SELECT * FROM rooms WHERE id=?', [ref.room_id]);
     desc = { EXTEND: 'Gia hạn: ', SURCHARGE: 'Phụ phí quá giờ: ' }[p.purpose] ?? '';
-    desc += `${room.name} · ${clock.fmtDt(ref.start_at)} – ${clock.fmtTime(ref.end_at)}`;
+    desc += `${room.name} · ${clock.fmtDt(ref.start_at)} – ${clock.fmtTime(ref.end_at)}${ref.seat_codes ? ` · ghế ${ref.seat_codes.replaceAll(',', ', ')}` : ''}`;
     backUrl = staff ? `/staff/booking/${ref.code}` : `/me/bookings/${ref.code}`;
   } else if (p.ref_type === 'combo_order') {
-    desc = `${db.val('SELECT name FROM combos WHERE id=?', [ref.combo_id])} · ngày ${clock.fmtDayStr(ref.use_date)}`;
+    desc = `${db.val('SELECT name FROM combos WHERE id=?', [ref.combo_id])} · ngày ${clock.fmtDayStr(ref.use_date)}${ref.seat_codes ? ` · ghế ${ref.seat_codes}` : ''}`;
     backUrl = staff ? '/staff/combos' : `/me/combos/${ref.code}`;
   } else {
     desc = `Đồ ăn/nước ${ref.code}`;

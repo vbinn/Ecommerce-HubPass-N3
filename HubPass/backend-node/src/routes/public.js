@@ -120,10 +120,10 @@ function menu() {
 }
 
 function floor(c) {
-  const hl = intArg(c.args, 'room', 0), sql = 'SELECT r.*, t.name AS type_name FROM rooms r JOIN room_types t ON t.id=r.type_id';
+  const hl = intArg(c.args, 'room', 0), sql = 'SELECT r.*, t.name AS type_name, t.booking_mode FROM rooms r JOIN room_types t ON t.id=r.type_id';
   const sel = hl ? db.q1(`${sql} WHERE r.id=?`, [hl]) : null, no = sel ? sel.floor : intArg(c.args, 'floor', 1, 1, 9), now = clock.now();
   const list = db.q(`${sql} WHERE r.floor=? AND r.status!='HIDDEN' ORDER BY r.id`, [no]);
-  const states = Object.fromEntries(list.map((r) => [r.id, r.status !== 'ACTIVE' ? 'maint' : availability.isAvailableForBoard(r, now, now.plus(clock.HOUR)) ? 'free' : 'busy']));
+  const states = Object.fromEntries(list.map((r) => [r.id, r.status !== 'ACTIVE' ? 'maint' : (r.booking_mode === 'SEAT' ? availability.isAvailable(r, now, now.plus(clock.HOUR), 'SEATS', 1) : availability.isAvailableForBoard(r, now, now.plus(clock.HOUR))) ? 'free' : 'busy']));
   return render('public/floor.html', { rooms: list, states, floor_no: no, hl, sel, floors: db.q("SELECT DISTINCT floor FROM rooms WHERE status!='HIDDEN' ORDER BY floor").map((x) => x.floor) });
 }
 

@@ -90,12 +90,15 @@ module.exports = {
   },
   combos: {
     title: 'Combo', table: 'combos', order: 'price', archive: ['active', 0],
-    cols: ['name', 'price', 'drink_name', 'active'],
+    cols: ['name', 'hours', 'drink_qty', 'price', 'list_price', 'active'],
     fields: [
       { name: 'name', label: 'Tên combo', type: 'text', req: true },
       { name: 'description', label: 'Mô tả', type: 'textarea' },
       { name: 'price', label: 'Giá (đ)', type: 'money', req: true },
+      { name: 'list_price', label: 'Giá mua lẻ (đ)', type: 'money', help: 'Tiền ghế + nước nếu mua riêng, dùng để hiện mức ưu đãi. Để 0 nếu không muốn hiện.' },
+      { name: 'hours', label: 'Số giờ ngồi (0 = cả ngày)', type: 'number', hi: 24 },
       { name: 'drink_name', label: 'Đồ uống kèm', type: 'text' },
+      { name: 'drink_qty', label: 'Số ly nước', type: 'number', req: true, lo: 1, hi: 10 },
       { name: 'active', label: 'Đang bán', type: 'bool' },
     ],
   },

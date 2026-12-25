@@ -1,17 +1,19 @@
-{% extends "base.html" %}{% from "macros.html" import stars, thumb, csrf %}
+{% extends "base.html" %}{% from "macros.html" import stars, thumb, csrf, seatmap %}
 {% block title %}{{ room.name }}{% endblock %}
 {% block content %}
 <div class="container"><div class="page-head"><div class="crumbs"><a href="/rooms">Phòng</a> / {{ rt.name }}</div><h1>{{ room.name }}</h1>
 <div class="row">{{ stars(avg.a|round(1) if avg.n else None) }}{% if avg.n %}<span class="small muted">{{ avg.a|round(1) }} · {{ avg.n }} đánh giá</span>{% endif %}<span class="badge">Tầng {{ room.floor }}</span><span class="badge">{{ room.capacity }} {{ 'chỗ' if room.booking_mode == 'SEAT' else 'người' }}</span>{% if room.status != 'ACTIVE' %}<span class="badge b-bad">Đang bảo trì</span>{% endif %}</div></div>
 <div class="split"><div class="stack">
-  {{ thumb({'capacity': room.capacity, 'booking_mode': room.booking_mode, 'theme': rt.theme}, true) }}
+  {% if room.booking_mode == 'SEAT' and room.status == 'ACTIVE' %}<section class="panel" id="seat-panel" aria-label="Chọn ghế"><h2>Chọn ghế</h2>{{ seatmap(room.id) }}
+  <div class="row between seat-bar"><span>Ghế: <strong id="seat-list">chưa chọn</strong></span><a id="go2" class="btn disabled" href="#">Tiếp tục đặt chỗ</a></div></section>
+  {% else %}{{ thumb({'capacity': room.capacity, 'booking_mode': room.booking_mode, 'theme': rt.theme}, true) }}{% endif %}
   <div class="panel"><h2>Giới thiệu</h2><p>{{ room.description or rt.description }}</p>
     <h3>Tiện ích</h3><div class="chips">{% for am in (room.amenities or '').split(',') %}{% if am %}<span class="chip">{{ am }}</span>{% endif %}{% endfor %}</div>
     <h3 class="mt">Cách đến phòng</h3><p>{{ room.route_hint or 'Hỏi lễ tân tại quầy tầng 1.' }} <a href="/floor?room={{ room.id }}">Xem sơ đồ tầng →</a></p></div>
   <div class="panel"><h2>Đánh giá ({{ avg.n }})</h2>{% for v in reviews %}<div class="review">{{ stars(v.rating) }} <span class="small muted">{{ v.full_name.split(' ')[-1] }} · {{ v.created_at|dd }}</span><p style="margin:.3rem 0 0">{{ v.comment }}</p></div>{% else %}<p class="muted">Chưa có đánh giá. Hãy là người đầu tiên sau khi sử dụng phòng.</p>{% endfor %}</div>
   {% if related %}<div><h2>Phòng liên quan</h2><div class="grid g3">{% for r in related %}<a class="panel" href="/rooms/{{ r.id }}" style="text-decoration:none;color:inherit"><strong>{{ r.name }}</strong><p class="muted small" style="margin:.2rem 0">{{ r.capacity }} {{ 'chỗ' if r.booking_mode == 'SEAT' else 'người' }} · Tầng {{ r.floor }}</p><span class="price">{{ r.price_per_hour|vnd }}</span><small class="muted">/{{ 'ghế/giờ' if r.booking_mode == 'SEAT' else 'giờ' }}</small></a>{% endfor %}</div></div>{% endif %}
 </div>
-<aside class="panel" id="book-box" data-room="{{ room.id }}" data-mode="{{ room.booking_mode }}" style="position:sticky;top:80px" aria-label="Đặt phòng">
+<aside class="panel" id="book-box" data-seats="{{ request.args.get('seat_codes','') }}" data-room="{{ room.id }}" data-mode="{{ room.booking_mode }}" style="position:sticky;top:80px" aria-label="Đặt phòng">
   <h2>Đặt phòng</h2>
   {% if promo %}<p class="badge b-hl">⚡ {{ promo.name }} −{{ promo.discount_percent }}%</p>{% endif %}
   <p class="price" style="margin-bottom:.8rem">{{ rt.price_per_hour|vnd }}<small>/{{ 'ghế/giờ' if room.booking_mode == 'SEAT' else 'giờ' }}</small></p>
@@ -19,11 +21,11 @@
   <div class="field"><label for="f-date">Ngày</label><input id="f-date" type="date" value="{{ day }}" min="{{ today }}" max="{{ max_date }}"></div>
   <div class="field"><label>Chọn giờ bắt đầu</label><div class="slots" id="slots" role="group" aria-label="Khung giờ"></div><input type="hidden" id="f-start" value="{{ request.args.get('start','') }}"><span class="hint">Ô gạch ngang là đã có người đặt hoặc đang được giữ chỗ.</span></div>
   <div class="form-grid" style="grid-template-columns:1fr 1fr"><div class="field"><label for="f-hours">Thời lượng</label><select id="f-hours">{% for h in [1,1.5,2,3,4,6,8] %}<option value="{{ h }}" {{ 'selected' if request.args.get('hours','1') == h|string else '' }}>{{ h|string|replace('.0','')|replace('.', ',') }} giờ</option>{% endfor %}</select></div>
-  <div class="field"><label for="f-people">{{ 'Số ghế' if room.booking_mode == 'SEAT' else 'Số người' }}</label><input id="f-people" type="number" min="1" max="{{ room.capacity }}" value="{{ 1 if room.booking_mode == 'SEAT' else (room.capacity if room.capacity < 3 else 2) }}"></div></div>
-  {% if room.booking_mode == 'SEAT' %}<fieldset style="border:0;padding:0;margin:0 0 .9rem"><legend class="lab">Hình thức</legend><label class="check"><input type="radio" name="scope" value="SEATS" checked> Đặt ghế (tối đa {{ hall_quota }} ghế đặt theo giờ)</label><label class="check"><input type="radio" name="scope" value="WHOLE"> Thuê nguyên phòng ({{ rt.whole_price_per_hour|vnd }}/giờ, đặt trước ≥ 24 giờ)</label></fieldset>{% endif %}
+  <div class="field" id="people-field" {{ 'hidden' if room.booking_mode == 'SEAT' else '' }}><label for="f-people">Số người</label><input id="f-people" type="number" min="1" max="{{ room.capacity }}" value="{{ 1 if room.booking_mode == 'SEAT' else (room.capacity if room.capacity < 3 else 2) }}"></div></div>
+  {% if room.booking_mode == 'SEAT' %}<fieldset style="border:0;padding:0;margin:0 0 .9rem"><legend class="lab">Hình thức</legend><label class="check"><input type="radio" name="scope" value="SEATS" checked> Chọn từng ghế (tối đa {{ hall_quota }} ghế đặt theo giờ)</label><label class="check"><input type="radio" name="scope" value="WHOLE"> Thuê nguyên phòng ({{ rt.whole_price_per_hour|vnd }}/giờ, đặt trước ≥ 24 giờ)</label></fieldset>{% endif %}
   <div id="quote" class="mb" aria-live="polite"><span class="muted">Chọn giờ bắt đầu để xem giá.</span></div>
   {% if me %}<a id="go" class="btn btn-block disabled" href="#">Tiếp tục đặt phòng</a>{% else %}<a id="go" class="btn btn-block disabled" href="/login?next=/rooms/{{ room.id }}">Tiếp tục đặt phòng</a><p class="small muted mt-s">Bạn sẽ cần đăng nhập ở bước tiếp theo.</p>{% endif %}
   {% endif %}
   {% if me %}<form method="post" action="/wishlist/{{ room.id }}" class="mt-s">{{ csrf() }}<input type="hidden" name="next" value="/rooms/{{ room.id }}"><button class="btn btn-ghost btn-block btn-sm" type="submit">{{ '♥ Bỏ yêu thích' if wished else '♡ Thêm vào yêu thích' }}</button></form>{% endif %}
 </aside></div></div>{% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='js/booking.js') }}"></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/seats.js') }}"></script><script src="{{ url_for('static', filename='js/booking.js') }}"></script>{% endblock %}

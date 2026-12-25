@@ -11,6 +11,7 @@ const jobs = require('./jobs');
 const notify = require('./notify');
 const payments = require('./payments');
 const pricing = require('./pricing');
+const seatMap = require('./seats');
 const settings = require('./settings');
 const shifts = require('./shifts');
 const vouchers = require('./vouchers');
@@ -41,7 +42,7 @@ exports.refundPreview = (b, facility = false) => {
 
 // ---------- tạo đơn giữ chỗ ----------
 exports.createHold = (room, start, end, { user = null, scope = 'ROOM', seats = 0, people = 1, voucherCode = null, addons = [], channel = 'ONLINE',
-  staff = null, customerName = null, customerPhone = null, notes = null, payCash = false } = {}) => {
+  staff = null, customerName = null, customerPhone = null, notes = null, payCash = false, seatCodes = [] } = {}) => {
   const rt = db.q1('SELECT * FROM room_types WHERE id=?', [room.type_id]);
   if (rt.booking_mode === 'SEAT') scope = scope === 'WHOLE' ? 'WHOLE' : 'SEATS';
   else { scope = 'ROOM'; seats = 0; }
@@ -59,12 +60,13 @@ exports.createHold = (room, start, end, { user = null, scope = 'ROOM', seats = 0
       if (pend >= settings.getInt('max_pending_per_user')) throw new BusinessError(`Bạn đang có ${pend} đơn chờ thanh toán. Hãy thanh toán hoặc hủy bớt trước khi đặt thêm.`);
     }
     availability.checkAvailable(room, start, end, scope, seats);
+    const picked = scope === 'SEATS' ? seatMap.assign(room, start, end, seats, seatCodes) : null;
     const { voucher, ...q } = pricing.quote(room, start, end, scope, seats, user, voucherCode);
     if (voucherCode && q.voucher_error) throw new VoucherError(q.voucher_error);
     const [lines, subtotal] = fnb.prepare(addons), exp = holdUntil();
     const id = db.insert('bookings', {
       code: newCode(), user_id: user?.id, customer_name: name, customer_phone: customerPhone || user?.phone, room_id: room.id, start_at: clock.toDb(start),
-      end_at: clock.toDb(end), scope, seats, people, status: 'PENDING_PAYMENT', payment_status: 'UNPAID', channel, created_by: staff?.id,
+      end_at: clock.toDb(end), scope, seats, seat_codes: picked, people, status: 'PENDING_PAYMENT', payment_status: 'UNPAID', channel, created_by: staff?.id,
       base_amount: q.base_amount, discount_percent: q.discount_percent, discount_label: q.discount_label, promo_discount: q.promo_discount,
       voucher_id: voucher?.id, voucher_discount: q.voucher_discount, total_amount: q.room_total, expires_at: exp, notes, price_json: dumps(q), created_at: clock.nowDb(),
     });
@@ -77,7 +79,7 @@ exports.createHold = (room, start, end, { user = null, scope = 'ROOM', seats = 0
       db.x("UPDATE payments SET status='PAID', paid_at=? WHERE id=?", [clock.nowDb(), pid]);
       exports.onBookingPaid(id);
     } else if (payCash) payments.payCash(payments.get(pid), staff, shifts.requireOpen(staff));
-    audit.log('booking.create', 'booking', id, { after: { room: room.name, start: clock.toDb(start), total, channel }, actor: staff || user });
+    audit.log('booking.create', 'booking', id, { after: { room: room.name, start: clock.toDb(start), total, channel, seats: picked || undefined }, actor: staff || user });
     return byId(id);
   });
 };
@@ -94,7 +96,7 @@ exports.onBookingPaid = (id) => {
   }
   const code = access.issueForBooking(b), room = db.q1('SELECT name FROM rooms WHERE id=?', [b.room_id]);
   notify.notifyUser(b.user_id, 'BOOKING', 'Đặt phòng thành công',
-    `${room.name} · ${clock.fmtDt(b.start_at)} – ${clock.fmtTime(b.end_at)}. Mã vào phòng: ${code}.`, `/me/bookings/${b.code}`, { email: true });
+    `${room.name} · ${clock.fmtDt(b.start_at)} – ${clock.fmtTime(b.end_at)}.${b.seat_codes ? ` Ghế ${b.seat_codes.replaceAll(',', ', ')}.` : ''} Mã vào phòng: ${code}.`, `/me/bookings/${b.code}`, { email: true });
 };
 
 // ---------- hủy / hoàn tiền ----------
@@ -180,6 +182,7 @@ exports.extend = (b0, minutes, staff = null, payCash = false) => {
     if (!w || newEnd > w[1]) throw new BusinessError(`Không thể gia hạn quá giờ đóng cửa (${settings.get('close_time')}).`);
     const room = db.q1('SELECT * FROM rooms WHERE id=?', [b.room_id]);
     availability.checkAvailable(room, oldEnd, newEnd, b.scope, b.seats, b.id);
+    if (b.scope === 'SEATS') seatMap.assign(room, oldEnd, newEnd, b.seats, seatMap.parse(b.seat_codes), { bookingId: b.id });   // phải ngồi tiếp đúng ghế cũ
     const rt = db.q1('SELECT * FROM room_types WHERE id=?', [room.type_id]), raw = pricing.rangePrice(rt, oldEnd, newEnd, b.scope, b.seats);
     const amount = raw - roundK((raw * b.discount_percent) / 100, settings.getInt('round_to')), exp = holdUntil();
     db.x('UPDATE bookings SET pending_end_at=?, pending_expires_at=? WHERE id=?', [clock.toDb(newEnd), exp, b.id]);
@@ -213,13 +216,14 @@ exports.reschedule = (b0, newStart, actor = null) => db.tx(() => {
   availability.validateWindow(newStart, newEnd);
   const room = db.q1('SELECT * FROM rooms WHERE id=?', [b.room_id]);
   availability.checkAvailable(room, newStart, newEnd, b.scope, b.seats, b.id);
+  const picked = b.scope === 'SEATS' ? seatMap.keepOrAssign(room, newStart, newEnd, b.seats, b.seat_codes, { bookingId: b.id }) : null;
   const rt = db.q1('SELECT * FROM room_types WHERE id=?', [room.type_id]), base = pricing.rangePrice(rt, newStart, newEnd, b.scope, b.seats);
   const promo = roundK((base * b.discount_percent) / 100, settings.getInt('round_to'));
   const total = Math.max(0, base - promo - b.voucher_discount) + b.addons_amount, diff = b.total_amount - total;
   if (diff < 0) throw new BusinessError('Khung giờ mới có giá cao hơn. Hãy chọn khung giờ có giá bằng hoặc thấp hơn, hoặc hủy và đặt lại.');
-  db.x('UPDATE bookings SET start_at=?, end_at=?, base_amount=?, promo_discount=?, total_amount=?, paid_amount=?, '
+  db.x('UPDATE bookings SET start_at=?, end_at=?, seat_codes=?, base_amount=?, promo_discount=?, total_amount=?, paid_amount=?, '
     + 'reschedule_count=reschedule_count+1, reminded_2h=0, reminded_15m=0, reminded_end=0 WHERE id=?',
-  [clock.toDb(newStart), clock.toDb(newEnd), base, promo, total, total, b.id]);
+  [clock.toDb(newStart), clock.toDb(newEnd), picked, base, promo, total, total, b.id]);
   const ac = access.activeCode('booking', b.id);
   if (ac) {
     db.x('UPDATE access_codes SET valid_from=?, valid_until=? WHERE id=?', [clock.toDb(newStart.minus(settings.getInt('checkin_early_minutes') * clock.MIN)),
@@ -228,7 +232,7 @@ exports.reschedule = (b0, newStart, actor = null) => db.tx(() => {
   if (diff > 0) payments.createRefund('booking', b.id, diff, 'Chênh lệch giá khi đổi lịch', { userId: b.user_id });
   audit.log('booking.reschedule', 'booking', b.id, { before: { start: b.start_at }, after: { start: clock.toDb(newStart), refund: diff }, actor });
   notify.notifyUser(b.user_id, 'BOOKING', 'Đổi lịch thành công',
-    `Đơn ${b.code} chuyển sang ${clock.fmtDt(newStart)}.${diff ? ` Hoàn chênh lệch ${clock.vnd(diff)}.` : ''}`, `/me/bookings/${b.code}`);
+    `Đơn ${b.code} chuyển sang ${clock.fmtDt(newStart)}.${picked ? ` Ghế ${picked.replaceAll(',', ', ')}.` : ''}${diff ? ` Hoàn chênh lệch ${clock.vnd(diff)}.` : ''}`, `/me/bookings/${b.code}`);
   return diff;
 });
 
@@ -263,7 +267,8 @@ exports.restoreForPayment = (p) => {
   const room = db.q1('SELECT * FROM rooms WHERE id=?', [b.room_id]), start = clock.fromDb(b.start_at), end = clock.fromDb(b.end_at);
   availability.checkAvailable(room, start, end, b.scope, b.seats, b.id);
   if (end <= clock.now()) throw new BusinessError('Khung giờ của đơn đã trôi qua, hãy hoàn tiền.');
-  db.x("UPDATE bookings SET status='PENDING_PAYMENT', expires_at=? WHERE id=?", [holdUntil(), b.id]);
+  const picked = b.scope === 'SEATS' ? seatMap.keepOrAssign(room, start, end, b.seats, b.seat_codes, { bookingId: b.id }) : null;
+  db.x("UPDATE bookings SET status='PENDING_PAYMENT', expires_at=?, seat_codes=? WHERE id=?", [holdUntil(), picked, b.id]);
   vouchers.reclaim('booking', b.id);
 };
 

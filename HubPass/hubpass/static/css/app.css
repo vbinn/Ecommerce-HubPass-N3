@@ -209,6 +209,7 @@ table.table { border-collapse: collapse; width: 100%; font-size: .9375rem; lette
 .floor { width: 100%; background: var(--canvas); border: 1px solid var(--line); border-radius: var(--r-m); }
 .floor .room-r { fill: var(--canvas); stroke: var(--edge); stroke-width: 1.5; } .floor .room-r.hl { fill: var(--hl); stroke: var(--ink); stroke-width: 3; }
 .floor .room-r.busy { fill: #cbc9c0; stroke: #cbc9c0; } .floor .room-r.maint { fill: var(--bad-l); stroke: var(--bad); stroke-dasharray: 5 4; }
+.floor a:hover .room-r { stroke: var(--ink); stroke-width: 2.5; } .floor a:focus-visible .room-r { stroke: var(--ink); stroke-width: 4; }
 .floor text { font-size: 12px; letter-spacing: 0; fill: var(--ink); font-family: var(--font); pointer-events: none; } .floor .corr { fill: var(--taupe); }
 .mapframe { width: 100%; height: 340px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--stone); }
 
@@ -244,6 +245,22 @@ body:has(.role-bar) .page-head { padding: 1.5rem 0 1rem; } body:has(.role-bar) .
 body:has(.role-bar) main h2:not(.board h2) { font-family: var(--font); font-size: 1.2rem; font-weight: 600; line-height: 1.35; letter-spacing: 0; }
 body:has(.role-bar) .table th, body:has(.role-bar) .table td { padding: .5rem .8rem; }
 body:has(.role-bar) .footer { margin-top: 2.5rem; padding: 2rem 0; }
+
+/* ---------- sơ đồ ghế khu học chung ---------- */
+.field[hidden] { display: none; }
+.seatmap { max-width: 640px; margin: 0 auto 1.25rem; }
+.seat-front { background: var(--ink); color: var(--on-dark); text-align: center; font-size: .8125rem; padding: .4rem; border-radius: 8px 8px 40% 40% / 8px 8px 14px 14px; margin-bottom: 1.1rem; }
+.seat-row { display: grid; grid-template-columns: 1.1rem repeat(10, minmax(0, 1fr)); gap: clamp(3px, .9vw, 8px); align-items: center; margin-bottom: clamp(3px, .9vw, 8px); padding-right: 7%; }
+.seat-name { font-size: .8125rem; font-weight: 600; color: var(--ink-3); }
+.seat { aspect-ratio: 1; min-width: 0; padding: 0; border: 1px solid var(--edge); border-radius: 6px 6px 10px 10px; background: var(--surface); color: var(--ink); font: 500 .8125rem var(--font); cursor: pointer; transition: transform .12s ease, background .15s; }
+.seat.aisle, .seat.aisle ~ .seat { position: relative; left: 70%; }                    /* lối đi giữa */
+.seat:hover:not(:disabled) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.seat.busy { background: var(--stone); border-color: transparent; color: var(--ink-3); cursor: not-allowed; }
+.seat.sel { background: var(--hl); border: 2px solid var(--ink); font-weight: 600; }
+.seat-msg { min-height: 1.5em; margin: .6rem 0 0; text-align: center; max-width: none; }
+.seatmap .legend { color: var(--ink-2); justify-content: center; margin-top: .3rem; }
+.seatmap .legend i { font-style: normal; text-align: center; line-height: 12px; } .k-free { border: 1px solid var(--edge); } .k-sel { background: var(--hl); border: 1.5px solid var(--ink); } .k-busy { background: var(--stone); }
+.seat-bar { border-top: 1px solid var(--line); margin-top: 1rem; padding-top: 1rem; }
 
 /* ---------- màn hình ---------- */
 @media (min-width: 901px) { .role-bar .container { flex-wrap: wrap; padding-block: .3rem; } .role-bar a { min-height: 34px; } }

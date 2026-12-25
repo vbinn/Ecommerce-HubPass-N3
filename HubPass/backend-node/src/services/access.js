@@ -111,7 +111,7 @@ function checkInBooking({ ac, now, staff, device, people, deny, windowCheck }) {
   }
   db.x("UPDATE bookings SET status='IN_USE', checkin_at=?, people=? WHERE id=?", [clock.toDb(now), n, b.id]);
   log({ ac, bid: b.id, action: 'CHECKIN', reason: 'Check-in thành công', staff, device, people: n });
-  return { kind: 'booking', id: b.id, code: b.code, room: room.name, end_at: b.end_at, name: b.customer_name };
+  return { kind: 'booking', id: b.id, code: b.code, room: room.name + (b.seat_codes ? ` · ghế ${b.seat_codes.replaceAll(',', ', ')}` : ''), end_at: b.end_at, name: b.customer_name };
 }
 
 function checkInCombo({ ac, now, staff, device, deny, windowCheck }) {
@@ -123,7 +123,7 @@ function checkInCombo({ ac, now, staff, device, deny, windowCheck }) {
   if (hs.whole || hs.free < 1) deny('Khu học chung đang đủ chỗ.');
   db.x("UPDATE combo_orders SET status='IN_USE', checkin_at=? WHERE id=?", [clock.toDb(now), c.id]);
   log({ ac, cid: c.id, action: 'CHECKIN', reason: 'Check-in combo', staff, device, people: 1 });
-  return { kind: 'combo', id: c.id, code: c.code, room: 'Khu học chung', name: c.customer_name, drink: true };
+  return { kind: 'combo', id: c.id, code: c.code, room: `Khu học chung${c.seat_codes ? ` · ghế ${c.seat_codes}` : ''}`, name: c.customer_name, drink: true };
 }
 
 // ---------- check-out ----------

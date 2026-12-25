@@ -46,6 +46,8 @@ function overlapping(roomId, start, end, bufferMin, excludeId = null) {
   return db.q(sql, args);
 }
 
+exports.overlapping = overlapping;
+
 exports.combosSold = (day) => db.val("SELECT COUNT(*) FROM combo_orders WHERE use_date=? AND (status IN ('CONFIRMED','IN_USE','COMPLETED') "
   + "OR (status='PENDING_PAYMENT' AND expires_at > ?))", [day, clock.nowDb()], 0);
 
@@ -92,7 +94,7 @@ exports.isAvailable = (room, start, end, scope = 'ROOM', seats = 0) => {
 };
 exports.isAvailableForBoard = (room, start, end) => !overlapping(room.id, start, end, settings.getInt('buffer_minutes')).length;
 
-const hallSeatsLeft = (room, start, end) => (exports.wholeHallExists(room.id, start, end) ? 0
+const hallSeatsLeft = exports.hallSeatsLeft = (room, start, end) => (exports.wholeHallExists(room.id, start, end) ? 0
   : Math.max(0, settings.getInt('hall_booking_quota') - exports.hallSeatsPeak(room.id, start, end)));
 
 /** Các slot trong ngày: [{start, end, state, left}], state: free|busy|past|closed. */

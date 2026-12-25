@@ -20,7 +20,7 @@ Môn học: Phát triển ứng dụng WEB/TMĐT (bài cuối kỳ, nhóm 6 ngư
 3. Chỉ check-in khi đúng mã, đúng thời gian, đã thanh toán.
 4. Không ghi nhận một giao dịch thanh toán hai lần; phải khớp số tiền và mã đơn.
 5. Mật khẩu phải băm; API key không được đưa vào mã nguồn/commit.
-6. Combo không giới hạn số giờ trong ngày hoạt động nhưng **giới hạn sức chứa** khu vực chung.
+6. Combo có loại theo giờ và loại cả ngày (không giới hạn số giờ trong ngày hoạt động), đều **giới hạn sức chứa** khu vực chung.
 7. Voucher phải kiểm tra điều kiện và hạn dùng trước khi giảm giá.
 8. Hạng thành viên: Member, Silver, Gold. Điểm chỉ cộng sau khi dịch vụ hoàn tất.
 

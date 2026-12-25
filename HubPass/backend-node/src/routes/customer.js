@@ -18,6 +18,7 @@ const fnb = require('../services/fnb');
 const loyalty = require('../services/loyalty');
 const payments = require('../services/payments');
 const pricing = require('../services/pricing');
+const seatMap = require('../services/seats');
 const settings = require('../services/settings');
 const { BusinessError } = require('../services/common');
 const { getRoom, guard, intArg, isLocal, parseRange, PHONE_RE, qtyLines, safeNext, scopeFor } = require('./helpers');
@@ -75,11 +76,12 @@ function book(c) {
   const src = c.method === 'POST' ? c.form : c.args;
   return guard(() => {
     const room = getRoom(intArg(src, 'room')), [start, end] = parseRange(src.get('date'), src.get('start'), src.get('hours')), [scope, seats] = scopeFor(room, src);
+    const seatCodes = scope === 'SEATS' ? seatMap.parse(src.get('seat_codes')) : [];
     const people = scope === 'SEATS' ? seats : intArg(src, 'people', 1, 1, room.capacity);
     if (c.method === 'POST') {
       const done = guard(() => {
         checkVerified(c);
-        const b = bookings.createHold(room, start, end, { user: c.user, scope, seats, people, voucherCode: src.get('voucher', '').trim() || null, addons: qtyLines(src),
+        const b = bookings.createHold(room, start, end, { user: c.user, scope, seats, people, seatCodes, voucherCode: src.get('voucher', '').trim() || null, addons: qtyLines(src),
           notes: text(src, 'notes', 300) || null });
         if (b.status === 'CONFIRMED') {
           flash('Đặt phòng thành công!', 'success');
@@ -90,10 +92,10 @@ function book(c) {
       if (done) return done;
     }
     let err = null;
-    try { availability.validateWindow(start, end); availability.checkAvailable(room, start, end, scope, seats); }
+    try { availability.validateWindow(start, end); availability.checkAvailable(room, start, end, scope, seats); if (scope === 'SEATS') seatMap.assign(room, start, end, seats, seatCodes); }
     catch (e) { if (!(e instanceof BusinessError)) throw e; err = e.message; }
     return render('customer/book.html', {
-      room, start, end, scope, seats, people, err, q: pricing.quote(room, start, end, scope, seats, c.user), items: fnb.menu(), fee: settings.getInt('delivery_fee'),
+      room, start, end, scope, seats, people, seat_codes: seatCodes, err, q: pricing.quote(room, start, end, scope, seats, c.user), items: fnb.menu(), fee: settings.getInt('delivery_fee'),
       src, hours: src.get('hours') || '1', need_verify: needVerify(c), hold: settings.getInt('hold_minutes'), cancel_hours: settings.getInt('cancel_full_hours'),
       pend: db.val("SELECT COUNT(*) FROM bookings WHERE user_id=? AND status='PENDING_PAYMENT' AND expires_at>?", [c.user.id, clock.nowDb()], 0),
     });
@@ -133,7 +135,8 @@ const cancelBooking = onBooking((c, b) => {
 });
 const extendBooking = onBooking((c, b) => `/pay/${bookings.extend(b, intArg(c.form, 'minutes', 0)).code}`);
 const rescheduleBooking = onBooking((c, b) => {
-  const [start] = parseRange(c.form.get('date'), c.form.get('start'), '1'), diff = bookings.reschedule(b, start, c.user);
+  const [start] = parseRange(c.form.get('date'), c.form.get('start'), '1'), diff = bookings.reschedule(b, start, c.user), now = bookings.getByCode(b.code).seat_codes;
+  if (now !== b.seat_codes) flash(`Ghế cũ không trống ở giờ mới, hệ thống xếp cho bạn ghế ${now.replaceAll(',', ', ')}.`, 'warn');
   flash(`Đã đổi lịch.${diff ? ` Chênh lệch ${clock.vnd(diff)} sẽ được hoàn.` : ''}`, 'success');
 });
 const review = onBooking((c, b) => {
@@ -151,7 +154,8 @@ function buyCombo(c) {
   return guard(() => {
     checkVerified(c);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new BusinessError('Vui lòng chọn ngày sử dụng hợp lệ.');
-    const [o, p] = combos.createOrder(intArg(c.form, 'combo'), day, { user: c.user, voucherCode: c.form.get('voucher', '').trim() || null });
+    const [o, p] = combos.createOrder(intArg(c.form, 'combo'), day, { user: c.user, voucherCode: c.form.get('voucher', '').trim() || null,
+      seatCodes: seatMap.parse(c.form.get('seat')) });
     return redirect(o.status === 'CONFIRMED' ? `/me/combos/${o.code}` : `/pay/${p.code}`);
   }, () => redirect(`/combos?date=${encodeURIComponent(day)}`));
 }
@@ -165,7 +169,7 @@ function ownCombo(c) {
 }
 function comboDetail(c) {
   const o = ownCombo(c), ac = access.activeCode('combo', o.id);
-  return render('customer/combo_detail.html', { c: o, ac, qr_svg: ac && ['CONFIRMED', 'IN_USE'].includes(o.status) ? qrSvg(ac.code) : null, pend: payments.activeFor('combo_order', o.id) });
+  return render('customer/combo_detail.html', { c: combos.withEnd(o), ac, qr_svg: ac && ['CONFIRMED', 'IN_USE'].includes(o.status) ? qrSvg(ac.code) : null, pend: payments.activeFor('combo_order', o.id) });
 }
 function cancelCombo(c) {
   const o = ownCombo(c);

@@ -31,7 +31,8 @@ Một cơ sở duy nhất. Giờ mở cửa mặc định: `07:00–22:00` mỗi
 ### 1.2 Phòng 100 chỗ dùng chung với combo (quan trọng, cần nhóm xác nhận)
 Phòng 100 chỗ là **khu vực chung** của combo (đồ uống + chỗ ngồi trong ngày) *(đề xuất)*. Để không bán lố chỗ, chỉ dùng **một sổ sức chứa**:
 - Chia hạn mức theo ngày, mặc định **60% (60 chỗ) cho đặt theo giờ**, **40% (40 chỗ) cho combo/khách vãng lai**; Admin chỉnh được.
-- **Combo** không giới hạn giờ trong ngày nhưng **bán có giới hạn số lượng/ngày bằng hạn mức combo**, nên người mua luôn có chỗ. Check-in/out ghi nhận số người đang ngồi thực tế.
+- **Combo** (cả ngày hoặc theo số giờ, xem 7.3) **bán có giới hạn số lượng/ngày bằng hạn mức combo**, nên người mua luôn có chỗ. Check-in/out ghi nhận số người đang ngồi thực tế.
+- **Chọn ghế trên sơ đồ:** 100 ghế, 10 hàng A–J. Đặt theo giờ chọn một hoặc nhiều ghế, giữ trong khung giờ đó; combo chọn một ghế, giữ cả ngày. Mọi ghế đều chọn được, hạn mức 60/40 chỉ giới hạn số lượng. Không chọn thì hệ thống tự xếp, ưu tiên ghế liền nhau. Gia hạn phải ngồi tiếp ghế cũ; đổi lịch giữ ghế cũ nếu còn trống, nếu không thì xếp ghế khác và báo khách.
 - **Thuê nguyên phòng 100 chỗ** (sự kiện) chặn toàn bộ ghế và combo trong khung giờ đó; phải đặt trước tối thiểu 24 giờ và thanh toán trước.
 
 ## 2. Thời gian và giá
@@ -152,6 +153,8 @@ Khách quét lại QR hoặc Staff ghi nhận. Hệ thống ghi thời gian th�
 - Hủy đơn F&B: chỉ khi trạng thái `NEW`; đã `PREPARING` thì không hoàn.
 
 ### 7.3 Combo (đồ uống + chỗ ngồi khu chung)
+Có combo theo giờ (3 giờ, 5 giờ, tính từ lúc check-in) và combo cả ngày; ngồi càng lâu, mức giảm so với mua lẻ càng cao. Số giờ, số ly nước, giá bán và giá mua lẻ do Admin chỉnh; đơn đã mua giữ số giờ và số ly lúc mua. Combo theo giờ vẫn chiếm một suất hạn mức của cả ngày, không bán khi hôm đó không còn đủ giờ. Hết giờ thì màn hình lễ tân báo "Quá giờ", chưa tự tính phụ phí `[CẦN CHỐT]`.
+
 Quy tắc ở mục 1.2. Combo có hiệu lực trong ngày đã mua, **dùng một lần mỗi ngày**, không hoàn tiền sau khi đã check-in; chưa check-in và hết ngày thì hết hạn, không hoàn tiền `[CẦN CHỐT]`.
 
 ## 8. Vai trò và phân quyền
