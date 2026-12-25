@@ -1,0 +1,4 @@
+{% extends "base.html" %}
+{% block title %}Phòng yêu thích{% endblock %}
+{% block content %}<div class="container"><div class="page-head"><div class="crumbs"><a href="/me">Tài khoản</a> / Yêu thích</div><h1>Phòng yêu thích</h1></div>
+<div class="grid g3">{% for r in rows %}<a class="panel" href="/rooms/{{ r.id }}" style="text-decoration:none;color:inherit"><strong>{{ r.name }}</strong><p class="muted small">{{ r.type_name }} · {{ r.capacity }} {{ 'chỗ' if r.booking_mode == 'SEAT' else 'người' }}</p><span class="price">{{ r.price_per_hour|vnd }}</span><small class="muted">/giờ</small></a>{% else %}<div class="empty">Chưa có phòng yêu thích. Bấm “Thêm vào yêu thích” ở trang chi tiết phòng.</div>{% endfor %}</div></div>{% endblock %}

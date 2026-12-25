@@ -1,0 +1,8 @@
+{% extends "pages/_layout.html" %}{% block body %}
+<h2>Tôi đặt rồi nhưng chưa thanh toán thì sao?</h2><p>Chỗ được giữ {{ s.hold_minutes }} phút. Quá hạn đơn tự hủy và phòng được mở lại cho người khác.</p>
+<h2>Tôi chuyển khoản thiếu/thừa tiền?</h2><p>Hệ thống nhận biết theo nội dung chuyển khoản (mã đơn). Chuyển thiếu có thể chuyển bù trong thời gian giữ chỗ; chuyển thừa sẽ được hoàn phần dư.</p>
+<h2>Tôi mất mã QR?</h2><p>Vào “Đơn của tôi” để xem lại, hoặc đến quầy lễ tân để được cấp mã mới (mã cũ sẽ bị vô hiệu).</p>
+<h2>Tôi có thể gia hạn không?</h2><p>Được, nếu phòng chưa có người đặt ngay sau đó. Bạn thanh toán phần gia hạn trước.</p>
+<h2>Combo khác đặt ghế phòng lớn thế nào?</h2><p>Combo là một chỗ cả ngày kèm đồ uống, không giới hạn giờ; đặt ghế theo giờ phù hợp khi bạn cần chỗ cố định cho khung giờ nhất định.</p>
+<h2>Có lấy hóa đơn được không?</h2><p>Liên hệ {{ s.contact_email }} kèm mã đơn.</p>
+{% endblock %}

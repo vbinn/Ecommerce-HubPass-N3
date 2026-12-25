@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% from "macros.html" import csrf, badge %}
+{% block title %}Thanh toán{% endblock %}
+{% block content %}<div class="container"><div class="page-head"><h1>Thanh toán</h1><p class="muted">{{ desc }}</p></div>
+{% if p.status in ('EXPIRED','CANCELLED') %}<div class="panel center"><h2>Đơn đã hết hạn hoặc đã hủy</h2><p style="margin-inline:auto">Chỗ không còn được giữ. Nếu bạn đã chuyển tiền, hệ thống sẽ xử lý hoàn tiền hoặc khôi phục đơn; vui lòng liên hệ cơ sở.</p><a class="btn" href="{{ back }}">Quay lại</a></div>
+{% else %}
+<div class="split"><div class="panel pay-box" id="pay-box" data-code="{{ p.code }}" data-paid="{{ p.paid_amount }}">
+  {% if left %}<p class="muted" style="margin:0">Chỗ được giữ trong</p><div class="countdown pulse" data-countdown="{{ left }}" data-reload>--:--</div>{% endif %}
+  {% if info.url %}<img src="{{ info.url }}" alt="Mã QR chuyển khoản {{ info.remaining|vnd }}" width="230" height="230">{% else %}<div class="mt-s">{{ fallback|safe }}</div><p class="small muted">Chưa cấu hình tài khoản nhận tiền (SEPAY_BANK / SEPAY_ACCOUNT). Mã QR trên chỉ để minh họa.</p>{% endif %}
+  <p class="mt-s"><span id="pay-status" class="badge b-warn">Đang chờ thanh toán…</span></p>
+  <dl class="kv" style="justify-content:center;text-align:left;max-width:360px;margin:auto"><dt>Số tiền</dt><dd class="money">{{ info.remaining|vnd }}</dd><dt>Nội dung CK</dt><dd><strong class="codebox" style="font-size:1rem;letter-spacing:.08em">{{ p.code }}</strong> <button class="btn btn-ghost btn-sm" type="button" data-copy="{{ p.code }}">Sao chép</button></dd>{% if info.bank %}<dt>Ngân hàng</dt><dd>{{ info.bank }}</dd><dt>Số tài khoản</dt><dd>{{ info.account }}</dd>{% endif %}</dl>
+  <p class="small muted mt-s">Bắt buộc ghi đúng nội dung chuyển khoản để hệ thống tự xác nhận.</p>
+</div>
+<div class="stack"><div class="panel"><h3>Chi tiết</h3><dl class="kv"><dt>Mã thanh toán</dt><dd>{{ p.code }}</dd><dt>Tổng</dt><dd class="money">{{ p.amount|vnd }}</dd>{% if p.paid_amount %}<dt>Đã nhận</dt><dd class="money">{{ p.paid_amount|vnd }}</dd>{% endif %}<dt>Trạng thái</dt><dd>{{ badge(p.status) }}</dd></dl>
+<a class="btn btn-ghost btn-sm mt-s" href="{{ back }}">← Quay lại đơn</a></div>
+{% if dev_mode %}<div class="devnote"><strong>Chế độ phát triển – mô phỏng webhook SePay</strong><p class="small">Gửi một webhook giả vào đúng luồng xử lý thật (xác minh, đối chiếu mã đơn, số tiền, chống trùng).</p>
+<form method="post" action="/pay/{{ p.code }}/simulate" class="row">{{ csrf() }}<button class="btn btn-ok btn-sm" name="mode" value="exact">Chuyển đủ tiền</button><button class="btn btn-ghost btn-sm" name="mode" value="short">Chuyển thiếu</button><button class="btn btn-ghost btn-sm" name="mode" value="over">Chuyển thừa</button></form></div>{% endif %}
+{% if me and me.role in ('RECEPTION','ADMIN') %}<div class="panel"><h3>Nhân viên</h3><form method="post" action="/pay/{{ p.code }}/cash">{{ csrf() }}<button class="btn btn-sm" type="submit" data-confirm-click="Xác nhận đã thu đủ tiền mặt?">Thu tiền mặt thay vì QR</button></form></div>{% endif %}
+</div></div>{% endif %}</div>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/pay.js') }}"></script>{% endblock %}

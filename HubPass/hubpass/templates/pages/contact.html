@@ -1,0 +1,3 @@
+{% extends "pages/_layout.html" %}{% block body %}
+<dl class="kv"><dt>Địa chỉ</dt><dd>{{ s.address }}</dd><dt>Giờ mở cửa</dt><dd>{{ s.open_time }}–{{ s.close_time }} hằng ngày</dd><dt>Điện thoại</dt><dd>{{ s.phone }}</dd><dt>Email</dt><dd>{{ s.contact_email }}</dd></dl><a class="btn" href="/location">Xem bản đồ</a>
+{% endblock %}

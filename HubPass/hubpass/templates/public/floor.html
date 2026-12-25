@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Sơ đồ tầng {{ floor_no }}{% endblock %}
+{% block content %}<div class="container"><div class="page-head"><h1>Sơ đồ cơ sở</h1><p class="muted">Màu thể hiện tình trạng trong 1 giờ tới. {% if sel %}Phòng bạn chọn được tô vàng: <strong>{{ sel.name }}</strong>.{% endif %}</p></div>
+<div class="tabs" role="tablist">{% for f in floors %}<a href="/floor?floor={{ f }}" {{ 'aria-current=true' if f == floor_no else '' }}>Tầng {{ f }}</a>{% endfor %}</div>
+<div class="split"><svg class="floor" viewBox="0 0 600 300" role="img" aria-label="Sơ đồ tầng {{ floor_no }}"><rect class="corr" x="0" y="0" width="600" height="300"/>
+{% for r in rooms %}<g><rect class="room-r {{ 'hl' if r.id == hl else states[r.id] }}" x="{{ r.map_x }}" y="{{ r.map_y }}" width="{{ r.map_w }}" height="{{ r.map_h }}" rx="6"><title>{{ r.name }} – {{ r.type_name }}</title></rect>
+<text x="{{ r.map_x + r.map_w/2 }}" y="{{ r.map_y + r.map_h/2 }}" text-anchor="middle">{{ r.name.replace('Phòng ','')[:14] }}</text></g>{% endfor %}
+<text x="300" y="292" text-anchor="middle" style="fill:#5a6876">{% if floor_no == 1 %}▲ Lối vào chính · Quầy lễ tân{% else %}▲ Cầu thang từ tầng 1{% endif %}</text></svg>
+<div class="panel"><h3>Chú thích</h3><div class="legend" style="color:var(--ink-2)"><span><i style="background:#e6ebff;border:1px solid #aab8f5"></i>Trống</span><span><i style="background:#e2e6e8"></i>Đang có người</span><span><i style="background:#fde4e4"></i>Bảo trì</span><span><i style="background:var(--hl)"></i>Phòng của bạn</span></div>
+{% if sel %}<h3 class="mt">Cách đến {{ sel.name }}</h3><p>{{ sel.route_hint }}</p><a class="btn btn-sm" href="/rooms/{{ sel.id }}">Xem phòng</a>{% endif %}</div></div></div>{% endblock %}

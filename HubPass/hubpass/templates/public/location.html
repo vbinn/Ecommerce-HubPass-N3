@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Vị trí và chỉ đường{% endblock %}
+{% block content %}<div class="container"><div class="page-head"><h1>Vị trí &amp; chỉ đường</h1><p class="muted">{{ biz.address }} · Mở cửa {{ biz.open_time }}–{{ biz.close_time }}</p></div>
+<div class="split"><div><iframe class="mapframe" title="Bản đồ vị trí HubPass" loading="lazy" referrerpolicy="no-referrer" src="https://www.openstreetmap.org/export/embed.html?bbox={{ lng|float - 0.004 }}%2C{{ lat|float - 0.003 }}%2C{{ lng|float + 0.004 }}%2C{{ lat|float + 0.003 }}&amp;layer=mapnik&amp;marker={{ lat }}%2C{{ lng }}"></iframe>
+<p class="small muted mt-s">Nếu bản đồ không hiện, hãy mở liên kết chỉ đường bên cạnh.</p></div>
+<div class="panel stack"><h2>Chỉ đường</h2><a class="btn btn-block" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination={{ lat }},{{ lng }}">Mở Google Maps chỉ đường</a>
+<a class="btn btn-ghost btn-block" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat={{ lat }}&mlon={{ lng }}#map=17/{{ lat }}/{{ lng }}">Xem trên OpenStreetMap</a>
+<a class="btn btn-ghost btn-block" href="/floor">Sơ đồ các tầng</a><dl class="kv"><dt>Điện thoại</dt><dd>{{ biz.phone }}</dd><dt>Email</dt><dd>{{ biz.contact_email }}</dd></dl></div></div></div>{% endblock %}
