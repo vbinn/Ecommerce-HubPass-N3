@@ -3,9 +3,31 @@
 {% block content %}<div class="container section"><div class="panel" style="max-width:440px;margin:auto">
 <h1 style="font-size:1.8rem">Đăng nhập</h1>
 <form method="post" novalidate>{{ csrf() }}<input type="hidden" name="next" value="{{ request.values.get('next','') }}">
-<div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" required autofocus></div>
-<div class="field"><label for="password">Mật khẩu</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
+<div class="field"><label for="email">Email</label><input id="email" name="email" type="email" value="{{ email }}" autocomplete="email" required autofocus></div>
+<style>
+  .login-password { position: relative; }
+  .login-password #password { padding-right: 52px; }
+  .login-password #password::-ms-reveal { display: none; }
+  #toggle-password { position: absolute; top: 2px; right: 2px; width: 44px; height: 44px;
+    padding: 0; border: 0; border-radius: var(--r-s); background: transparent; color: var(--ink-2); cursor: pointer; }
+  #toggle-password svg { display: block; margin: auto; }
+  #toggle-password:hover, #toggle-password:focus-visible { color: var(--ink); }
+  #password[type=password] + button .eye-off { display: none; }
+</style>
+<div class="field"><label for="password">Mật khẩu</label>
+  <div class="login-password">
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+    <button type="button" id="toggle-password" aria-controls="password" aria-label="Hiện mật khẩu" hidden>
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/>
+        <circle cx="12" cy="12" r="3"/>
+        <path class="eye-off" d="M3 3L21 21"/>
+      </svg>
+    </button>
+  </div>
+</div>
 <button class="btn btn-block" type="submit">Đăng nhập</button></form>
 <p class="small mt"><a href="/forgot">Quên mật khẩu?</a> · Chưa có tài khoản? <a href="/register">Đăng ký</a></p>
 {% if dev_mode %}<div class="devnote mt"><strong>Tài khoản demo</strong> (mật khẩu <code>HubPass@123</code>):<br>Khách: khach@hubpass.local · Lễ tân: letan@hubpass.local<br>F&amp;B: fnb@hubpass.local · Admin: admin@hubpass.local</div>{% endif %}
 </div></div>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/login.js') }}"></script>{% endblock %}

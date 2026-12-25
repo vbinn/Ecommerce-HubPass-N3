@@ -109,14 +109,16 @@ function register(c) {
 function login(c) {
   if (c.user) return redirect('/me');
   if (c.method === 'GET') return render('auth/login.html');
-  const fail = (msg, status) => { flash(msg, 'error'); return render('auth/login.html', {}, status); };
+  const email = c.form.get('email', '').trim();
+  const fail = (msg, status) => { flash(msg, 'error'); return render('auth/login.html', { email }, status); };
   if (throttle(c.ip)) return fail('Quá nhiều lần thử. Vui lòng đợi vài phút rồi thử lại.', 429);
-  const u = db.q1('SELECT * FROM users WHERE email=?', [c.form.get('email', '').trim().toLowerCase()]);
+  const u = db.q1('SELECT * FROM users WHERE email=?', [email.toLowerCase()]);
   if (u?.locked_until && u.locked_until > clock.nowDb()) return fail('Tài khoản tạm khóa do đăng nhập sai nhiều lần. Vui lòng thử lại sau ít phút.', 403);
   if (!u || !checkPassword(u.password_hash, c.form.get('password', ''))) {
     if (u) {
-      const n = u.failed_logins + 1, lock = n >= 5 ? clock.toDb(clock.now().plus(10 * clock.MIN)) : null;
+      const n = u.failed_logins + 1, lock = n >= 5 ? clock.toDb(clock.now().plus(5 * clock.MIN)) : null;
       db.x('UPDATE users SET failed_logins=?, locked_until=? WHERE id=?', [lock ? 0 : n, lock, u.id]);
+      if (lock) audit.log('auth.temporary_lock', 'user', u.id, { after: { locked_until: lock } });
     }
     return fail('Email hoặc mật khẩu không đúng.', 401);    // không cho biết email có tồn tại hay không
   }
