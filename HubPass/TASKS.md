@@ -47,9 +47,9 @@
 - [ ] Bảng `membership_tiers`, `vouchers` và dữ liệu mẫu
 
 ### Tùng – Auth & Payment (`feature/auth-sepay`)
-- [ ] F01 Đăng ký, đăng nhập, đăng xuất, quản lý phiên
+- [x] F01 Đăng ký, đăng nhập, đăng xuất, quản lý phiên
 - [ ] F03 Phân quyền Customer/Admin
-- [ ] F02 Cập nhật thông tin cá nhân
+- [x] F02 Cập nhật thông tin cá nhân
 - [ ] Băm mật khẩu, bảo vệ API key
 - [ ] F13 Tích hợp SePay: QR chuyển khoản
 - [ ] Webhook: xác minh giao dịch, chống ghi nhận trùng
@@ -86,7 +86,7 @@ F33 → F20 → F30 → F23 → các P1 còn lại. **Không cắt P0.**
 **Mẫn:** [ ] Sinh mã và QR [ ] Check-in hợp lệ [ ] Check-out hợp lệ [ ] Nhật ký truy cập [ ] API hoặc mô phỏng IoT
 **Quỳnh:** [ ] Trang chủ, danh sách phòng [ ] Chi tiết, tìm kiếm, lọc [ ] Bản đồ cơ sở [ ] Sơ đồ đến phòng [ ] Responsive
 **Duyên:** [ ] Thẻ thành viên [ ] Tích điểm, xếp hạng [ ] Voucher và điều kiện [ ] Figma và Design System
-**Tùng:** [ ] Đăng ký, đăng nhập [ ] Phân quyền, hồ sơ [ ] QR thanh toán SePay [ ] Xác thực webhook [ ] Thông báo
+**Tùng:** [x] Đăng ký, đăng nhập [ ] Phân quyền, hồ sơ [ ] QR thanh toán SePay [ ] Xác thực webhook [ ] Thông báo
 **Bình:** [ ] Quản lý và mua combo [ ] Kiểm soát sức chứa [ ] Quản lý sử dụng combo [ ] Admin Dashboard [ ] Thống kê [ ] Kiểm thử tích hợp
 
 ---

@@ -1,3 +1,13 @@
+# CHANGES – 25/12/2026: F02 – Quản lý thông tin cá nhân
+
+- Hồ sơ dùng chung với F01 quy tắc kiểm tra họ tên và số điện thoại Việt Nam bắt buộc. Email chỉ đọc, bên dưới hiển thị trạng thái xác minh và liên kết gửi lại nếu chưa xác minh.
+- Đổi mật khẩu yêu cầu đúng mật khẩu hiện tại, mật khẩu mới đủ mạnh, khác mật khẩu cũ và khớp với phần nhập lại.
+- Giữ bố cục hai khối, thêm hướng dẫn mật khẩu, nút hiện/ẩn độc lập cho ba ô và thông báo tại từng biểu mẫu.
+- Ghi `auth.update_profile` khi lưu hồ sơ và `auth.change_password` khi đổi mật khẩu thành công.
+- Bổ sung 3 test F02. Kết quả chung đạt **28/28 PASS**. Đã kiểm tra gửi lại email xác minh qua `email_outbox`, chưa xác minh việc nhận email thực tế qua SMTP.
+
+---
+
 # CHANGES – 24/12/2026: chuyển backend sang Node.js
 
 - Backend mới ở `backend-node/` (Express + `node:sqlite`). Giao diện, cấu trúc CSDL, quy tắc nghiệp vụ và `.env` giữ nguyên; CSDL cũ dùng tiếp được.

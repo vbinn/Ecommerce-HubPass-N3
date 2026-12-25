@@ -59,8 +59,8 @@ Trạng thái: `Chưa làm` / `Đang làm` / `Chờ review` / `Xong (đã test)`
 ### Tùng
 | Mã | Chức năng | Trạng thái | Ghi chú |
 |----|-----------|-----------|---------|
-| F01 | Đăng ký/đăng nhập | Chưa làm | |
-| F02 | Thông tin cá nhân | Chưa làm | |
+| F01 | Đăng ký/đăng nhập | Đã triển khai và kiểm thử | Đăng ký, đăng nhập, đăng xuất, quản lý phiên và khóa 5 phút sau 5 lần sai liên tiếp. |
+| F02 | Thông tin cá nhân | Đã triển khai và kiểm thử | Cập nhật hồ sơ, đổi mật khẩu và gửi lại email xác minh. Đã kiểm tra `email_outbox`, chưa xác minh việc nhận email thực tế qua SMTP. |
 | F03 | Phân quyền | Chưa làm | |
 | F13 | SePay + webhook | Chưa làm | |
 | F32 | Thông báo | Chưa làm | |

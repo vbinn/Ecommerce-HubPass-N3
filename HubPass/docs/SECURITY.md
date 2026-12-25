@@ -9,7 +9,10 @@ Bảng này dùng cho Chương IV của báo cáo. Cột "Minh chứng" là test
 | CSRF | Token theo phiên cho mọi POST; bắt buộc có token (đã sửa lỗi "rỗng khớp rỗng" do test phát hiện); cookie `SameSite=Lax` | “POST thiếu hoặc sai CSRF bị chặn” |
 | IDOR | Chủ đơn mới xem/sửa đơn, thanh toán, mã QR của mình; trả 404 để không lộ sự tồn tại | “không xem hay sửa được đơn của người khác” |
 | Phân quyền | `requireRoles` ở backend cho 4 vai trò; ma trận kiểm thử | “phân quyền theo vai trò” |
-| Dò mật khẩu | Khóa tài khoản 10 phút sau 5 lần sai; giới hạn theo IP; thông báo lỗi chung; đổi session khi đăng nhập | “khóa tạm sau 5 lần sai mật khẩu, giới hạn theo IP” |
+| Dò mật khẩu | Khóa tài khoản 5 phút sau 5 lần sai liên tiếp, ghi `auth.temporary_lock`, giới hạn theo IP, thông báo lỗi chung và đổi phiên khi đăng nhập | “khóa tạm sau 5 lần sai mật khẩu, giới hạn theo IP” |
+| Sửa hồ sơ trái phép (F02) | Dùng ID từ phiên đăng nhập, chỉ cập nhật họ tên và số điện thoại đã kiểm tra theo F01. Giữ nguyên email và mã thành viên. Ghi `auth.update_profile` khi lưu thành công, không ghi giá trị hồ sơ. | “chuẩn hóa hồ sơ, giữ email và chỉ ghi audit khi lưu thành công” |
+| Đổi mật khẩu (F02) | Kiểm tra mật khẩu hiện tại, từ chối mật khẩu mới trùng, yếu hoặc không khớp xác nhận. Ghi `auth.change_password` khi thành công, không ghi mật khẩu. | “kiểm tra mật khẩu cũ, trùng, độ mạnh và xác nhận trước khi đổi” |
+| Xác minh email (F02) | Email chỉ đọc. Gửi lại liên kết cho tài khoản đang đăng nhập qua POST có CSRF. | “hiển thị trạng thái email và gửi lại xác minh qua form riêng”. Đã kiểm tra `email_outbox`, chưa xác minh việc nhận email thực tế qua SMTP. |
 | Lưu mật khẩu | Băm bằng scrypt (`node:crypto`), muối ngẫu nhiên | “đọc được mật khẩu do bản Python (werkzeug) tạo” |
 | Open redirect | `safeNext()` chỉ nhận đường dẫn nội bộ | “không chuyển hướng ra ngoài, cookie giả bị bỏ qua” |
 | Webhook giả mạo/lặp | Kiểm tra API Key bằng `crypto.timingSafeEqual`; `id` giao dịch là duy nhất; kiểm tra số tiền và mã đơn | “webhook và cửa IoT cần khóa riêng”, “thiếu tiền, thừa tiền, chuyển trùng” |
