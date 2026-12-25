@@ -71,27 +71,33 @@ function sendVerification(u) {
 /** Phiên mới hoàn toàn khi đăng nhập/đăng ký: chống session fixation. */
 function startSession(c, uid) { c.session.clear(); c.session.set('uid', uid); }
 
+function profileFields(f) {
+  const name = f.get('full_name', '').trim().normalize('NFC').replace(/\s+/gu, ' ');
+  const phone = f.get('phone', '').replace(/\s/g, '');
+  const validName = /^\p{L}[\p{L}\p{M}]*(?:[ '.’-]\p{L}[\p{L}\p{M}]*)*$/u.test(name) && /\p{L}.*\p{L}/u.test(name);
+  const nameError = !name ? 'Vui lòng nhập họ tên.'
+    : !validName ? 'Họ tên cần ít nhất hai chữ cái, không chứa số hoặc ký tự lạ.' : null;
+  const phoneError = !phone ? 'Vui lòng nhập số điện thoại.'
+    : !VN_PHONE_RE.test(phone) ? 'Số điện thoại Việt Nam không hợp lệ.' : null;
+  return { name, phone, nameError, phoneError };
+}
+
 function register(c) {
   if (c.user) return redirect('/me');
   if (c.method === 'GET') return render('auth/register.html', { form: {} });
-  const f = c.form, name = f.get('full_name', '').trim().normalize('NFC').replace(/\s+/gu, ' ');
-  const email = f.get('email', '').trim().toLowerCase(), phone = f.get('phone', '').replace(/\s/g, '');
+  const f = c.form, email = f.get('email', '').trim().toLowerCase();
+  const { name, phone, nameError, phoneError } = profileFields(f);
   const [local, domain, extra] = email.split('@');
   const validEmail = validRegistrationEmail(email);
   const suggestion = domain && extra === undefined && !COMMON_DOMAINS.includes(domain)
     && COMMON_DOMAINS.find(d => oneTypo(domain, d) && validRegistrationEmail(local + '@' + d));
   const confirmed = f.get('confirm_email') === email;
-  const validName = /^\p{L}[\p{L}\p{M}]*(?:[ '.’-]\p{L}[\p{L}\p{M}]*)*$/u.test(name) && /\p{L}.*\p{L}/u.test(name);
-  const err = !name ? 'Vui lòng nhập họ tên.'
-    : !validName ? 'Họ tên cần ít nhất hai chữ cái, không chứa số hoặc ký tự lạ.'
-    : suggestion && (!confirmed || !validEmail)
+  const emailError = suggestion && (!confirmed || !validEmail)
       ? `Có phải bạn muốn nhập ${local}@${suggestion}? ${validEmail ? 'Hãy sửa email hoặc xác nhận giữ nguyên.' : 'Vui lòng sửa tên miền không hợp lệ.'}`
-    : !validEmail ? 'Địa chỉ email hoặc tên miền không hợp lệ.'
-    : !phone ? 'Vui lòng nhập số điện thoại.'
-    : !VN_PHONE_RE.test(phone) ? 'Số điện thoại Việt Nam không hợp lệ.'
-    : !f.get('password', '').trim() ? 'Vui lòng nhập mật khẩu.'
+    : !validEmail ? 'Địa chỉ email hoặc tên miền không hợp lệ.' : null;
+  const err = nameError || emailError || phoneError || (!f.get('password', '').trim() ? 'Vui lòng nhập mật khẩu.'
     : !f.get('password2', '') ? 'Vui lòng nhập lại mật khẩu.'
-    : newPasswordError(f) || (db.q1('SELECT 1 FROM users WHERE email=?', [email]) ? 'Email này đã được đăng ký.' : null);
+    : newPasswordError(f) || (db.q1('SELECT 1 FROM users WHERE email=?', [email]) ? 'Email này đã được đăng ký.' : null));
   if (err) {
     flash(err, 'error');
     return render('auth/register.html', { form: f, confirmEmail: validEmail && suggestion ? email : null, confirmed }, 400);
@@ -193,4 +199,4 @@ module.exports = (r) => {
   r.both('/forgot', forgot);
   r.both('/reset/:token', reset);
 };
-Object.assign(module.exports, { EMAIL_RE, passwordError, newPasswordError, ipHits });
+Object.assign(module.exports, { EMAIL_RE, passwordError, newPasswordError, profileFields, ipHits });

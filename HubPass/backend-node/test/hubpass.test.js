@@ -217,6 +217,63 @@ describe('Bảo mật', () => {
   });
 });
 
+describe('Hồ sơ F02', () => {
+  async function submit(c, path, fields, message) {
+    const r = await c.post(path, fields);
+    assert.equal(r.location, '/me/profile');
+    const page = await c.get(r.location);
+    assert.equal(page.status, 200);
+    const form = page.text.split('action="' + path + '"')[1].split('</form>')[0];
+    const notices = page.text.match(/<div class="flash (?:error|success)"[^>]*>[^<]*<\/div>/g) || [];
+    const matching = notices.filter(notice => notice.includes(message));
+    assert.equal(matching.length, 1, message);
+    assert.ok(form.includes(matching[0]));
+  }
+
+  it('chuẩn hóa hồ sơ, giữ email và chỉ ghi audit khi lưu thành công', async () => {
+    const c = await Client.as('khach');
+    const read = () => db.q1("SELECT id, full_name, phone, member_code FROM users WHERE email='khach@hubpass.local'");
+    const before = read(), data = { full_name: ' Nguyễn   Minh-Tùng ', phone: '+84 912 345 678', email: 'other@example.com' };
+    for (const [fields, message] of [[{ full_name: 'An1' }, 'Họ tên cần'], [{ phone: '  ' }, 'Vui lòng nhập số điện thoại'], [{ phone: '0112345678' }, 'không hợp lệ']])
+      await submit(c, '/me/profile', { ...data, ...fields }, message);
+    assert.deepEqual(read(), before);
+    await submit(c, '/me/profile', data, 'Đã cập nhật hồ sơ.');
+    assert.deepEqual({ ...read() }, { ...before, full_name: 'Nguyễn Minh-Tùng', phone: '+84912345678' });
+    const logs = db.q("SELECT * FROM audit_logs WHERE action='auth.update_profile'");
+    assert.equal(logs.length, 1);
+    assert.equal(logs[0].actor_id, before.id);
+    assert.equal(logs[0].after_json, null);
+    assert.doesNotMatch((await c.get('/me/profile')).text, /Đã cập nhật hồ sơ/);
+  });
+
+  it('hiển thị trạng thái email và gửi lại xác minh qua form riêng', async () => {
+    const c = await Client.as('khach');
+    const page = (await c.get('/me/profile')).text;
+    assert.match(page, /id="e"[^>]*readonly/);
+    assert.doesNotMatch(page, /profile-resend/);
+    db.x("UPDATE users SET email_verified=0 WHERE email='khach@hubpass.local'");
+    assert.match((await c.get('/me/profile')).text, /form="profile-resend"/);
+    const count = () => db.val("SELECT COUNT(*) FROM email_outbox WHERE to_email='khach@hubpass.local'");
+    const before = count();
+    await c.post('/resend-verification');
+    assert.equal(count(), before + 1);
+  });
+
+  it('kiểm tra mật khẩu cũ, trùng, độ mạnh và xác nhận trước khi đổi', async () => {
+    const c = await Client.as('khach'), old = 'HubPass@123', password = 'Newpass123';
+    const data = { old, password, password2: password };
+    const hash = () => db.val("SELECT password_hash FROM users WHERE email='khach@hubpass.local'");
+    const before = hash();
+    for (const [fields, message] of [[{ old: 'sai' }, 'hiện tại không đúng'], [{ password: old, password2: old }, 'phải khác'], [{ password: 'abc1' }, 'ít nhất 8'], [{ password2: 'sai' }, 'không khớp']])
+      await submit(c, '/me/password', { ...data, ...fields }, message);
+    assert.equal(hash(), before);
+    await submit(c, '/me/password', data, 'Đã đổi mật khẩu.');
+    await c.post('/logout');
+    assert.equal((await c.login('khach', old)).status, 401);
+    assert.equal((await c.login('khach', password)).location, '/me');
+  });
+});
+
 describe('Quản trị', () => {
   it('mọi trang quản trị và nhân viên đều mở được', async () => {
     const c = await Client.as('admin'), E = Object.keys(require('../src/routes/catalog'));
