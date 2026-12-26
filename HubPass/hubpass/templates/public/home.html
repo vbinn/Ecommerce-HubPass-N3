@@ -8,7 +8,7 @@
     <form class="searchbar" action="/rooms" method="get" aria-label="Tìm phòng trống">
       <div class="field"><label for="s-date">Ngày</label><input id="s-date" type="date" name="date" value="{{ today }}" min="{{ today }}" required></div>
       <div class="field"><label for="s-start">Giờ bắt đầu</label><input id="s-start" type="time" name="start" value="{{ default_start.strftime('%H:%M') }}" step="3600" required></div>
-      <div class="field"><label for="s-hours">Thời lượng</label><select id="s-hours" name="hours">{% for h in [1,1.5,2,3,4,6,8] %}<option value="{{ h }}">{{ h|string|replace('.0','')|replace('.', ',') }} giờ</option>{% endfor %}</select></div>
+      <div class="field"><label for="s-hours">Thời lượng</label><select id="s-hours" name="hours">{% for h in [1,2,3,4,6,8] %}<option value="{{ h }}">{{ h|string|replace('.0','')|replace('.', ',') }} giờ</option>{% endfor %}</select></div>
       <div class="field"><label for="s-people">Số người</label><input id="s-people" type="number" name="people" min="1" max="100" value="2"></div>
       <button class="btn" type="submit">Tìm phòng trống</button>
     </form>
