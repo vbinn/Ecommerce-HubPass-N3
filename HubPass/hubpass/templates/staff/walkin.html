@@ -5,7 +5,7 @@
 <form class="panel" method="post" style="max-width:760px">{{ csrf() }}<div class="form-grid">
 <div class="field"><label for="room">Phòng</label><select id="room" name="room" required>{% for r in rooms %}<option value="{{ r.id }}" {{ 'selected' if f.get('room')|string == r.id|string else '' }}>{{ r.name }} · {{ r.capacity }} {{ 'chỗ' if r.booking_mode == 'SEAT' else 'người' }} · {{ r.price_per_hour|vnd }}</option>{% endfor %}</select></div>
 <div class="field"><label for="date">Ngày</label><input id="date" type="date" name="date" value="{{ f.get('date', now_l.strftime('%Y-%m-%d')) }}" required></div>
-<div class="field"><label for="start">Giờ bắt đầu</label><input id="start" type="time" step="1800" name="start" value="{{ f.get('start', now_l.strftime('%H:%M')) }}" required></div>
+<div class="field"><label for="start">Giờ bắt đầu</label><input id="start" type="time" step="3600" name="start" value="{{ f.get('start', now_l.strftime('%H:%M')) }}" required></div>
 <div class="field"><label for="hours">Thời lượng (giờ)</label><select id="hours" name="hours">{% for h in [1,1.5,2,3,4,6,8] %}<option value="{{ h }}" {{ 'selected' if f.get('hours')|string == h|string else '' }}>{{ h }}</option>{% endfor %}</select></div>
 <div class="field"><label for="people">Số người / số ghế</label><input id="people" type="number" name="people" min="1" max="100" value="{{ f.get('people', 1) }}"></div>
 <div class="field"><label for="scope">Phòng 100 chỗ: hình thức</label><select id="scope" name="scope"><option value="SEATS">Đặt ghế</option><option value="WHOLE">Thuê nguyên phòng</option></select></div>
