@@ -6,6 +6,7 @@ const path = require('node:path');
 const clock = require('../clock');
 const db = require('../db');
 const ENT = require('./catalog');
+const roomImage = require('../services/roomImage');
 const { barChart } = require('../charts');
 const { flash } = require('../context');
 const { abort, file, redirect, render } = require('../http');
@@ -137,7 +138,8 @@ function entityEdit(c) {
     row = { ...row, ...c.form.to_dict() };                  // giữ lại những gì vừa nhập
     vals = Object.fromEntries(s.fields.map((f) => [f.name, c.form.get(f.name, '')]));
   } else vals = Object.fromEntries(s.fields.map((f) => [f.name, toForm(f, row ? row[f.name] : f.type === 'bool' && ['active', 'is_public'].includes(f.name) ? 1 : '')]));
-  return render('admin/form.html', { s, entity, row, vals, opts, rid, affected: entity === 'rooms' && rid ? affectedBookings(rid) : [] });
+  const images = entity === 'rooms' && rid ? roomImage.list(rid) : [];
+  return render('admin/form.html', { images, s, entity, row, vals, opts, rid, affected: entity === 'rooms' && rid ? affectedBookings(rid) : [] });
 }
 
 function entityArchive(c) {
@@ -157,6 +159,23 @@ function cancelAffected(c) {
   }
   flash(`Đã hủy ${n} đơn bị ảnh hưởng (hoàn 100%, hoàn voucher, tặng voucher đền bù).`, 'success');
   return redirect(`/admin/rooms/${c.params.id}/edit`);
+}
+
+// ---------- ảnh phòng ----------
+function imageAction(c) {
+  const rid = +c.params.id, action = c.params.action;
+  if (!db.q1('SELECT id FROM rooms WHERE id=?', [rid])) abort(404);
+  try {
+    if (action === 'add') roomImage.add(rid, c.form.get('image'));
+    else if (action === 'cover') roomImage.setCover(rid, +c.form.get('image_id'));
+    else roomImage.remove(rid, +c.form.get('image_id'));
+    audit.log(`rooms.image_${action}`, 'rooms', rid, {});
+    flash('Đã cập nhật ảnh.', 'success');
+  } catch (e) {
+    if (!(e instanceof BusinessError)) throw e;
+    flash(e.message, 'error');
+  }
+  return redirect(`/admin/rooms/${rid}/edit`);
 }
 
 // ---------- danh sách có lọc + phân trang ----------
@@ -367,6 +386,7 @@ module.exports = (r) => {
   r.both(`${E}/:id(\\d+)/edit`, adminOnly(entityEdit));
   r.post(`${E}/:id(\\d+)/archive`, adminOnly(entityArchive));
   r.post('/admin/rooms/:id(\\d+)/cancel-affected', adminOnly(cancelAffected));
+  r.post('/admin/rooms/:id(\\d+)/images/:action(add|cover|delete)', adminOnly(imageAction));
   r.get('/admin/bookings', requireRoles('ADMIN', 'RECEPTION')(bookingsList));
   r.get('/admin/combo-orders', adminOnly(comboOrders));
   r.get('/admin/users', adminOnly(users));
