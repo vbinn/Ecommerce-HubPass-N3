@@ -1,0 +1,13 @@
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+{% set LABELS = {
+ 'PENDING_PAYMENT': ('Chờ thanh toán','b-warn'), 'CONFIRMED': ('Đã xác nhận','b-info'), 'IN_USE': ('Đang sử dụng','b-ok'), 'COMPLETED': ('Hoàn tất','b-ok'),
+ 'EXPIRED': ('Hết hạn giữ chỗ',''), 'NO_SHOW': ('Vắng mặt','b-bad'), 'CANCELLED_BY_CUSTOMER': ('Đã hủy',''), 'CANCELLED_BY_FACILITY': ('Cơ sở hủy','b-bad'),
+ 'UNPAID': ('Chưa thanh toán','b-warn'), 'UNDERPAID': ('Thanh toán thiếu','b-warn'), 'PAID': ('Đã thanh toán','b-ok'), 'REFUND_DUE': ('Chờ hoàn tiền','b-warn'), 'REFUNDED': ('Đã hoàn tiền',''),
+ 'PENDING': ('Chờ thanh toán','b-warn'), 'CANCELLED': ('Đã hủy',''), 'NEW': ('Mới','b-info'), 'PREPARING': ('Đang chuẩn bị','b-warn'), 'SERVED': ('Đã phục vụ','b-ok'),
+ 'ACTIVE': ('Hoạt động','b-ok'), 'MAINTENANCE': ('Bảo trì','b-bad'), 'HIDDEN': ('Ẩn',''), 'LOCKED': ('Đã khóa','b-bad'), 'DUE': ('Chờ hoàn','b-warn'), 'DONE': ('Đã hoàn','b-ok'),
+ 'MATCHED': ('Đã khớp','b-ok'), 'UNMATCHED': ('Chưa khớp','b-bad'), 'LATE': ('Đến muộn','b-warn'), 'OVERPAID_DUP': ('Trùng/thừa','b-warn'), 'IGNORED': ('Bỏ qua',''), 'RESOLVED': ('Đã xử lý','b-ok'),
+ 'VISIBLE': ('Hiển thị','b-ok'), 'REVOKED': ('Thu hồi','b-bad')} %}
+{% macro badge(s) %}{% set l = LABELS.get(s, (s, '')) %}<span class="badge {{ l[1] }}">{{ l[0] }}</span>{% endmacro %}
+{% macro stars(r) %}{% if r %}<span class="stars" aria-label="{{ r }} trên 5 sao">{% for i in range(1,6) %}{% if i <= r|round(0, 'floor') or (i - r) < 0.5 and r >= i - 0.5 %}★{% else %}<span class="off">★</span>{% endif %}{% endfor %}</span>{% else %}<span class="muted small">Chưa có đánh giá</span>{% endif %}{% endmacro %}
+{% macro pager(page, pages) %}{% if pages > 1 %}<div class="row mt-s">{% if page > 1 %}<a class="btn btn-ghost btn-sm" href="?{{ dict(request.args.to_dict(), page=page-1)|urlencode }}">← Trước</a>{% endif %}<span class="muted small">Trang {{ page }}/{{ pages }}</span>{% if page < pages %}<a class="btn btn-ghost btn-sm" href="?{{ dict(request.args.to_dict(), page=page+1)|urlencode }}">Sau →</a>{% endif %}</div>{% endif %}{% endmacro %}
+{% macro thumb(room, big=false) %}<div class="thumb {{ 'ink' if (room.theme or '') == 'ink' else '' }} {{ 'lg' if big else '' }}"><div class="cap">{{ room.capacity }}<small>{{ 'chỗ' if room.booking_mode == 'SEAT' else 'người' }}</small></div></div>{% endmacro %}

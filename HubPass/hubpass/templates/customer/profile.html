@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% from "macros.html" import csrf %}
+{% block title %}Hồ sơ{% endblock %}
+{% block content %}<div class="container"><div class="page-head"><div class="crumbs"><a href="/me">Tài khoản</a> / Hồ sơ</div><h1>Hồ sơ của tôi</h1></div>
+<div class="grid g2"><form class="panel" method="post" action="/me/profile">{{ csrf() }}<h2>Thông tin cá nhân</h2><div class="field"><label for="n">Họ và tên</label><input id="n" name="full_name" value="{{ me.full_name }}" required></div>
+<div class="field"><label for="e">Email</label><input id="e" value="{{ me.email }}" disabled><span class="hint">{{ 'Đã xác minh' if me.email_verified else 'Chưa xác minh' }}</span></div><div class="field"><label for="p">Số điện thoại</label><input id="p" name="phone" type="tel" value="{{ me.phone or '' }}"></div><button class="btn" type="submit">Lưu thay đổi</button></form>
+<form class="panel" method="post" action="/me/password">{{ csrf() }}<h2>Đổi mật khẩu</h2><div class="field"><label for="o">Mật khẩu hiện tại</label><input id="o" name="old" type="password" autocomplete="current-password" required></div>
+<div class="field"><label for="np">Mật khẩu mới</label><input id="np" name="password" type="password" autocomplete="new-password" required></div><div class="field"><label for="np2">Nhập lại</label><input id="np2" name="password2" type="password" autocomplete="new-password" required></div><button class="btn" type="submit">Đổi mật khẩu</button></form></div></div>{% endblock %}

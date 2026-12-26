@@ -1,0 +1,37 @@
+{% extends "base.html" %}{% from "macros.html" import stars, thumb %}
+{% block title %}Tìm phòng{% endblock %}
+{% block content %}
+<div class="container"><div class="page-head"><h1>Tìm phòng</h1><p class="muted">Chọn ngày giờ để chỉ hiện phòng còn trống và xem tổng tiền.</p></div>
+<form class="filters" method="get" action="/rooms" aria-label="Bộ lọc phòng">
+  <div class="form-grid">
+    <div class="field"><label for="f-date">Ngày</label><input id="f-date" type="date" name="date" value="{{ a.get('date','') }}" min="{{ today }}"></div>
+    <div class="field"><label for="f-start">Giờ bắt đầu</label><input id="f-start" type="time" name="start" step="1800" value="{{ a.get('start','') }}"></div>
+    <div class="field"><label for="f-hours">Thời lượng</label><select id="f-hours" name="hours">{% for h in [1,1.5,2,3,4,6,8] %}<option value="{{ h }}" {{ 'selected' if a.get('hours','1')|float == h else '' }}>{{ h|string|replace('.0','')|replace('.', ',') }} giờ</option>{% endfor %}</select></div>
+    <div class="field"><label for="f-people">Số người</label><input id="f-people" type="number" min="0" max="100" name="people" value="{{ a.get('people','') }}"></div>
+    <div class="field"><label for="f-type">Loại phòng</label><select id="f-type" name="type"><option value="">Tất cả</option>{% for t in types %}<option value="{{ t.id }}" {{ 'selected' if a.get('type')|string == t.id|string else '' }}>{{ t.name }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="f-floor">Tầng</label><select id="f-floor" name="floor"><option value="">Tất cả</option>{% for f in floors %}<option value="{{ f }}" {{ 'selected' if a.get('floor')|string == f|string else '' }}>Tầng {{ f }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="f-price">Giá tối đa/giờ (đ)</label><input id="f-price" type="number" step="1000" min="0" name="max_price" value="{{ a.get('max_price','') }}"></div>
+    <div class="field"><label for="f-rating">Đánh giá từ</label><select id="f-rating" name="min_rating"><option value="">Bất kỳ</option>{% for r in [3,4,5] %}<option value="{{ r }}" {{ 'selected' if a.get('min_rating')|string == r|string else '' }}>{{ r }} sao</option>{% endfor %}</select></div>
+    <div class="field"><label for="f-sort">Sắp xếp</label><select id="f-sort" name="sort">{% for k, l in [('cap','Sức chứa tăng dần'),('cap_desc','Sức chứa giảm dần'),('price_asc','Giá thấp đến cao'),('price_desc','Giá cao đến thấp'),('rating','Đánh giá cao nhất')] %}<option value="{{ k }}" {{ 'selected' if a.get('sort','cap') == k else '' }}>{{ l }}</option>{% endfor %}</select></div>
+  </div>
+  <details {{ 'open' if wanted else '' }}><summary class="small" style="cursor:pointer;font-weight:600;margin-bottom:.5rem">Tiện ích</summary><div class="row">{% for am in all_am %}<label class="check"><input type="checkbox" name="am" value="{{ am }}" {{ 'checked' if am in wanted else '' }}> {{ am }}</label>{% endfor %}</div></details>
+  <div class="row mt-s"><button class="btn" type="submit">Áp dụng bộ lọc</button><a class="btn btn-ghost" href="/rooms">Xóa bộ lọc</a></div>
+</form>
+{% if err %}<div class="flash warn">{{ err }}</div>{% endif %}
+{% if viewed %}<p class="small muted mt-s">Bạn vừa xem: {% for v in viewed %}<a href="/rooms/{{ v.id }}">{{ v.name }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+<p class="mt" aria-live="polite"><strong>{{ rooms|length }}</strong> phòng {% if window %}còn trống lúc {{ window[0]|tm }} ngày {{ window[0]|dd }} ({{ ((window[1]-window[0]).total_seconds()/3600)|round(1)|string|replace('.0','') }} giờ){% endif %}</p>
+{% for r in rooms %}
+<article class="room-row">
+  <a href="/rooms/{{ r.id }}" aria-hidden="true" tabindex="-1">{{ thumb(r) }}</a>
+  <div><h3 style="margin-bottom:.2rem"><a href="/rooms/{{ r.id }}" style="color:inherit;text-decoration:none">{{ r.name }}</a></h3>
+    <div class="muted small">{{ r.type_name }} · Tầng {{ r.floor }} · {{ r.capacity }} {{ 'chỗ' if r.booking_mode == 'SEAT' else 'người' }}</div>
+    <div class="row" style="gap:.5rem;margin:.4rem 0">{{ stars(r.rating) }}{% if r.reviews %}<span class="small muted">({{ r.reviews }})</span>{% endif %}</div>
+    <div class="chips">{% for am in (r.amenities or '').split(',')[:6] %}{% if am %}<span class="chip">{{ am }}</span>{% endif %}{% endfor %}</div></div>
+  <div class="room-act right">
+    {% if r.total is not none %}<div class="price">{{ r.total|vnd }}</div><div class="small muted">tổng tạm tính</div>{% else %}<div class="price">{{ r.price_per_hour|vnd }}<small>/{{ 'ghế/giờ' if r.booking_mode == 'SEAT' else 'giờ' }}</small></div>{% endif %}
+    <div class="row mt-s" style="justify-content:flex-end"><a class="btn btn-ghost btn-sm" href="/rooms/{{ r.id }}{% if window %}?{{ {'date': a.get('date'), 'start': a.get('start'), 'hours': a.get('hours','1')}|urlencode }}{% endif %}">Chi tiết</a>
+    {% if window %}<a class="btn btn-sm" href="/book?room={{ r.id }}&date={{ a.get('date') }}&start={{ a.get('start') }}&hours={{ a.get('hours','1') }}&people={{ a.get('people') or 1 }}">Đặt ngay</a>{% endif %}</div>
+  </div>
+</article>
+{% else %}<div class="empty mt">Không có phòng nào phù hợp. Hãy thử đổi giờ, giảm số người hoặc bỏ bớt bộ lọc.</div>{% endfor %}
+</div>{% endblock %}

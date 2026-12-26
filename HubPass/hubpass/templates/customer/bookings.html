@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% from "macros.html" import badge %}
+{% block title %}Đơn của tôi{% endblock %}
+{% block content %}<div class="container"><div class="page-head"><div class="crumbs"><a href="/me">Tài khoản</a> / Đơn của tôi</div><h1>Đơn của tôi</h1></div>
+<div class="tabs"><a href="?tab=upcoming" {{ 'aria-current=true' if tab == 'upcoming' else '' }}>Sắp tới</a><a href="?tab=done" {{ 'aria-current=true' if tab == 'done' else '' }}>Đã hoàn tất</a><a href="?tab=closed" {{ 'aria-current=true' if tab == 'closed' else '' }}>Đã hủy / hết hạn</a><a href="/me/combos">Combo</a></div>
+<div class="table-wrap"><table class="table"><thead><tr><th>Mã</th><th>Phòng</th><th>Thời gian</th><th class="num">Tổng</th><th>Trạng thái</th><th>Thanh toán</th><th></th></tr></thead><tbody>
+{% for b in rows %}<tr><td><strong>{{ b.code }}</strong></td><td>{{ b.room_name }}</td><td class="nowrap">{{ b.start_at|dd }} · {{ b.start_at|tm }}–{{ b.end_at|tm }}</td><td class="num">{{ b.total_amount|vnd }}</td><td>{{ badge(b.status) }}</td><td>{{ badge(b.payment_status) }}</td><td><a class="btn btn-ghost btn-sm" href="/me/bookings/{{ b.code }}">Xem</a></td></tr>
+{% else %}<tr><td colspan="7"><div class="empty" style="border:0">Chưa có đơn nào ở mục này.</div></td></tr>{% endfor %}</tbody></table></div></div>{% endblock %}
