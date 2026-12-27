@@ -149,8 +149,19 @@ body:has(.cust-shell) .nav-right button[type="submit"] {
 .cust-progress-wrap { margin-top: 1.15rem; max-width: 520px; }
 .cust-progress-label { display: flex; justify-content: space-between; align-items: center; gap: 1rem; font-size: 0.84rem; color: #dcdfe6; margin-bottom: 0.5rem; font-variant-numeric: tabular-nums; }
 .cust-progress-need { font-size: 0.8rem; font-weight: 600; color: #ffe270; background: rgba(246,201,21,0.14); border: 1px solid rgba(246,201,21,0.28); padding: 0.18rem 0.65rem; border-radius: 6px; white-space: nowrap; }
-.cust-progress { height: 8px; border-radius: 999px; background: rgba(255,255,255,0.14); overflow: hidden; }
-.cust-progress i { display: block; height: 100%; background: linear-gradient(90deg, #f5c518 0%, #ffe26b 100%); border-radius: 999px; }
+.cust-progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.14);
+  overflow: hidden;
+  appearance: none;
+}
+.cust-progress::-webkit-progress-bar { background: rgba(255,255,255,0.14); border-radius: 999px; }
+.cust-progress::-webkit-progress-value { background: linear-gradient(90deg, #f5c518 0%, #ffe26b 100%); border-radius: 999px; }
+.cust-progress::-moz-progress-bar { background: linear-gradient(90deg, #f5c518 0%, #ffe26b 100%); border-radius: 999px; }
 .cust-hero-actions { display: flex; flex-wrap: wrap; gap: 0.65rem; }
 
 /* Thẻ thành viên QR nền vàng kem */

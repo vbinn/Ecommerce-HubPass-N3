@@ -19,9 +19,7 @@
                 <span>{% if nxt %}Tiến độ lên hạng {{ nxt.name }}{% else %}Đã đạt hạng thành viên cao nhất{% endif %}</span>
                 <span class="cust-progress-need">{% if nxt %}Còn {{ need|vnd }}{% else %}100%{% endif %}</span>
               </div>
-              <div class="cust-progress" role="progressbar" aria-valuenow="{{ tier_pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Tiến độ lên hạng">
-                <i style="width: {{ tier_pct }}%"></i>
-              </div>
+              <progress class="cust-progress" value="{{ tier_pct }}" max="100" aria-label="Tiến độ lên hạng"></progress>
             </div>
           </div>
           <div class="cust-hero-actions">
