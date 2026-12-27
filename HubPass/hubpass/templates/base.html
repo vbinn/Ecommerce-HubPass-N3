@@ -37,7 +37,9 @@
     </div>
   </div>
 </header>
-{% if me and me.role in ('RECEPTION','ADMIN','FNB_STAFF') %}
+{% set shell = me and me.role == 'ADMIN' and (request.path == '/admin' or request.path == '/staff' or request.path.startswith('/admin/') or request.path.startswith('/staff/')) %}
+{% if shell %}{% from "admin/_sidebar.html" import sidebar %}<div class="shell">{{ sidebar(request.path) }}<div class="shell-main">
+{% elif me and me.role in ('RECEPTION','ADMIN','FNB_STAFF') %}
 <div class="role-bar"><div class="container" aria-label="Công cụ nhân viên">
   <strong>{{ {'ADMIN':'Quản trị','RECEPTION':'Lễ tân','FNB_STAFF':'Đồ ăn & nước'}[me.role] }}</strong>
   {% if me.role in ('RECEPTION','ADMIN') %}<a href="/staff" {% if request.path == '/staff' %}aria-current="page"{% endif %}>Lễ tân</a><a href="/staff/walkin">Khách vãng lai</a><a href="/staff/board">Bảng phòng</a><a href="/staff/combos">Combo hôm nay</a>{% endif %}
@@ -59,6 +61,7 @@
     <div><h4>Chính sách</h4><ul><li><a href="/p/terms">Điều khoản sử dụng</a></li><li><a href="/p/refund-policy">Hủy và hoàn tiền</a></li><li><a href="/p/privacy">Bảo mật dữ liệu</a></li><li><a href="/p/rules">Nội quy</a></li><li><a href="/p/contact">Liên hệ</a></li></ul></div>
   </div>
 </footer>
+{% if shell %}</div></div>{% endif %}
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 {% block scripts %}{% endblock %}
 </body>

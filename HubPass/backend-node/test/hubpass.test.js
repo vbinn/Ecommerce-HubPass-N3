@@ -341,6 +341,22 @@ describe('Quản trị', () => {
     for (const s of ['Đơn chờ thanh toán', 'Loại phòng bán chạy', 'Đơn phòng theo kênh', 'Khách theo hạng thành viên', 'Suất combo 7 ngày tới', '/admin/backup']) assert.ok(html.includes(s), s);
     assert.equal((await k.get('/admin')).status, 403);
   });
+  it('sidebar admin đủ chức năng, đánh dấu đúng trang; vai trò khác giữ thanh cũ', async () => {
+    const a = await Client.as('admin'), html = (await a.get('/admin')).text, side = /<aside[\s\S]*<\/aside>/.exec(html)[0];
+    const links = [...side.matchAll(/<a href="([^"]+)"/g)].map((m) => m[1]);
+    assert.equal(links.length, 30);
+    assert.equal(new Set(links).size, 30);
+    assert.equal([...side.matchAll(/<svg class="ico"[^>]*><(path|rect|circle)/g)].length, 31);
+    for (const u of links) {
+      const r = await a.get(u);
+      assert.equal(r.status, 200, u);
+      if (u !== '/admin/backup') assert.deepEqual([...r.text.matchAll(/<a href="([^"]+)" aria-current="page"><svg/g)].map((m) => m[1]), [u]);
+    }
+    assert.match((await a.get('/admin/combos/new')).text, /"\/admin\/combos" aria-current/);
+    assert.ok(!(await a.get('/rooms')).text.includes('id="side"'));
+    const l = (await (await Client.as('letan')).get('/staff')).text;
+    assert.ok(l.includes('class="role-bar"') && !l.includes('id="side"'));
+  });
   it('đổi cấu hình có kiểm tra và ghi nhật ký', async () => {
     const c = await Client.as('admin'), get = () => db.val("SELECT value FROM settings WHERE key='hold_minutes'");
     await c.post('/admin/settings', { hold_minutes: '15' });

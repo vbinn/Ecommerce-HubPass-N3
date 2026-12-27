@@ -10,6 +10,37 @@
     var h = $('.site-header'); var open = h.classList.toggle('open'); mb.setAttribute('aria-expanded', open);
   });
 
+  // Sidebar admin: ngăn kéo trên màn hình nhỏ, nhớ nhóm đã thu gọn, đưa mục đang mở vào tầm nhìn
+  var side = $('#side');
+  if (side) {
+    var so = $('#side-open'), shade = $('#side-shade'), rest = [$('.site-header'), $('.side-top'), $('.shell-main'), $('.skip')];
+    var setSide = function (open) {
+      if (open === side.classList.contains('open')) return;
+      side.classList.toggle('open', open); shade.hidden = !open; so.setAttribute('aria-expanded', open);
+      document.body.style.overflow = open ? 'hidden' : '';
+      rest.forEach(function (el) { if (el) el.inert = open; });
+      (open ? $('#side-close') : so).focus();
+    };
+    so.addEventListener('click', function () { setSide(true); });
+    $('#side-close').addEventListener('click', function () { setSide(false); });
+    shade.addEventListener('click', function () { setSide(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setSide(false); });
+    window.matchMedia('(min-width: 1001px)').addEventListener('change', function (e) { if (e.matches) setSide(false); });
+    var KEY = 'hp-side', shut = [];
+    try { shut = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { /* trình duyệt chặn lưu trữ */ }
+    var cur = $('a[aria-current]', side);
+    $$('details', side).forEach(function (d) {
+      if (shut.indexOf(d.dataset.group) >= 0 && !(cur && d.contains(cur))) d.open = false;
+      $('summary', d).addEventListener('click', function () {
+        setTimeout(function () {
+          var ids = $$('details:not([open])', side).map(function (x) { return x.dataset.group; });
+          try { localStorage.setItem(KEY, JSON.stringify(ids)); } catch (e) { /* bỏ qua */ }
+        });
+      });
+    });
+    if (cur && cur.offsetTop + cur.offsetHeight > side.clientHeight) side.scrollTop = cur.offsetTop - side.clientHeight / 2;
+  }
+
   // Xác nhận trước khi thao tác nguy hiểm
   document.addEventListener('submit', function (e) {
     var m = e.target.getAttribute('data-confirm');

@@ -7,7 +7,7 @@
 - Không bán combo theo giờ khi hôm đó không còn đủ giờ. Đơn đã mua giữ số giờ và số ly lúc mua.
 
 ## Quản lý combo trong tài khoản admin
-- Vào từ thanh công cụ "Quản lý combo" hoặc ô "Combo bán chạy" trên Dashboard. Danh sách có nhãn "Đang bán" / "Đã ẩn", combo đang bán xếp trước.
+- Vào từ sidebar "Quản lý combo" hoặc ô "Combo bán chạy" trên Dashboard. Danh sách có nhãn "Đang bán" / "Đã ẩn", combo đang bán xếp trước.
 - Thêm, sửa, ẩn và bán lại combo (`POST /admin/combos/<id>/restore`). Ẩn combo không ảnh hưởng đơn đã đặt.
 - Không cho lưu khi trùng tên, giá dưới 1.000đ, giá mua lẻ thấp hơn giá combo hoặc chưa nhập đồ uống.
 - Sửa giá, số giờ, số ly không ảnh hưởng đơn đã bán; sửa tên, mô tả, đồ uống thì vé đã bán cũng đổi theo.
@@ -27,8 +27,9 @@
 - Nền đen, tên món màu vàng thương hiệu, giá màu trắng. Món hết hàng có nhãn "Hết hàng"; món có mô tả thì hiện bên dưới tên.
 
 ## Dashboard quản trị `/admin`
-- Chia thành các phần: Cần xử lý, Doanh thu, Phòng, Booking, Khách, Combo & món, Quản lý; có thanh nhảy nhanh. Mọi số liệu và liên kết cũ vẫn còn, cách tính không đổi.
+- Chia thành các phần: Cần xử lý, Doanh thu, Phòng, Booking, Khách, Combo & món; có thanh nhảy nhanh. Mọi số liệu và liên kết cũ vẫn còn, cách tính không đổi.
 - Số liệu mới: tình trạng phòng lúc này theo loại; đơn theo trạng thái, kênh, tỷ lệ hủy và vắng mặt; khách theo hạng, khách quay lại, khách chi nhiều nhất; suất combo 7 ngày tới, ly nước chưa phát.
+- Sidebar có icon thay cho thanh công cụ ngang và khối "Quản lý": 30 chức năng, 6 nhóm thu gọn được. Hiện ở mọi trang `/admin`, `/staff` của tài khoản admin; từ 1000px trở xuống mở bằng nút "Chức năng quản trị". Lễ tân và F&B vẫn dùng thanh ngang.
 - Biểu đồ có trục số, rê chuột xem giá trị, mục "Xem bảng số liệu" bên dưới.
 - Các hàm mới trong `backend-node/src/services/reports.js` chỉ dùng `SELECT`. Không sửa tính tiền, trạng thái đơn, phân quyền hay schema.
 
@@ -45,7 +46,7 @@ Các cột mới tự được thêm khi khởi động, dữ liệu cũ giữ n
 - Đơn chưa có ghế hoặc mang mã ghế của sơ đồ đầu tiên (A1–J10) vẫn được chừa đủ chỗ, nhưng lễ tân phải chỉ ghế khi khách đến.
 
 ## Kiểm tra
-Thêm 10 test, tổng 33 test đều đạt. Đã xem trên trình duyệt: chọn ghế ở 1280 và 390px; thực đơn ở 1280, 1024, 820 và 390px; Dashboard ở 1280, 820 và 390px. `docs/TEST_RESULTS.txt` vẫn là kết quả của lần chạy 23 test.
+Thêm 11 test, tổng 34 test đều đạt. Đã xem trên trình duyệt: chọn ghế ở 1280 và 390px; thực đơn ở 1280, 1024, 820 và 390px; Dashboard ở 1280, 820 và 390px. `docs/TEST_RESULTS.txt` vẫn là kết quả của lần chạy 23 test.
 
 ## Cần nhóm chốt
 - Giá 3 combo mới.
