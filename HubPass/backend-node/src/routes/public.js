@@ -38,9 +38,9 @@ function home() {
     promos: db.q('SELECT p.*, t.name AS type_name FROM promotions p LEFT JOIN room_types t ON t.id=p.room_type_id '
       + 'WHERE p.active=1 AND p.starts_at<=? AND p.ends_at>=? ORDER BY p.discount_percent DESC', [now, now]),
     vouchers: db.q('SELECT * FROM vouchers WHERE active=1 AND is_public=1 AND starts_at<=? AND ends_at>=? ORDER BY id LIMIT 4', [now, now]),
-    types: db.q('SELECT * FROM room_types ORDER BY capacity DESC'),
+    types: db.q("SELECT t.*, (SELECT image FROM rooms r WHERE r.type_id=t.id AND r.status='ACTIVE' AND r.image IS NOT NULL ORDER BY r.name LIMIT 1) AS image FROM room_types t ORDER BY t.capacity DESC"),
     counts: Object.fromEntries(db.q("SELECT type_id, COUNT(*) n FROM rooms WHERE status='ACTIVE' GROUP BY type_id").map((r) => [r.type_id, r.n])),
-    best: db.q('SELECT r.id, r.name, t.name AS type_name, t.price_per_hour, t.booking_mode, r.capacity, COUNT(b.id) n, '
+    best: db.q('SELECT r.id, r.name, r.image, t.name AS type_name, t.price_per_hour, t.booking_mode, r.capacity, COUNT(b.id) n, '
       + "(SELECT AVG(rating) FROM reviews v WHERE v.room_id=r.id AND v.status='VISIBLE') AS avg_rating "
       + "FROM rooms r JOIN room_types t ON t.id=r.type_id LEFT JOIN bookings b ON b.room_id=r.id AND b.status IN ('CONFIRMED','IN_USE','COMPLETED') "
       + "WHERE r.status='ACTIVE' GROUP BY r.id ORDER BY n DESC LIMIT 4"),
@@ -100,6 +100,7 @@ function roomDetail(c) {
     db.insert('room_views', { user_id: c.user.id, room_id: id, viewed_at: clock.nowDb() });
   } else c.session.set('viewed', [id, ...(c.session.get('viewed') || []).filter((i) => i !== id)].slice(0, 8));
   return render('public/room_detail.html', {
+    images: db.q('SELECT i.path FROM room_images i JOIN rooms r ON r.id=i.room_id WHERE i.room_id=? ORDER BY (i.path=r.image) DESC, i.id', [id]),
     room, rt, wished, day: dayArg(c.args), promo: pricing.activePromo(rt.id), today: clock.localToday(), max_date: maxDate(), hall_quota: settings.getInt('hall_booking_quota'),
     avg: db.q1("SELECT AVG(rating) a, COUNT(*) n FROM reviews WHERE room_id=? AND status='VISIBLE'", [id]),
     reviews: db.q("SELECT v.*, u.full_name FROM reviews v JOIN users u ON u.id=v.user_id WHERE v.room_id=? AND v.status='VISIBLE' ORDER BY v.created_at DESC LIMIT 20", [id]),
