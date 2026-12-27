@@ -43,7 +43,7 @@
   {% if me.role in ('RECEPTION','ADMIN') %}<a href="/staff" {% if request.path == '/staff' %}aria-current="page"{% endif %}>Lễ tân</a><a href="/staff/walkin">Khách vãng lai</a><a href="/staff/board">Bảng phòng</a><a href="/staff/combos">Combo hôm nay</a>{% endif %}
   <a href="/staff/fnb">Hàng đợi F&amp;B</a><a href="/staff/pos">Bán tại quầy</a><a href="/staff/shift">Ca làm việc</a>
   {% if me.role in ('RECEPTION','ADMIN') %}<a href="/staff/door">Cửa IoT (mô phỏng)</a>{% endif %}
-  {% if me.role == 'ADMIN' %}<a href="/admin">Dashboard</a><a href="/admin/bookings">Đơn</a><a href="/admin/rooms">Phòng</a><a href="/admin/users">Người dùng</a><a href="/admin/reconciliation">Đối soát</a><a href="/admin/refunds">Hoàn tiền</a><a href="/admin/settings">Cấu hình</a>{% endif %}
+  {% if me.role == 'ADMIN' %}<a href="/admin">Dashboard</a><a href="/admin/bookings">Đơn</a><a href="/admin/rooms">Phòng</a><a href="/admin/combos" {% if request.path.startswith('/admin/combos') %}aria-current="page"{% endif %}>Quản lý combo</a><a href="/admin/users">Người dùng</a><a href="/admin/reconciliation">Đối soát</a><a href="/admin/refunds">Hoàn tiền</a><a href="/admin/settings">Cấu hình</a>{% endif %}
 </div></div>
 {% endif %}
 <div class="container flashes" aria-live="polite">

@@ -287,6 +287,34 @@ describe('Quản trị', () => {
     assert.match((await c.post('/admin/vouchers/new', { ...v, code: 'T51', ends_at: '2025-01-01T00:00' })).text, /sau thời điểm bắt đầu/);
     assert.equal(db.val("SELECT COUNT(*) FROM vouchers WHERE code LIKE 'T%'"), 1);
   });
+  it('quản lý combo: thêm, sửa, ẩn, bán lại; đơn đã mua không đổi', async () => {
+    const a = await Client.as('admin'), k = await Client.as('khach'), v = { name: 'Combo Thử', description: 'Mô tả', price: '55000', list_price: '80000', hours: '4', drink_name: 'Trà', drink_qty: '1', active: '1' };
+    assert.equal((await a.post('/admin/combos/new', v)).location, '/admin/combos');
+    const row = () => db.q1("SELECT * FROM combos WHERE name LIKE 'Combo Thử%'"), id = row().id, sold = async () => /Combo Thử/.test((await k.get('/combos')).text);
+    assert.ok(await sold());
+    for (const [bad, msg] of [[{}, /Đã có mục tên/], [{ name: 'COMBO THỬ' }, /Đã có mục tên/], [{ name: 'B', price: '0' }, /ngoài khoảng/], [{ name: 'B', list_price: '50000' }, /Giá mua lẻ không được thấp hơn/], [{ name: 'B', drink_name: '' }, /Vui lòng nhập/]]) {
+      assert.match((await a.post('/admin/combos/new', { ...v, ...bad })).text, msg);
+    }
+    assert.equal(db.val('SELECT COUNT(*) FROM combos'), 6);
+    await k.post('/combos/buy', { combo: id, date: day(1) });
+    await a.post(`/admin/combos/${id}/edit`, { ...v, name: 'Combo Thử 2', price: '60000', hours: '6' });
+    const o = db.q1('SELECT * FROM combo_orders');
+    assert.deepEqual([row().price, row().hours, o.total_amount, o.hours], [60000, 6, 55000, 4]);
+    await a.post(`/admin/combos/${id}/archive`);
+    const html = (await a.get('/admin/combos')).text;
+    assert.match(html, /1 đơn đã đặt vẫn dùng/);
+    assert.match(html, /Đã ẩn<\/span>/);
+    assert.ok(!(await sold()));
+    await k.post('/combos/buy', { combo: id, date: day(1) });
+    assert.equal(db.val('SELECT COUNT(*) FROM combo_orders'), 1);
+    assert.equal((await k.get(`/me/combos/${o.code}`)).status, 200);
+    assert.equal((await k.post(`/admin/combos/${id}/restore`)).status, 403);
+    assert.equal(row().active, 0);
+    await a.post(`/admin/combos/${id}/restore`);
+    assert.ok(await sold());
+    assert.equal((await a.post('/admin/vouchers/1/restore')).status, 404);
+    assert.deepEqual(db.q("SELECT action FROM audit_logs WHERE entity='combos' ORDER BY id").map((r) => r.action), ['combos.create', 'combos.update', 'combos.archive', 'combos.restore']);
+  });
   it('đổi cấu hình có kiểm tra và ghi nhật ký', async () => {
     const c = await Client.as('admin'), get = () => db.val("SELECT value FROM settings WHERE key='hold_minutes'");
     await c.post('/admin/settings', { hold_minutes: '15' });

@@ -49,6 +49,7 @@ function toForm(f, v) {
 }
 function show(f, v) {
   if (v === null || v === undefined || v === '') return '—';
+  if (v === 0 && f.zero) return f.zero;
   if (f.type === 'bool') return v ? '✔' : '—';
   if (f.type === 'money') return clock.vnd(v);
   if (f.type === 'datetime') return clock.fmtDt(v);
@@ -105,6 +106,11 @@ function saveEntity(c, entity, s, row) {
   if (entity === 'rooms' && vals.capacity < 1) throw new BusinessError('Sức chứa phải lớn hơn 0.');
   if (['promotions', 'vouchers'].includes(entity) && vals.ends_at <= vals.starts_at) throw new BusinessError('Thời điểm kết thúc phải sau thời điểm bắt đầu.');
   if (entity === 'pricing_rules' && vals.end_time <= vals.start_time) throw new BusinessError('Giờ kết thúc phải sau giờ bắt đầu.');
+  if (entity === 'combos' && vals.list_price && vals.list_price < vals.price) throw new BusinessError('Giá mua lẻ không được thấp hơn giá combo. Để 0 nếu không muốn hiện mức ưu đãi.');
+  if (s.unique) {
+    const key = (v) => String(v).normalize('NFC').toLowerCase(), f = s.unique;
+    if (db.q(`SELECT id, ${f} AS v FROM ${s.table}`).some((r) => r.id !== row?.id && key(r.v) === key(vals[f]))) throw new BusinessError(`Đã có mục tên "${vals[f]}". Hãy đặt tên khác.`);
+  }
   const id = db.tx(() => {
     let rid = row?.id;
     if (row) db.update(s.table, rid, vals);
@@ -136,7 +142,7 @@ function entityEdit(c) {
     }
     row = { ...row, ...c.form.to_dict() };                  // giữ lại những gì vừa nhập
     vals = Object.fromEntries(s.fields.map((f) => [f.name, c.form.get(f.name, '')]));
-  } else vals = Object.fromEntries(s.fields.map((f) => [f.name, toForm(f, row ? row[f.name] : f.type === 'bool' && ['active', 'is_public'].includes(f.name) ? 1 : '')]));
+  } else vals = Object.fromEntries(s.fields.map((f) => [f.name, toForm(f, row ? row[f.name] : f.type === 'bool' && ['active', 'is_public'].includes(f.name) ? 1 : f.def ?? '')]));
   return render('admin/form.html', { s, entity, row, vals, opts, rid, affected: entity === 'rooms' && rid ? affectedBookings(rid) : [] });
 }
 
@@ -146,7 +152,20 @@ function entityArchive(c) {
   if (s.archive === 'delete') db.x(`DELETE FROM ${s.table} WHERE id=?`, [rid]);
   else db.x(`UPDATE ${s.table} SET ${s.archive[0]}=? WHERE id=?`, [s.archive[1], rid]);
   audit.log(`${entity}.archive`, entity, rid, { before: row });
-  flash('Đã cập nhật.', 'success');
+  if (entity === 'combos') {
+    const n = db.val("SELECT COUNT(*) FROM combo_orders WHERE combo_id=? AND status IN ('PENDING_PAYMENT','CONFIRMED','IN_USE')", [rid], 0);
+    flash(`Đã ẩn "${row.name}", khách không mua được nữa.${n ? ` ${n} đơn đã đặt vẫn dùng bình thường.` : ''}`, 'success');
+  } else flash('Đã cập nhật.', 'success');
+  return redirect(`/admin/${entity}`);
+}
+
+/** Hiện lại mục đã ẩn (chỉ danh mục có khai báo restore). */
+function entityRestore(c) {
+  const entity = c.params.entity, s = ENT[entity], rid = +c.params.id, row = db.q1(`SELECT * FROM ${s.table} WHERE id=?`, [rid]);
+  if (!row || !s.restore) abort(404);
+  db.x(`UPDATE ${s.table} SET ${s.restore[0]}=? WHERE id=?`, [s.restore[1], rid]);
+  audit.log(`${entity}.restore`, entity, rid, { before: row });
+  flash(`Đã bán lại "${row.name}".`, 'success');
   return redirect(`/admin/${entity}`);
 }
 
@@ -366,6 +385,7 @@ module.exports = (r) => {
   r.both(`${E}/new`, adminOnly(entityEdit));
   r.both(`${E}/:id(\\d+)/edit`, adminOnly(entityEdit));
   r.post(`${E}/:id(\\d+)/archive`, adminOnly(entityArchive));
+  r.post(`${E}/:id(\\d+)/restore`, adminOnly(entityRestore));
   r.post('/admin/rooms/:id(\\d+)/cancel-affected', adminOnly(cancelAffected));
   r.get('/admin/bookings', requireRoles('ADMIN', 'RECEPTION')(bookingsList));
   r.get('/admin/combo-orders', adminOnly(comboOrders));

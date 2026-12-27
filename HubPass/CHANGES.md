@@ -1,3 +1,52 @@
+# CHANGES – 25–27/12/2026: combo theo giờ, sơ đồ chọn ghế, trang thực đơn
+
+## Combo ngồi lâu kèm nước
+- Thêm 3 combo vào dữ liệu mẫu: Khởi Động 3 Giờ (49.000đ), Nửa Ngày 5 Giờ (59.000đ), Cả Ngày 2 Ly (79.000đ). Hai combo cũ giữ nguyên giá.
+- Mỗi combo có thêm số giờ ngồi, số ly nước và giá mua lẻ (Admin chỉnh được). Trang combo hiện giá gạch ngang và số tiền tiết kiệm.
+- Lễ tân phát nước từng ly đến khi đủ; combo theo giờ hết giờ thì hiện nhãn "Quá giờ".
+- Không bán combo theo giờ khi hôm đó không còn đủ giờ. Đơn đã mua giữ số giờ và số ly lúc mua.
+
+## Quản lý combo trong tài khoản admin
+- Vào từ thanh công cụ "Quản lý combo" hoặc ô "Combo bán chạy" trên Dashboard. Danh sách có nhãn "Đang bán" / "Đã ẩn", combo đang bán xếp trước.
+- Thêm, sửa, ẩn và bán lại combo (`POST /admin/combos/<id>/restore`). Ẩn combo không ảnh hưởng đơn đã đặt.
+- Không cho lưu khi trùng tên, giá dưới 1.000đ, giá mua lẻ thấp hơn giá combo hoặc chưa nhập đồ uống.
+- Sửa giá, số giờ, số ly không ảnh hưởng đơn đã bán; sửa tên, mô tả, đồ uống thì vé đã bán cũng đổi theo.
+
+## Chọn ghế khu học chung (100 chỗ)
+- Sơ đồ mặt bằng: 20 ghế bar cạnh cửa kính (W1–W20), 4 bàn dài 10 chỗ (L1–L4), 10 bàn cafe 4 chỗ (T1–T10, khu Combo / Vãng lai). Trên điện thoại cuộn ngang.
+- Dùng chung cho đặt theo giờ, mua combo và bán tại quầy. Đặt theo giờ chọn được nhiều ghế; combo chọn một ghế, giữ cả ngày.
+- Máy chủ chặn hai đơn giữ cùng ghế trong giờ trùng nhau, kể cả đơn đang chờ thanh toán. Đơn hủy hoặc hết hạn thì nhả ghế.
+- Không chọn ghế thì hệ thống tự xếp. Gia hạn phải ngồi tiếp ghế cũ; đổi lịch giữ ghế cũ nếu còn trống, nếu không thì xếp ghế khác và báo khách.
+- Số ghế hiện ở trang thanh toán, chi tiết đơn, thông báo và màn hình lễ tân.
+- Trang Sơ đồ: bấm vào phòng để mở trang đặt. Khu học chung chỉ báo kín khi hết chỗ (trước đây có một người đặt đã báo "Đang có người").
+- API mới: `GET /api/rooms/<id>/seats`. Mã chính: `backend-node/src/services/seats.js`, `hubpass/static/js/seats.js`.
+
+## Trang thực đơn `/menu`
+- Bố cục bảng menu: Đồ uống, Đồ ăn và Ăn vặt, dải MENU dọc. Tablet chuyển dải MENU lên trên; điện thoại xếp một cột.
+- Nền đen, tên món màu vàng thương hiệu, giá màu trắng. Món hết hàng có nhãn "Hết hàng"; món có mô tả thì hiện bên dưới tên.
+
+## Cơ sở dữ liệu
+Các cột mới tự được thêm khi khởi động, dữ liệu cũ giữ nguyên:
+
+| Bảng | Cột mới |
+|---|---|
+| `combos` | `hours`, `drink_qty`, `list_price` |
+| `combo_orders` | `hours`, `drink_qty`, `drinks_claimed`, `seat_codes` |
+| `bookings` | `seat_codes` |
+
+- CSDL đã có dữ liệu **không** tự có 3 combo mới: thêm trong Admin → Combo, hoặc chạy `npm run reset-db` (xóa hết dữ liệu).
+- Đơn chưa có ghế hoặc mang mã ghế của sơ đồ đầu tiên (A1–J10) vẫn được chừa đủ chỗ, nhưng lễ tân phải chỉ ghế khi khách đến.
+
+## Kiểm tra
+Thêm 9 test, tổng 32 test đều đạt. Đã xem trên trình duyệt: chọn ghế ở 1280 và 390px; thực đơn ở 1280, 1024, 820 và 390px. `docs/TEST_RESULTS.txt` vẫn là kết quả của lần chạy 23 test.
+
+## Cần nhóm chốt
+- Giá 3 combo mới.
+- Khách ngồi quá giờ combo có bị tính phụ phí không (hiện chỉ báo cho lễ tân).
+- Khu bàn cafe có dành riêng cho combo không (hiện chỉ là nhãn, khách đặt theo giờ vẫn chọn được).
+
+---
+
 # CHANGES – 24/12/2026: chuyển backend sang Node.js
 
 - Backend mới ở `backend-node/` (Express + `node:sqlite`). Giao diện, cấu trúc CSDL, quy tắc nghiệp vụ và `.env` giữ nguyên; CSDL cũ dùng tiếp được.

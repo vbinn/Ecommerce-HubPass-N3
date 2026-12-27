@@ -1,6 +1,6 @@
 # Danh sách test tự động
 
-Tổng cộng **31** test trong `backend-node/test/hubpass.test.js`. Chạy: `npm test` trong thư mục `backend-node`. Kết quả đã chạy: `docs/TEST_RESULTS.txt`.
+Tổng cộng **32** test trong `backend-node/test/hubpass.test.js`. Chạy: `npm test` trong thư mục `backend-node`. Kết quả đã chạy: `docs/TEST_RESULTS.txt`.
 
 Bản Python trước đây có 136 test nhỏ hơn, phủ nhiều trường hợp hơn (hạn mức phòng 100 chỗ, phụ phí quá giờ, đối soát…). Khi sửa các phần này, hãy viết thêm test.
 
@@ -34,6 +34,7 @@ Bản Python trước đây có 136 test nhỏ hơn, phủ nhiều trường h�
 | 18 | Bảo mật | đăng ký, xác minh email rồi mới đặt được; đặt lại mật khẩu |
 | 19 | Quản trị | mọi trang quản trị và nhân viên đều mở được |
 | 20 | Quản trị | tạo voucher, chặn mã trùng và thời gian sai |
+| 32 | Quản trị | quản lý combo: thêm, sửa, ẩn, bán lại; đơn đã mua không đổi |
 | 21 | Quản trị | đổi cấu hình có kiểm tra và ghi nhật ký |
 | 22 | Quản trị | xuất CSV và tải bản sao lưu |
 | 23 | Quản trị | mô phỏng thanh toán tắt được khi chạy thật |
