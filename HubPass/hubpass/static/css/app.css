@@ -278,3 +278,17 @@ body:has(.role-bar) .footer { margin-top: 2.5rem; padding: 2rem 0; }
   .filters .form-grid input, .filters .form-grid select { min-width: 0; width: 100%; padding-inline: .5rem; font-size: .875rem; }
   .filters .form-grid label { white-space: nowrap; font-size: .8125rem; }
 }
+
+/* Thanh bên cho nhân viên */
+.role-bar .container { display: block; white-space: normal; padding-block: .75rem; }
+.role-bar strong { display: block; margin: 0 0 .4rem; padding: 0 .65rem; }
+.role-bar summary { cursor: pointer; font-weight: 600; min-height: 40px; display: flex; align-items: center; justify-content: space-between; padding: 0 .65rem; list-style: none; }
+.role-bar summary::-webkit-details-marker { display: none; }
+.role-bar summary::after { content: "▸"; } .role-bar details[open] summary::after { content: "▾"; }
+.role-bar details a { display: flex; min-height: 36px; padding-left: 1.4rem; }
+@media (min-width: 901px) {
+  body:has(.role-bar) { padding-left: 232px; }
+  body:has(.role-bar) .site-header { margin-left: -232px; }
+  .role-bar { position: fixed; top: 72px; bottom: 0; left: 0; width: 232px; overflow-y: auto; z-index: 40; border-right: 1px solid var(--line); border-bottom: 0; }
+  .role-bar .container { width: auto; padding-inline: .5rem; }
+}

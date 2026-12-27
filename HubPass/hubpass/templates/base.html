@@ -40,15 +40,7 @@
     </div>
   </div>
 </header>
-{% if me and me.role in ('RECEPTION','ADMIN','FNB_STAFF') %}
-<div class="role-bar"><div class="container" aria-label="Công cụ nhân viên">
-  <strong>{{ {'ADMIN':'Quản trị','RECEPTION':'Lễ tân','FNB_STAFF':'Đồ ăn & nước'}[me.role] }}</strong>
-  {% if me.role in ('RECEPTION','ADMIN') %}<a href="/staff" {% if request.path == '/staff' %}aria-current="page"{% endif %}>Lễ tân</a><a href="/staff/walkin">Khách vãng lai</a><a href="/staff/board">Bảng phòng</a><a href="/staff/combos">Combo hôm nay</a>{% endif %}
-  <a href="/staff/fnb">Hàng đợi F&amp;B</a><a href="/staff/pos">Bán tại quầy</a><a href="/staff/shift">Ca làm việc</a>
-  {% if me.role in ('RECEPTION','ADMIN') %}<a href="/staff/door">Cửa IoT (mô phỏng)</a>{% endif %}
-  {% if me.role == 'ADMIN' %}<a href="/admin">Dashboard</a><a href="/admin/bookings">Đơn</a><a href="/admin/rooms">Phòng</a><a href="/admin/users">Người dùng</a><a href="/admin/reconciliation">Đối soát</a><a href="/admin/refunds">Hoàn tiền</a><a href="/admin/settings">Cấu hình</a>{% endif %}
-</div></div>
-{% endif %}
+{% if me and me.role in ('RECEPTION','ADMIN','FNB_STAFF') and (request.path.startswith('/admin') or request.path.startswith('/staff')) %}{% include "_sidebar.html" %}{% endif %}
 <div class="container flashes" aria-live="polite">
   {% for cat, msg in get_flashed_messages(with_categories=true) %}
     <div class="flash {{ 'info' if cat == 'devlink' else cat }}" role="{{ 'alert' if cat == 'error' else 'status' }}">{% if cat == 'devlink' %}{{ msg|safe }}{% else %}{{ msg }}{% endif %}</div>
