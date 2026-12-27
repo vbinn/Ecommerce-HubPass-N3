@@ -495,4 +495,34 @@ describe('F16 - Check-in', () => {
     assert.deepEqual(logs.map(log => log.result), ['OK', 'DENIED']);
     assert.match(logs[1].reason, /Đơn đã check-in lúc/);
   });
+
+  it('SA17 - Từ chối check-in bằng mã đã thu hồi trong khung giờ hợp lệ', async () => {
+    const access = require('../src/services/access');
+    const booking = await paidBooking(await Client.as('khach'));
+    assert.equal(booking.status, 'CONFIRMED');
+    assert.equal(booking.payment_status, 'PAID');
+    const active = access.activeCode('booking', booking.id);
+    assert.equal(active.status, 'ACTIVE');
+    access.revokeFor('booking', booking.id, 'Thu hồi mã trong SA17');
+    assert.equal(db.val('SELECT status FROM access_codes WHERE id = ?', [active.id]), 'REVOKED');
+
+    const staff = await Client.as('letan');
+    goTo(clock.fromDb(booking.start_at));
+    const now = clock.nowDb();
+    assert.ok(active.valid_from <= now && now <= active.valid_until);
+    const response = await staff.post('/staff/checkin', { code: active.code });
+    assert.equal(response.status, 302);
+    assert.equal(response.location, '/staff');
+
+    const updated = db.q1('SELECT status, checkin_at FROM bookings WHERE id = ?', [booking.id]);
+    assert.equal(updated.status, 'CONFIRMED');
+    assert.equal(updated.checkin_at, null);
+    const logs = db.q(
+      "SELECT result, reason FROM checkin_logs WHERE booking_id = ? AND access_code_id = ? AND action = 'CHECKIN'",
+      [booking.id, active.id]
+    );
+    assert.equal(logs.length, 1);
+    assert.equal(logs[0].result, 'DENIED');
+    assert.equal(logs[0].reason, 'Mã đã bị thu hồi hoặc không còn hiệu lực.');
+  });
 });
