@@ -1,0 +1,8 @@
+{% extends "pages/_layout.html" %}{% block body %}
+<p class="muted small">Bản mô tả dành cho dự án học tập. Cơ sở vận hành thật cần để luật sư rà soát.</p>
+<h2>1. Phạm vi dịch vụ</h2><p>{{ s.business_name }} cho thuê phòng học, phòng họp theo giờ và bán combo chỗ ngồi, đồ ăn, đồ uống tại {{ s.address }}. Giờ mở cửa {{ s.open_time }}–{{ s.close_time }}.</p>
+<h2>2. Đặt chỗ và thanh toán</h2><p>Đơn đặt qua website phải <strong>thanh toán trước toàn bộ</strong>. Chỗ được giữ {{ s.hold_minutes }} phút để bạn hoàn tất chuyển khoản; quá hạn đơn tự hủy. Chỉ đơn đã thanh toán mới được cấp mã QR vào phòng.</p>
+<h2>3. Sử dụng phòng</h2><p>Mã QR chỉ dùng cho đúng đơn và đúng khung giờ. Check-in mở trước giờ bắt đầu {{ s.checkin_early_minutes }} phút. Quá giờ kết thúc quá {{ s.overtime_grace_minutes }} phút sẽ bị tính phụ phí theo <a href="/p/refund-policy">chính sách</a>.</p>
+<h2>4. Trách nhiệm của khách</h2><p>Giữ gìn tài sản, tuân thủ <a href="/p/rules">nội quy</a>, không chia sẻ mã QR cho người khác. Cơ sở có quyền từ chối phục vụ khi vi phạm nội quy.</p>
+<h2>5. Thay đổi từ phía cơ sở</h2><p>Khi phòng gặp sự cố hoặc bảo trì, cơ sở sẽ đổi phòng tương đương miễn phí hoặc hoàn 100% kèm voucher đền bù.</p>
+{% endblock %}

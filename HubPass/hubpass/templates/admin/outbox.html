@@ -1,0 +1,3 @@
+{% extends "base.html" %}
+{% block title %}Hộp thư email{% endblock %}
+{% block content %}<div class="container"><div class="page-head"><div class="crumbs"><a href="/admin">Quản trị</a> / Email</div><h1>Hộp thư email đã gửi</h1><p class="muted">Ở chế độ phát triển email chỉ được ghi lại tại đây (và in ra console). Cấu hình SMTP trong .env để gửi thật.</p></div>{% for m in rows %}<div class="panel mt-s"><strong>{{ m.subject }}</strong> <span class="small muted">→ {{ m.to_email }} · {{ m.created_at|dt }}</span><pre style="white-space:pre-wrap;font-family:inherit;margin:.4rem 0 0;font-size:.9rem">{{ m.body }}</pre></div>{% else %}<div class="empty">Chưa có email.</div>{% endfor %}</div>{% endblock %}

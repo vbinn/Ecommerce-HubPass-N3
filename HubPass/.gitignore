@@ -1,0 +1,9 @@
+.env
+instance/*
+!instance/.gitkeep
+node_modules/
+*.db
+*.db-wal
+*.db-shm
+*.log
+hubpass/static/uploads/

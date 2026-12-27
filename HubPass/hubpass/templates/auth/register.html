@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% from "macros.html" import csrf %}
+{% block title %}Đăng ký{% endblock %}
+{% block content %}<div class="container section"><div class="panel" style="max-width:520px;margin:auto">
+<h1 style="font-size:1.8rem">Tạo tài khoản</h1>
+<form method="post" novalidate>{{ csrf() }}
+<div class="field"><label for="full_name">Họ và tên</label><input id="full_name" name="full_name" value="{{ form.get('full_name','') }}" autocomplete="name" required></div>
+<div class="form-grid"><div class="field"><label for="email">Email</label><input id="email" name="email" type="email" value="{{ form.get('email','') }}" autocomplete="email" required></div>
+<div class="field"><label for="phone">Số điện thoại</label><input id="phone" name="phone" type="tel" value="{{ form.get('phone','') }}" autocomplete="tel"></div></div>
+<div class="form-grid"><div class="field"><label for="password">Mật khẩu</label><input id="password" name="password" type="password" autocomplete="new-password" required><span class="hint">Tối thiểu 8 ký tự, có chữ và số.</span></div>
+<div class="field"><label for="password2">Nhập lại mật khẩu</label><input id="password2" name="password2" type="password" autocomplete="new-password" required></div></div>
+<button class="btn btn-block" type="submit">Đăng ký</button></form>
+<p class="small mt">Đã có tài khoản? <a href="/login">Đăng nhập</a>. Bằng việc đăng ký bạn đồng ý với <a href="/p/terms">Điều khoản</a> và <a href="/p/privacy">Chính sách bảo mật</a>.</p></div></div>{% endblock %}

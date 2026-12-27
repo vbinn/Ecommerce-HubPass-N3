@@ -1,0 +1,41 @@
+# CHANGES – 24/12/2026: chuyển backend sang Node.js
+
+- Backend mới ở `backend-node/` (Express + `node:sqlite`). Giao diện, cấu trúc CSDL, quy tắc nghiệp vụ và `.env` giữ nguyên; CSDL cũ dùng tiếp được.
+- Đã bỏ toàn bộ mã Python: `run.py`, `requirements.txt`, `scripts/`, `tests/`, các file `.py` trong `hubpass/`. Bảng đối chiếu file cũ – mới: `backend-node/README.md`.
+- Trước khi bỏ, hai backend được chạy song song với cùng 670 thao tác và cho kết quả giống nhau.
+- Kiểm thử: 23 test (`npm test`), ít hơn bộ 136 test Python cũ.
+
+Phần dưới là nhật ký của bản Python, giữ lại để tham khảo; tên file `.py` trong đó không còn trong dự án.
+
+---
+
+# CHANGES – 23/12/2026
+
+Figma: https://www.figma.com/design/CDpQsmf92HgqDr0iprSnSW
+
+## Lỗi nghiệp vụ đã sửa
+| Lỗi | Hậu quả | Chỗ sửa |
+|---|---|---|
+| Hủy, check-out hoặc vắng mặt khi đang có khoản gia hạn chờ thanh toán | QR gia hạn cũ vẫn nhận tiền, tiền cộng vào đơn đã kết thúc, không tạo hoàn tiền | `services/bookings.py::close_pending_extension`, `services/access.py::check_out` |
+| Chuyển thiếu tiền gia hạn | Cả đơn bị đổi thành "Thanh toán thiếu", khách đã trả đủ tiền phòng vẫn không check-in được | `services/payments.py::add_funds` |
+| Đổi lịch khi đang chờ thanh toán gia hạn | Trả tiền gia hạn xong, giờ kết thúc bị ghi về giờ của lịch cũ | `services/bookings.py::reschedule` |
+| Khôi phục đơn hết hạn có voucher | Lượt dùng voucher không bị trừ, khách dùng lại được | `services/vouchers.py::reclaim`, `bookings.py`, `combos.py` |
+| Trang thanh toán không làm mới khi nhận thiếu tiền | QR vẫn ghi số tiền ban đầu, khách dễ chuyển thừa | `static/js/pay.js`, `templates/pay/pay.html` |
+| Báo giá lỗi ở trang xác nhận | Bảng tiền bị xóa, các lần tính sau báo lỗi JavaScript | `static/js/booking.js`, `templates/customer/book.html` |
+| Lọc tiện ích so khớp một phần | Chọn "màn hình" ra cả "màn hình lớn", "wifi" ra "wifi mạnh" | `blueprints/public.py::rooms` |
+| Header webhook có ký tự không phải ASCII | Trả lỗi 500 thay vì 401 | `blueprints/pay.py`, `security.py` |
+
+## Giao diện
+- Bảng giờ trang chủ: ô bấm được kèm ngày giờ; gần giờ đóng cửa thì hiện ngày mai.
+- Điện thoại: khung chọn giờ nằm trên phần giới thiệu; hết tràn ngang ở Thẻ thành viên; trang Đăng nhập có lề; bảng nhiều cột cuộn ngang.
+- "Lối tắt" ở trang Tài khoản hết dính chữ; menu quản trị trên máy tính không còn bị cắt.
+- Ngày hiển thị dạng dd/mm/yyyy; bộ lọc tầng lấy từ dữ liệu; nút phân trang mã hóa đúng tham số.
+- Màu ok, warn, bad đậm hơn để chữ trên nhãn đạt tương phản tối thiểu 4,5:1 (trước đó 3,4 đến 4,2).
+
+## Kiểm tra
+Thêm `tests/test_regressions.py` (12 test). Toàn bộ 134 test đạt. Không đổi cấu trúc CSDL.
+
+## Bổ sung: DBeaver
+Thêm `docs/DBEAVER.md` và `database/dbeaver_queries.sql`. Không đổi cấu trúc CSDL.
+
+Sửa `hubpass/seed.py`: dữ liệu mẫu có đơn trùng giờ cùng phòng. Muốn có dữ liệu mẫu mới, chạy `python scripts/reset_db.py` (xóa dữ liệu hiện có). Thêm 2 test, tổng 136.

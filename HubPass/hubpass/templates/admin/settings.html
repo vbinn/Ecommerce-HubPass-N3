@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% from "macros.html" import csrf %}
+{% block title %}Cấu hình hệ thống{% endblock %}
+{% block content %}<div class="container"><div class="page-head"><div class="crumbs"><a href="/admin">Quản trị</a> / Cấu hình</div><h1>Cấu hình hệ thống</h1><p class="muted">Mọi quy tắc vận hành (giờ mở cửa, thời gian giữ chỗ, chính sách hủy, hạn mức…) chỉnh ở đây, không cần sửa code. Mỗi thay đổi được ghi vào nhật ký.</p></div>
+<form method="post">{{ csrf() }}{% for grp, items in groups.items() %}<div class="panel mb"><h2>{{ grp }}</h2><div class="form-grid">{% for i in items %}<div class="field"><label for="s-{{ i.key }}">{{ i.label }}</label><input id="s-{{ i.key }}" name="{{ i.key }}" value="{{ i.value }}" required></div>{% endfor %}</div></div>{% endfor %}<button class="btn" type="submit">Lưu cấu hình</button></form></div>{% endblock %}

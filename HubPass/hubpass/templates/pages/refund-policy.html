@@ -1,0 +1,12 @@
+{% extends "pages/_layout.html" %}{% block body %}
+<h2>Khách hủy đặt phòng</h2>
+<div class="table-wrap"><table class="table"><thead><tr><th>Thời điểm hủy (so với giờ bắt đầu)</th><th>Hoàn lại</th></tr></thead><tbody>
+<tr><td>Từ {{ s.cancel_full_hours }} giờ trở lên</td><td><strong>100%</strong></td></tr>
+<tr><td>Từ {{ s.cancel_half_hours }} giờ đến dưới {{ s.cancel_full_hours }} giờ</td><td><strong>{{ s.cancel_half_percent }}%</strong></td></tr>
+<tr><td>Dưới {{ s.cancel_half_hours }} giờ hoặc không đến</td><td><strong>0%</strong></td></tr></tbody></table></div>
+<p>Số tiền hoàn tính trên phần tiền phòng thực trả (sau giảm giá). Đồ ăn, nước đã chế biến không hoàn; đơn chưa chế biến được hoàn đủ. Voucher đã dùng không được hoàn lại khi khách hủy. Hoàn tiền qua chuyển khoản, do quản trị viên xử lý và thông báo kèm mã giao dịch.</p>
+<h2>Đổi lịch</h2><p>Đổi lịch miễn phí khi yêu cầu trước giờ bắt đầu ít nhất {{ s.reschedule_min_hours }} giờ, cùng phòng, cùng thời lượng, khung giờ mới có giá bằng hoặc thấp hơn (phần chênh được hoàn).</p>
+<h2>Không đến (no-show) và quá giờ</h2><p>Sau {{ s.noshow_grace_minutes }} phút kể từ giờ bắt đầu mà chưa check-in, đơn có thể bị đánh dấu vắng mặt và không hoàn tiền. Đến trễ không được bù giờ. Quá giờ kết thúc: miễn phí {{ s.overtime_grace_minutes }} phút đầu, sau đó tính theo block với hệ số {{ s.overtime_multiplier }} lần đơn giá.</p>
+<h2>Cơ sở hủy hoặc sự cố</h2><p>Hoàn 100% (kể cả hoàn lại voucher đã dùng) kèm voucher đền bù, hoặc đổi sang phòng tương đương miễn phí.</p>
+<h2>Thanh toán lệch</h2><p>Chuyển thiếu: bạn có thể chuyển bù trong thời gian giữ chỗ, quá hạn số tiền đã chuyển được hoàn. Chuyển thừa hoặc chuyển trùng: phần thừa được hoàn. Chuyển sau khi đơn hết hạn: nếu phòng còn trống đơn được khôi phục, nếu không sẽ hoàn tiền.</p>
+{% endblock %}

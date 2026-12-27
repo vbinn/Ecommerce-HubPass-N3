@@ -1,0 +1,20 @@
+{
+  "name": "hubpass-backend-node",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Backend Node.js cho HubPass, dùng lại nguyên giao diện và CSDL trong thư mục hubpass/",
+  "main": "server.js",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --disable-warning=ExperimentalWarning --test \"test/*.test.js\"",
+    "reset-db": "node --disable-warning=ExperimentalWarning scripts/reset-db.js",
+    "webhook": "node scripts/send-webhook.js"
+  },
+  "dependencies": {
+    "express": "^4.22.3",
+    "nodemailer": "^11.1.0",
+    "nunjucks": "^3.2.4"
+  }
+}

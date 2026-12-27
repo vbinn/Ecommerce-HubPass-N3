@@ -1,0 +1,9 @@
+{
+  "files.exclude": {
+    "**/node_modules": true
+  },
+  "files.associations": {
+    "**/hubpass/templates/**/*.html": "html"
+  },
+  "editor.formatOnSave": false
+}

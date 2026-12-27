@@ -1,0 +1,27 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "HubPass: chạy server (localhost:5000)",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/backend-node/server.js",
+      "cwd": "${workspaceFolder}/backend-node",
+      "console": "integratedTerminal",
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
+    },
+    {
+      "name": "HubPass: chạy toàn bộ kiểm thử",
+      "type": "node",
+      "request": "launch",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "test"
+      ],
+      "cwd": "${workspaceFolder}/backend-node",
+      "console": "integratedTerminal"
+    }
+  ]
+}

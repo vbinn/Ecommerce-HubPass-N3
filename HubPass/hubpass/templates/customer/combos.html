@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% from "macros.html" import badge %}
+{% block title %}Combo của tôi{% endblock %}
+{% block content %}<div class="container"><div class="page-head"><div class="crumbs"><a href="/me">Tài khoản</a> / Combo</div><h1>Combo của tôi</h1></div>
+<div class="table-wrap"><table class="table"><thead><tr><th>Mã</th><th>Combo</th><th>Ngày dùng</th><th class="num">Giá</th><th>Trạng thái</th><th></th></tr></thead><tbody>{% for c in rows %}<tr><td><strong>{{ c.code }}</strong></td><td>{{ c.combo_name }}</td><td>{{ c.use_date|dmy }}</td><td class="num">{{ c.total_amount|vnd }}</td><td>{{ badge(c.status) }}</td><td><a class="btn btn-ghost btn-sm" href="/me/combos/{{ c.code }}">Xem</a></td></tr>{% else %}<tr><td colspan="6"><div class="empty" style="border:0">Chưa có combo. <a href="/combos">Mua combo</a></div></td></tr>{% endfor %}</tbody></table></div></div>{% endblock %}
