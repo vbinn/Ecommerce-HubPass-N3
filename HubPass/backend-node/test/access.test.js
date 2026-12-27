@@ -464,4 +464,35 @@ describe('F16 - Check-in', () => {
     assert.equal(readBooking().status, 'CONFIRMED');
     assert.equal(readBooking().checkin_at, null);
   });
+
+  it('SA16 - Từ chối check-in trùng tại quầy và giữ nguyên giờ check-in đầu tiên', async () => {
+    const booking = await paidBooking(await Client.as('khach'));
+    assert.equal(booking.status, 'CONFIRMED');
+    assert.equal(booking.payment_status, 'PAID');
+    const { code } = db.q1("SELECT code FROM access_codes WHERE booking_id = ? AND status = 'ACTIVE'", [booking.id]);
+    const readBooking = () => db.q1('SELECT status, checkin_at FROM bookings WHERE id = ?', [booking.id]);
+    const staff = await Client.as('letan');
+    const startAt = clock.fromDb(booking.start_at);
+    goTo(startAt);
+    const first = await staff.post('/staff/checkin', { code });
+    assert.equal(first.status, 302);
+    assert.equal(first.location, '/staff/booking/' + booking.code);
+    const initial = readBooking();
+    assert.equal(initial.status, 'IN_USE');
+    assert.ok(initial.checkin_at);
+
+    // Quét lại tại quầy sau một phút, tách biệt với luồng mở lại cửa IoT.
+    goTo(startAt.plus(clock.MIN));
+    assert.notEqual(clock.nowDb(), initial.checkin_at);
+    const second = await staff.post('/staff/checkin', { code });
+    assert.equal(second.status, 302);
+    assert.equal(second.location, '/staff');
+    const updated = readBooking();
+    assert.equal(updated.status, 'IN_USE');
+    assert.equal(updated.checkin_at, initial.checkin_at);
+
+    const logs = db.q("SELECT result, reason FROM checkin_logs WHERE booking_id = ? AND action = 'CHECKIN' ORDER BY id", [booking.id]);
+    assert.deepEqual(logs.map(log => log.result), ['OK', 'DENIED']);
+    assert.match(logs[1].reason, /Đơn đã check-in lúc/);
+  });
 });
