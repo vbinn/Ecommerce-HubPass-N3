@@ -19,7 +19,10 @@
     <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">H</span>HubPass</a>
     <button class="btn btn-ghost btn-sm menu-btn" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
     <nav class="nav" id="nav" aria-label="Điều hướng chính">
-      <a href="/rooms" {% if request.path.startswith('/rooms') %}aria-current="page"{% endif %}>Phòng</a>
+      <div class="nav-drop">
+        <a href="/rooms" {% if request.path.startswith('/rooms') %}aria-current="page"{% endif %}>Phòng ▾</a>
+        <div class="drop">{% for t in nav_types %}<a href="/rooms?type={{ t.id }}">{{ t.name }}</a>{% endfor %}</div>
+      </div>
       <a href="/combos" {% if request.path.startswith('/combos') %}aria-current="page"{% endif %}>Combo</a>
       <a href="/menu" {% if request.path == '/menu' %}aria-current="page"{% endif %}>Đồ ăn &amp; nước</a>
       <a href="/floor" {% if request.path == '/floor' %}aria-current="page"{% endif %}>Sơ đồ</a>
