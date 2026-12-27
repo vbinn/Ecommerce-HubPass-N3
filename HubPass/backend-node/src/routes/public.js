@@ -38,7 +38,7 @@ function home() {
     promos: db.q('SELECT p.*, t.name AS type_name FROM promotions p LEFT JOIN room_types t ON t.id=p.room_type_id '
       + 'WHERE p.active=1 AND p.starts_at<=? AND p.ends_at>=? ORDER BY p.discount_percent DESC', [now, now]),
     vouchers: db.q('SELECT * FROM vouchers WHERE active=1 AND is_public=1 AND starts_at<=? AND ends_at>=? ORDER BY id LIMIT 4', [now, now]),
-    types: db.q('SELECT * FROM room_types ORDER BY capacity DESC'),
+    types: db.q("SELECT t.*, (SELECT image FROM rooms r WHERE r.type_id=t.id AND r.status='ACTIVE' AND r.image IS NOT NULL ORDER BY r.name LIMIT 1) AS image FROM room_types t ORDER BY t.capacity DESC"),
     counts: Object.fromEntries(db.q("SELECT type_id, COUNT(*) n FROM rooms WHERE status='ACTIVE' GROUP BY type_id").map((r) => [r.type_id, r.n])),
     best: db.q('SELECT r.id, r.name, r.image, t.name AS type_name, t.price_per_hour, t.booking_mode, r.capacity, COUNT(b.id) n, '
       + "(SELECT AVG(rating) FROM reviews v WHERE v.room_id=r.id AND v.status='VISIBLE') AS avg_rating "
