@@ -1,0 +1,139 @@
+diff --git a/HubPass/backend-node/src/db.js b/HubPass/backend-node/src/db.js
+index 5ff4f24..bad5ea8 100644
+--- a/HubPass/backend-node/src/db.js
++++ b/HubPass/backend-node/src/db.js
+@@ -16,6 +16,7 @@ function open() {
+   conn.exec('PRAGMA busy_timeout=30000');
+   conn.exec('PRAGMA journal_mode=WAL');
+   conn.exec(fs.readFileSync(path.join(config.APP, 'schema.sql'), 'utf8'));
++  if (!conn.prepare('PRAGMA table_info(fnb_items)').all().some((c) => c.name === 'image')) conn.exec('ALTER TABLE fnb_items ADD COLUMN image TEXT');
+   // CSDL cũ chưa có cột ảnh bìa thì thêm vào (giữ nguyên dữ liệu)
+   if (!conn.prepare('PRAGMA table_info(rooms)').all().some((c) => c.name === 'image')) conn.exec('ALTER TABLE rooms ADD COLUMN image TEXT');
+ }
+diff --git a/HubPass/backend-node/src/routes/admin.js b/HubPass/backend-node/src/routes/admin.js
+index 5cef591..656d288 100644
+--- a/HubPass/backend-node/src/routes/admin.js
++++ b/HubPass/backend-node/src/routes/admin.js
+@@ -178,6 +178,23 @@ function imageAction(c) {
+   return redirect(`/admin/rooms/${rid}/edit`);
+ }
+ 
++// ---------- ảnh món ăn, nước (mỗi món một ảnh) ----------
++function itemImage(c) {
++  const id = +c.params.id, row = db.q1('SELECT * FROM fnb_items WHERE id=?', [id]);
++  if (!row) abort(404);
++  try {
++    const url = c.form.get('remove') ? null : roomImage.save(c.form.get('image'), row.image);
++    db.x('UPDATE fnb_items SET image=? WHERE id=?', [url, id]);
++    if (row.image && row.image !== url) roomImage.deleteFile(row.image);
++    audit.log('fnb_items.image', 'fnb_items', id, {});
++    flash('Đã cập nhật ảnh món.', 'success');
++  } catch (e) {
++    if (!(e instanceof BusinessError)) throw e;
++    flash(e.message, 'error');
++  }
++  return redirect(`/admin/fnb_items/${id}/edit`);
++}
++
+ // ---------- danh sách có lọc + phân trang ----------
+ class Where {
+   constructor() { this.conds = ['1=1']; this.args = []; }
+@@ -387,6 +404,7 @@ module.exports = (r) => {
+   r.post(`${E}/:id(\\d+)/archive`, adminOnly(entityArchive));
+   r.post('/admin/rooms/:id(\\d+)/cancel-affected', adminOnly(cancelAffected));
+   r.post('/admin/rooms/:id(\\d+)/images/:action(add|cover|delete)', adminOnly(imageAction));
++  r.post('/admin/fnb_items/:id(\\d+)/image', adminOnly(itemImage));
+   r.get('/admin/bookings', requireRoles('ADMIN', 'RECEPTION')(bookingsList));
+   r.get('/admin/combo-orders', adminOnly(comboOrders));
+   r.get('/admin/users', adminOnly(users));
+diff --git a/HubPass/backend-node/src/services/roomImage.js b/HubPass/backend-node/src/services/roomImage.js
+index 238316e..382b2ea 100644
+--- a/HubPass/backend-node/src/services/roomImage.js
++++ b/HubPass/backend-node/src/services/roomImage.js
+@@ -59,3 +59,8 @@ exports.remove = (roomId, id) => {
+   });
+   fs.rmSync(path.join(config.APP, img.path), { force: true });
+ };
++
++/** Xóa file do web tải lên (không đụng ảnh mẫu trên Git). */
++exports.deleteFile = (url) => {
++  if (url && url.startsWith('/static/uploads/')) fs.rmSync(path.join(config.APP, url), { force: true });
++};
+diff --git a/HubPass/backend-node/test/fnb-image.test.js b/HubPass/backend-node/test/fnb-image.test.js
+new file mode 100644
+index 0000000..9fc7ab7
+--- /dev/null
++++ b/HubPass/backend-node/test/fnb-image.test.js
+@@ -0,0 +1,21 @@
++'use strict';
++const test = require('node:test');
++const assert = require('node:assert');
++const h = require('./helper');
++const db = require('../src/db');
++
++const jpeg = 'data:image/jpeg;base64,' + Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0]).toString('base64');
++
++test('ảnh món: admin tải lên, khách thấy ở thực đơn, xóa được', async () => {
++  const stop = await h.start();
++  try {
++    const c = await h.Client.as('admin'), id = db.val("SELECT id FROM fnb_items WHERE status!='HIDDEN' ORDER BY id LIMIT 1");
++    const img = () => db.val('SELECT image FROM fnb_items WHERE id=?', [id]);
++    await c.post(`/admin/fnb_items/${id}/image`, { image: jpeg });
++    const url = img();
++    assert.ok(url);
++    assert.ok((await c.get('/menu')).text.includes(url));
++    await c.post(`/admin/fnb_items/${id}/image`, { remove: '1' });
++    assert.strictEqual(img(), null);
++  } finally { stop(); }
++});
+diff --git a/HubPass/hubpass/schema.sql b/HubPass/hubpass/schema.sql
+index 5ceeb75..9abb6bd 100644
+--- a/HubPass/hubpass/schema.sql
++++ b/HubPass/hubpass/schema.sql
+@@ -234,7 +234,8 @@ CREATE TABLE IF NOT EXISTS fnb_items (
+   price INTEGER NOT NULL,
+   status TEXT NOT NULL DEFAULT 'AVAILABLE' CHECK (status IN ('AVAILABLE','SOLD_OUT','HIDDEN')),
+   stock INTEGER,
+-  description TEXT
++  description TEXT,
++  image TEXT
+ );
+ 
+ CREATE TABLE IF NOT EXISTS fnb_orders (
+diff --git a/HubPass/hubpass/static/css/app.css b/HubPass/hubpass/static/css/app.css
+index 9e3f018..9c59a5a 100644
+--- a/HubPass/hubpass/static/css/app.css
++++ b/HubPass/hubpass/static/css/app.css
+@@ -309,3 +309,6 @@ body:has(.role-bar) .footer { margin-top: 2.5rem; padding: 2rem 0; }
+ .demo-list { display: grid; grid-template-columns: 4.5rem 1fr; gap: .3rem .75rem; margin: .6rem 0 0; }
+ .demo-list dt { font-weight: 600; }
+ .demo-list dd { margin: 0; overflow-wrap: anywhere; }
++
++/* Món chưa có ảnh */
++.card-img.no-img { display: grid; place-items: center; font-size: 3rem; background: #f0eee6; }
+diff --git a/HubPass/hubpass/templates/admin/form.html b/HubPass/hubpass/templates/admin/form.html
+index b7e85b0..e4dd813 100644
+--- a/HubPass/hubpass/templates/admin/form.html
++++ b/HubPass/hubpass/templates/admin/form.html
+@@ -13,6 +13,11 @@
+ {% else %}<input id="f-{{ f.name }}" type="text" name="{{ f.name }}" value="{{ vals[f.name] }}" {{ 'required' if f.req }}>{% endif %}
+ {% if f.help %}<span class="hint">{{ f.help }}</span>{% endif %}</div>{% endif %}{% endfor %}</div>
+ <div class="row"><button class="btn" type="submit">Lưu</button><a class="btn btn-ghost" href="/admin/{{ entity }}">Hủy</a></div></form>
++{% if entity == 'fnb_items' and rid %}<div class="panel mt"><h2>Ảnh món</h2>
++{% if row.image %}<img src="{{ row.image }}" alt="{{ row.name }}" class="card-img" style="max-width:260px">
++<form method="post" action="/admin/fnb_items/{{ rid }}/image" data-confirm="Xóa ảnh này?">{{ csrf() }}<input type="hidden" name="remove" value="1"><button class="btn btn-danger btn-sm" type="submit">Xóa ảnh</button></form>{% endif %}
++<input type="file" accept="image/*" aria-label="Chọn ảnh món" data-upload="/admin/fnb_items/{{ rid }}/image" data-token="{{ csrf_token() }}">
++<p class="hint" data-upload-status aria-live="polite">Chọn một ảnh, ảnh được nén rồi tải lên ngay.</p></div>{% endif %}
+ {% if entity == 'rooms' and rid %}<div class="panel mt"><h2>Ảnh phòng ({{ images|length }}/6)</h2>
+ <input type="file" accept="image/*" multiple aria-label="Chọn ảnh phòng" data-upload="/admin/rooms/{{ rid }}/images/add" data-token="{{ csrf_token() }}">
+ <p class="hint" data-upload-status aria-live="polite">Chọn một hoặc nhiều ảnh, ảnh được nén rồi tải lên ngay.</p>
+diff --git a/HubPass/hubpass/templates/public/menu.html b/HubPass/hubpass/templates/public/menu.html
+index 8a12480..85370c6 100644
+--- a/HubPass/hubpass/templates/public/menu.html
++++ b/HubPass/hubpass/templates/public/menu.html
+@@ -1,4 +1,4 @@
+ {% extends "base.html" %}
+ {% block title %}Đồ ăn và nước{% endblock %}
+ {% block content %}<div class="container"><div class="page-head"><h1>Đồ ăn &amp; nước</h1><p class="muted">Gọi tại quầy hoặc đặt kèm khi đặt phòng (giao tới phòng, phí phục vụ {{ fee|vnd }}/đơn). Khi đang dùng phòng bạn có thể gọi thêm trong trang đơn của mình.</p></div>
+-{% for key, g in groups.items() %}{% if g[1] %}<h2 class="mt">{{ g[0] }}</h2><div class="grid g3">{% for i in g[1] %}<div class="panel row between"><div><strong>{{ i.name }}</strong>{% if i.status == 'SOLD_OUT' %}<br><span class="badge b-bad">Hết hàng</span>{% endif %}</div><span class="money">{{ i.price|vnd }}</span></div>{% endfor %}</div>{% endif %}{% endfor %}</div>{% endblock %}
++{% for key, g in groups.items() %}{% if g[1] %}<h2 class="mt">{{ g[0] }}</h2><div class="grid g4">{% for i in g[1] %}<div class="panel">{% if i.image %}<img src="{{ i.image }}" alt="{{ i.name }}" class="card-img" loading="lazy">{% else %}<div class="card-img no-img" aria-hidden="true">{{ '🥤' if key == 'DRINK' else ('🥪' if key == 'FOOD' else '🍪') }}</div>{% endif %}<div><div><strong>{{ i.name }}</strong>{% if i.status == 'SOLD_OUT' %}<br><span class="badge b-bad">Hết hàng</span>{% endif %}</div><span class="money" style="display:block;margin-top:.25rem">{{ i.price|vnd }}</span></div></div>{% endfor %}</div>{% endif %}{% endfor %}</div>{% endblock %}
