@@ -731,3 +731,68 @@ describe('F16 - Check-in', () => {
     }
   });
 });
+
+describe('F17 - Check-out', () => {
+  const access = require('../src/services/access');
+
+  async function readyForCheckout(t) {
+    const booking = await paidBooking(await Client.as('khach'));
+    assert.equal(booking.payment_status, 'PAID');
+    const active = access.activeCode('booking', booking.id);
+    const frozen = Date.now();
+    t.mock.method(Date, 'now', () => frozen);
+    clock.setOffset(clock.fromDb(booking.start_at) - frozen);
+    access.checkIn(active.code);
+    assert.equal(db.val('SELECT status FROM bookings WHERE id=?', [booking.id]), 'IN_USE');
+    clock.setOffset(clock.fromDb(booking.end_at) - frozen);
+    return { booking, active };
+  }
+
+  it('SA23 - Check-out đúng giờ hoàn tất booking và ghi nhật ký thành công', async (t) => {
+    const { booking } = await readyForCheckout(t);
+    access.checkOut(booking.id);
+    const updated = db.q1('SELECT status, checkout_at FROM bookings WHERE id=?', [booking.id]);
+    assert.equal(updated.status, 'COMPLETED');
+    assert.equal(updated.checkout_at, booking.end_at);
+    const logs = db.q("SELECT result, at FROM checkin_logs WHERE booking_id=? AND action='CHECKOUT'", [booking.id]);
+    assert.equal(logs.length, 1);
+    assert.equal(logs[0].result, 'OK');
+    assert.equal(logs[0].at, booking.end_at);
+  });
+
+  it('SA24 - Thu hồi mã khi check-out và từ chối sử dụng lại', async (t) => {
+    const { booking, active } = await readyForCheckout(t);
+    access.checkOut(booking.id);
+    const revoked = db.q1('SELECT status, revoked_at, revoke_reason FROM access_codes WHERE id=?', [active.id]);
+    assert.equal(revoked.status, 'REVOKED');
+    assert.equal(revoked.revoked_at, booking.end_at);
+    assert.equal(revoked.revoke_reason, 'Đã check-out');
+    assert.equal(db.val("SELECT COUNT(*) FROM access_codes WHERE booking_id=? AND status='ACTIVE'", [booking.id]), 0);
+    assert.throws(() => access.checkIn(active.code), /Mã đã bị thu hồi/);
+    assert.equal(db.val('SELECT status FROM bookings WHERE id=?', [booking.id]), 'COMPLETED');
+  });
+
+  it('SA25 - Từ chối check-out lần hai, giữ giờ trả phòng và không nhân đôi giao dịch', async (t) => {
+    const { booking } = await readyForCheckout(t);
+    const snapshot = () => ({
+      booking: db.q1('SELECT status, checkout_at, surcharge_amount, points_awarded FROM bookings WHERE id=?', [booking.id]),
+      customer: db.q1('SELECT points, total_spent FROM users WHERE id=?', [booking.user_id]),
+      rewards: db.q("SELECT id, points FROM loyalty_transactions WHERE user_id=? AND kind='EARN' AND ref=?",
+        [booking.user_id, 'booking:' + booking.code]),
+      fees: db.q("SELECT id FROM payments WHERE ref_type='booking' AND ref_id=? AND purpose='SURCHARGE'", [booking.id]),
+      logs: db.q("SELECT id FROM checkin_logs WHERE booking_id=? AND action='CHECKOUT' AND result='OK'", [booking.id])
+    });
+    access.checkOut(booking.id);
+    const first = snapshot();
+    assert.equal(first.booking.status, 'COMPLETED');
+    assert.equal(first.booking.checkout_at, booking.end_at);
+    assert.equal(first.rewards.length, 1);
+    assert.equal(first.fees.length, 0);
+    assert.equal(first.logs.length, 1);
+
+    // Lần thử muộn không được tạo khoản thu mới cho đơn đã hoàn tất.
+    clock.setOffset(clock.fromDb(booking.end_at).plus(clock.HOUR) - Date.now());
+    assert.throws(() => access.checkOut(booking.id), /Chỉ check-out được đơn đang sử dụng/);
+    assert.deepEqual(snapshot(), first);
+  });
+});
