@@ -30,4 +30,32 @@ describe('F14 - Sinh mã xác thực cho booking', () => {
     const count = db.val('SELECT COUNT(*) FROM access_codes WHERE booking_id = ?', [booking.id]);
     assert.equal(count, 0, 'Booking chưa thanh toán không được cấp mã truy cập');
   });
+
+  it('SA02 - Thanh toán thiếu 1 đồng không được cấp mã truy cập', async () => {
+    const client = await Client.as('khach');
+    const response = await client.post('/book', form());
+    assert.equal(response.status, 302);
+    assert.match(response.location, /^\/pay\/[^/]+$/);
+
+    const payment = db.q1(
+      `SELECT id, code, ref_id, amount FROM payments
+       WHERE code = ? AND ref_type = 'booking' AND purpose = 'BOOKING'`,
+      [response.location.split('/').at(-1)]
+    );
+    assert.ok(payment && payment.amount > 1, 'Khoản thanh toán phải lớn hơn 1 đồng');
+
+    const webhook = await client.webhook({
+      id: 14002, transferType: 'in', transferAmount: payment.amount - 1, code: payment.code
+    });
+    assert.equal(webhook.status, 200);
+    assert.equal(webhook.json().result, 'UNDERPAID');
+
+    const booking = db.q1('SELECT status, payment_status FROM bookings WHERE id = ?', [payment.ref_id]);
+    assert.equal(booking.status, 'PENDING_PAYMENT');
+    assert.equal(booking.payment_status, 'UNDERPAID');
+    assert.equal(db.val('SELECT status FROM payments WHERE id = ?', [payment.id]), 'UNDERPAID');
+
+    const count = db.val('SELECT COUNT(*) FROM access_codes WHERE booking_id = ?', [payment.ref_id]);
+    assert.equal(count, 0, 'Booking thanh toán thiếu không được cấp mã truy cập');
+  });
 });
