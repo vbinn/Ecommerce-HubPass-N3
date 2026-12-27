@@ -292,3 +292,13 @@ body:has(.role-bar) .footer { margin-top: 2.5rem; padding: 2rem 0; }
   .role-bar { position: fixed; top: 72px; bottom: 0; left: 0; width: 232px; overflow-y: auto; z-index: 40; border-right: 1px solid var(--line); border-bottom: 0; }
   .role-bar .container { width: auto; padding-inline: .5rem; }
 }
+
+/* Danh sách mã giảm giá xổ xuống */
+.voucher-list { max-height: 260px; overflow-y: auto; margin-top: .35rem; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: #111; }
+.voucher-list[hidden] { display: none; }
+.voucher-list button { display: block; width: 100%; text-align: left; padding: .65rem .8rem; background: none; border: 0; border-bottom: 1px solid var(--line); cursor: pointer; color: inherit; font: inherit; }
+.voucher-list button:hover:enabled, .voucher-list button:focus-visible { background: #fff6c2; }
+.voucher-list button span { display: block; font-size: .8rem; opacity: .75; }
+.voucher-list button em { float: right; font-style: normal; font-weight: 700; }
+.voucher-list button:disabled { opacity: .4; cursor: not-allowed; }
+.voucher-list p { padding: .65rem .8rem; margin: 0; }

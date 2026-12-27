@@ -22,6 +22,7 @@ const settings = require('../services/settings');
 const { BusinessError } = require('../services/common');
 const { back, getRoom, guard, intArg, isLocal, parseRange, PHONE_RE, qtyLines, safeNext, scopeFor } = require('./helpers');
 const seatMap = require('../services/seats');
+const vouchers = require('../services/vouchers');
 const { newPasswordError } = require('./auth');
 
 const text = (f, k, n) => cut(f.get(k, '').trim(), n);
@@ -106,8 +107,10 @@ function book(c) {
       if (picks.length) seatMap.ensureFree(room.id, start, end, picks);
     }
     catch (e) { if (!(e instanceof BusinessError)) throw e; err = e.message; }
+    const q = pricing.quote(room, start, end, scope, seats, c.user);
     return render('customer/book.html', {
-      room, start, end, scope, seats, people, err, picks, q: pricing.quote(room, start, end, scope, seats, c.user), items: fnb.menu(), fee: settings.getInt('delivery_fee'),
+      my_vouchers: vouchers.listFor(c.user, 'BOOKING', q.base_amount - q.promo_discount),
+      room, start, end, scope, seats, people, err, picks, q, items: fnb.menu(), fee: settings.getInt('delivery_fee'),
       src, hours: src.get('hours') || '1', need_verify: needVerify(c), hold: settings.getInt('hold_minutes'), cancel_hours: settings.getInt('cancel_full_hours'),
       pend: db.val("SELECT COUNT(*) FROM bookings WHERE user_id=? AND status='PENDING_PAYMENT' AND expires_at>?", [c.user.id, clock.nowDb()], 0),
     });
