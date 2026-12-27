@@ -1,0 +1,82 @@
+diff --git a/HubPass/hubpass/static/css/home3d.css b/HubPass/hubpass/static/css/home3d.css
+new file mode 100644
+index 0000000..2ee031e
+--- /dev/null
++++ b/HubPass/hubpass/static/css/home3d.css
+@@ -0,0 +1,43 @@
++/* Trang chủ: hai màn hình, khối ảnh 3D thuần CSS */
++.screen { min-height: calc(100vh - 90px); display: flex; align-items: center; }
++.board-grid { display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr); gap: 3rem; align-items: center; }
++
++.face { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; background: #242120; border: 1px solid #4a4540; display: grid; place-items: center; }
++.face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
++.face b { font-size: 5rem; font-weight: 500; color: var(--hl); }
++.face span { position: absolute; left: 0; right: 0; bottom: 0; padding: .7rem 1rem; background: rgba(14, 12, 12, .8); color: #fff; font-size: .9rem; }
++
++/* Màn hình 1: chồng ảnh, lần lượt lật ra trước (mỗi ảnh 4 giây) */
++.deck { position: relative; width: min(100%, 460px); aspect-ratio: 4 / 5; max-height: 60vh; margin: 0 auto; perspective: 1200px; }
++.deck .face { animation: deck 16s infinite ease-in-out; box-shadow: 0 24px 50px rgba(0, 0, 0, .55); }
++.deck .face:nth-child(1) { animation-delay: 0s; }
++.deck .face:nth-child(2) { animation-delay: -12s; }
++.deck .face:nth-child(3) { animation-delay: -8s; }
++.deck .face:nth-child(4) { animation-delay: -4s; }
++@keyframes deck {
++  0%, 19%  { transform: translate3d(0, 0, 0) rotateY(-10deg); z-index: 4; opacity: 1; }
++  25%, 44% { transform: translate3d(-18%, 0, -260px) rotateY(20deg); z-index: 1; opacity: .35; }
++  50%, 69% { transform: translate3d(14%, -5%, -200px) rotateY(-10deg); z-index: 2; opacity: .55; }
++  75%, 94% { transform: translate3d(8%, -3%, -100px) rotateY(-10deg); z-index: 3; opacity: .8; }
++  100%     { transform: translate3d(0, 0, 0) rotateY(-10deg); z-index: 4; opacity: 1; }
++}
++
++/* Màn hình 2: khối 4 mặt xoay chậm */
++.cube-wrap { --s: 210px; width: var(--s); height: calc(var(--s) * 1.25); margin: 0 auto; perspective: 900px; }
++.cube { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; animation: spin 20s linear infinite; }
++.cube .face { backface-visibility: hidden; }
++.cube .face:nth-child(1) { transform: rotateY(0deg) translateZ(calc(var(--s) / 2)); }
++.cube .face:nth-child(2) { transform: rotateY(90deg) translateZ(calc(var(--s) / 2)); }
++.cube .face:nth-child(3) { transform: rotateY(180deg) translateZ(calc(var(--s) / 2)); }
++.cube .face:nth-child(4) { transform: rotateY(270deg) translateZ(calc(var(--s) / 2)); }
++@keyframes spin { from { transform: translateZ(calc(var(--s) / -2)) rotateY(0); } to { transform: translateZ(calc(var(--s) / -2)) rotateY(-360deg); } }
++
++@media (max-width: 1080px) {
++  .screen { min-height: 0; }
++  .board-grid { grid-template-columns: minmax(0, 1fr); }
++  .deck { max-width: 300px; }
++}
++@media (prefers-reduced-motion: reduce) {
++  .deck .face, .cube { animation: none; }
++  .deck .face:not(:first-child) { display: none; }
++}
+diff --git a/HubPass/hubpass/templates/public/home.html b/HubPass/hubpass/templates/public/home.html
+index aa1ff73..f17b71a 100644
+--- a/HubPass/hubpass/templates/public/home.html
++++ b/HubPass/hubpass/templates/public/home.html
+@@ -1,7 +1,8 @@
+ {% extends "base.html" %}{% from "macros.html" import stars %}
+ {% block title %}Đặt phòng học và phòng họp theo giờ{% endblock %}
+ {% block content %}
+-<section class="hero"><div class="container hero-grid">
++<link rel="stylesheet" href="{{ url_for('static', filename='css/home3d.css') }}">
++<section class="hero screen"><div class="container hero-grid">
+   <div>
+     <h1>Chỗ học, chỗ họp.<br>Đặt theo giờ, vào bằng QR.</h1>
+     <p class="lead">{{ types|length }} loại không gian từ phòng đơn đến khu học chung {{ hall.capacity }} chỗ. Thanh toán trước bằng chuyển khoản, nhận mã QR ngay và check-in không cần chờ.</p>
+@@ -13,6 +14,10 @@
+       <button class="btn" type="submit">Tìm phòng trống</button>
+     </form>
+   </div>
++  <div class="deck" aria-hidden="true">{% for t in types %}{% if loop.index0 < 4 %}<div class="face">{% if t.image %}<img src="{{ t.image }}" alt="">{% else %}<b>{{ t.capacity }}</b>{% endif %}<span>{{ t.name }}</span></div>{% endif %}{% endfor %}</div>
++</div></section>
++
++<section class="hero screen"><div class="container board-grid">
+   <div class="board" role="region" aria-label="Bảng giờ phòng trống">
+     <div class="row between"><div><h2>Bảng giờ {{ 'hôm nay' if board_day == today else 'ngày mai' }}</h2><div class="sub">{{ board_day|dmy }} · bấm vào ô để xem phòng trống</div></div><div class="sub" data-clock></div></div>
+     {% if rows %}
+@@ -22,6 +27,7 @@
+     <div class="legend"><span><i style="background:var(--hl)"></i>Còn nhiều</span><span><i style="background:#9c8a2e"></i>Sắp hết</span><span><i style="background:#34444f"></i>Hết chỗ</span><span><i style="background:#1f2c36"></i>Đã qua</span><span>Số trong ô = phòng/ghế còn trống</span></div>
+     {% else %}<p class="sub mt">Ngày này cơ sở đóng cửa.</p>{% endif %}
+   </div>
++  <div class="cube-wrap" aria-hidden="true"><div class="cube">{% for t in types %}{% if loop.index0 >= types|length - 4 %}<div class="face">{% if t.image %}<img src="{{ t.image }}" alt="">{% else %}<b>{{ t.capacity }}</b>{% endif %}<span>{{ t.name }}</span></div>{% endif %}{% endfor %}</div></div>
+ </div></section>
+ 
+ {% if promos %}<section class="section tight"><div class="container">{% for p in promos %}<div class="panel row between" style="background:var(--hl);border-color:var(--hl-d)"><div><strong style="font-size:1.1rem">⚡ {{ p.name }}</strong><br>{{ p.banner or '' }} {% if p.type_name %}<span class="small">(áp dụng: {{ p.type_name }})</span>{% endif %}</div><a class="btn" href="/rooms{{ '?type=%d' % p.room_type_id if p.room_type_id else '' }}">Xem phòng −{{ p.discount_percent }}%</a></div>{% endfor %}</div></section>{% endif %}
