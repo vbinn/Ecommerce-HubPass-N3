@@ -19,11 +19,18 @@
 - Không chọn ghế thì hệ thống tự xếp. Gia hạn phải ngồi tiếp ghế cũ; đổi lịch giữ ghế cũ nếu còn trống, nếu không thì xếp ghế khác và báo khách.
 - Số ghế hiện ở trang thanh toán, chi tiết đơn, thông báo và màn hình lễ tân.
 - Trang Sơ đồ: bấm vào phòng để mở trang đặt. Khu học chung chỉ báo kín khi hết chỗ (trước đây có một người đặt đã báo "Đang có người").
+- Trang phòng có nút chuyển **2D / 3D** (mặc định 2D). Chế độ 3D dựng khối bằng CSS, xoay trái/phải được và có nút đặt lại góc nhìn; cách chọn ghế và tính giá không đổi.
 - API mới: `GET /api/rooms/<id>/seats`. Mã chính: `backend-node/src/services/seats.js`, `hubpass/static/js/seats.js`.
 
 ## Trang thực đơn `/menu`
 - Bố cục bảng menu: Đồ uống, Đồ ăn và Ăn vặt, dải MENU dọc. Tablet chuyển dải MENU lên trên; điện thoại xếp một cột.
 - Nền đen, tên món màu vàng thương hiệu, giá màu trắng. Món hết hàng có nhãn "Hết hàng"; món có mô tả thì hiện bên dưới tên.
+
+## Dashboard quản trị `/admin`
+- Chia thành các phần: Cần xử lý, Doanh thu, Phòng, Booking, Khách, Combo & món, Quản lý; có thanh nhảy nhanh. Mọi số liệu và liên kết cũ vẫn còn, cách tính không đổi.
+- Số liệu mới: tình trạng phòng lúc này theo loại; đơn theo trạng thái, kênh, tỷ lệ hủy và vắng mặt; khách theo hạng, khách quay lại, khách chi nhiều nhất; suất combo 7 ngày tới, ly nước chưa phát.
+- Biểu đồ có trục số, rê chuột xem giá trị, mục "Xem bảng số liệu" bên dưới.
+- Các hàm mới trong `backend-node/src/services/reports.js` chỉ dùng `SELECT`. Không sửa tính tiền, trạng thái đơn, phân quyền hay schema.
 
 ## Cơ sở dữ liệu
 Các cột mới tự được thêm khi khởi động, dữ liệu cũ giữ nguyên:
@@ -38,7 +45,7 @@ Các cột mới tự được thêm khi khởi động, dữ liệu cũ giữ n
 - Đơn chưa có ghế hoặc mang mã ghế của sơ đồ đầu tiên (A1–J10) vẫn được chừa đủ chỗ, nhưng lễ tân phải chỉ ghế khi khách đến.
 
 ## Kiểm tra
-Thêm 9 test, tổng 32 test đều đạt. Đã xem trên trình duyệt: chọn ghế ở 1280 và 390px; thực đơn ở 1280, 1024, 820 và 390px. `docs/TEST_RESULTS.txt` vẫn là kết quả của lần chạy 23 test.
+Thêm 10 test, tổng 33 test đều đạt. Đã xem trên trình duyệt: chọn ghế ở 1280 và 390px; thực đơn ở 1280, 1024, 820 và 390px; Dashboard ở 1280, 820 và 390px. `docs/TEST_RESULTS.txt` vẫn là kết quả của lần chạy 23 test.
 
 ## Cần nhóm chốt
 - Giá 3 combo mới.

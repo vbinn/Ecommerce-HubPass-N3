@@ -1,10 +1,10 @@
-{% extends "base.html" %}{% from "macros.html" import stars, thumb, csrf, seatmap %}
+{% extends "base.html" %}{% from "macros.html" import stars, thumb, csrf, seatmap, seat_view %}
 {% block title %}{{ room.name }}{% endblock %}
 {% block content %}
 <div class="container"><div class="page-head"><div class="crumbs"><a href="/rooms">Phòng</a> / {{ rt.name }}</div><h1>{{ room.name }}</h1>
 <div class="row">{{ stars(avg.a|round(1) if avg.n else None) }}{% if avg.n %}<span class="small muted">{{ avg.a|round(1) }} · {{ avg.n }} đánh giá</span>{% endif %}<span class="badge">Tầng {{ room.floor }}</span><span class="badge">{{ room.capacity }} {{ 'chỗ' if room.booking_mode == 'SEAT' else 'người' }}</span>{% if room.status != 'ACTIVE' %}<span class="badge b-bad">Đang bảo trì</span>{% endif %}</div></div>
 <div class="split"><div class="stack">
-  {% if room.booking_mode == 'SEAT' and room.status == 'ACTIVE' %}<section class="panel" id="seat-panel" aria-label="Chọn ghế"><h2>Chọn ghế</h2>{{ seatmap(room.id) }}
+  {% if room.booking_mode == 'SEAT' and room.status == 'ACTIVE' %}<section class="panel" id="seat-panel" aria-label="Chọn ghế"><div class="row between seat-head"><h2>Chọn ghế</h2>{{ seat_view() }}</div>{{ seatmap(room.id) }}
   <div class="row between seat-bar"><span>Ghế: <strong id="seat-list">chưa chọn</strong></span><a id="go2" class="btn disabled" href="#">Tiếp tục đặt chỗ</a></div></section>
   {% else %}{{ thumb({'capacity': room.capacity, 'booking_mode': room.booking_mode, 'theme': rt.theme}, true) }}{% endif %}
   <div class="panel"><h2>Giới thiệu</h2><p>{{ room.description or rt.description }}</p>

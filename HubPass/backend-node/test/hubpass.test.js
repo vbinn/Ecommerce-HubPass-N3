@@ -315,6 +315,32 @@ describe('Quản trị', () => {
     assert.equal((await a.post('/admin/vouchers/1/restore')).status, 404);
     assert.deepEqual(db.q("SELECT action FROM audit_logs WHERE entity='combos' ORDER BY id").map((r) => r.action), ['combos.create', 'combos.update', 'combos.archive', 'combos.restore']);
   });
+  it('Dashboard tổng hợp đúng phòng, booking, khách, combo và chỉ đọc dữ liệu', async () => {
+    const reports = require('../src/services/reports'), k = await Client.as('khach'), a = await Client.as('admin');
+    const before = [reports.bookingSummary(), reports.customerSummary(), reports.comboSummary(), reports.roomSummary()];
+    const today = day(0), b = await paidBooking(k, { date: today, start: '14:00' });
+    const r = await k.post('/combos/buy', { combo: db.val('SELECT MIN(id) FROM combos'), date: today });
+    await k.post(`/pay/${r.location.split('/').at(-1)}/simulate`, { mode: 'exact' });
+    const [b1, u1, c1, r1] = [reports.bookingSummary(), reports.customerSummary(), reports.comboSummary(), reports.roomSummary()];
+    assert.deepEqual([b1.total, b1.today, b1.online.at(-1), b1.walk_in.at(-1)], [before[0].total + 1, before[0].today + 1, before[0].online.at(-1) + 1, before[0].walk_in.at(-1)]);
+    assert.equal(b1.statuses.reduce((s, x) => s + x.n, 0), b1.total);
+    assert.equal(u1.tiers.reduce((s, x) => s + x.n, 0), u1.total);
+    const from = day(-29), per = {};
+    for (const o of ['bookings', 'combo_orders'].flatMap((t) => db.q(`SELECT o.user_id, o.status, date(o.created_at,'+7 hours') d FROM ${t} o JOIN users u ON u.id=o.user_id AND u.role='CUSTOMER'`))) {
+      if (['CONFIRMED', 'IN_USE', 'COMPLETED'].includes(o.status)) (per[o.user_id] ??= []).push(o.d);
+    }
+    const buyers = Object.values(per).filter((ds) => ds.some((d) => d >= from));
+    assert.deepEqual([u1.buyers, u1.returning], [buyers.length, buyers.filter((ds) => ds.length > 1).length]);
+    assert.deepEqual([c1.today.sold, c1.waiting], [before[2].today.sold + 1, before[2].waiting + 1]);
+    assert.deepEqual([r1.soon, r1.free, r1.total], [before[3].soon + 1, before[3].free - 1, before[3].total]);
+    db.x("UPDATE bookings SET status='IN_USE' WHERE id=?", [b.id]);
+    assert.deepEqual([reports.roomSummary().busy, reports.roomSummary().soon], [before[3].busy + 1, before[3].soon]);
+    const dump = () => JSON.stringify(['bookings', 'combo_orders', 'payments', 'refunds', 'rooms', 'combos', 'audit_logs'].map((t) => db.q(`SELECT * FROM ${t}`))), x = dump();
+    const html = (await a.get('/admin')).text;
+    assert.equal(dump(), x);
+    for (const s of ['Đơn chờ thanh toán', 'Loại phòng bán chạy', 'Đơn phòng theo kênh', 'Khách theo hạng thành viên', 'Suất combo 7 ngày tới', '/admin/backup']) assert.ok(html.includes(s), s);
+    assert.equal((await k.get('/admin')).status, 403);
+  });
   it('đổi cấu hình có kiểm tra và ghi nhật ký', async () => {
     const c = await Client.as('admin'), get = () => db.val("SELECT value FROM settings WHERE key='hold_minutes'");
     await c.post('/admin/settings', { hold_minutes: '15' });

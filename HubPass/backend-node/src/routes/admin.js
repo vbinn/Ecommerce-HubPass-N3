@@ -6,7 +6,7 @@ const path = require('node:path');
 const clock = require('../clock');
 const db = require('../db');
 const ENT = require('./catalog');
-const { barChart } = require('../charts');
+const { barChart, columnFigure } = require('../charts');
 const { flash } = require('../context');
 const { abort, file, redirect, render } = require('../http');
 const { asFloat, cut, toFloat, toInt, ValueError } = require('../py');
@@ -28,12 +28,20 @@ const ROLES = ['CUSTOMER', 'RECEPTION', 'FNB_STAFF', 'ADMIN'];
 const pct = (v) => `${pyStr(v)}%`;
 
 // ---------- dashboard ----------
+const shortVnd = (v) => (v >= 1e6 ? `${pyStr(v / 1e6).replace('.', ',')} tr` : v >= 1e3 ? `${v / 1e3}k` : `${v}`);
+const withPct = (rows, key) => { const max = Math.max(0, ...rows.map((r) => r[key])); return rows.map((r) => ({ ...r, pct: max > 0 ? Math.round((100 * r[key]) / max) : 0 })); };
 function dashboard() {
   jobs.runAll();
+  const one = (title, [labels, values], name, color, o) => columnFigure(title, labels, [{ name, values, color }], o);
+  const b = reports.bookingSummary(30);
   return render('admin/dashboard.html', {
-    k: reports.kpis(), rev_chart: barChart(...reports.revenueByDay(14), { fmt: clock.vnd }), occ_chart: barChart(...reports.occupancyByDay(14), { color: 'var(--ink-2)', fmt: pct }),
-    peak_chart: barChart(...reports.peakHours(30), { color: 'var(--hl-d)' }), purposes: reports.revenueByPurpose(30), top_rooms: reports.topRoomTypes(),
-    top_fnb: reports.topFnb(), top_combos: reports.topCombos(),
+    k: reports.kpis(), b, rooms: reports.roomSummary(), cus: reports.customerSummary(30), cb: reports.comboSummary(30),
+    rev_chart: one('Doanh thu 14 ngày', reports.revenueByDay(14), 'Đã nhận', 'var(--blue)', { fmt: clock.vnd, axis: shortVnd, minStep: 1000 }),
+    occ_chart: one('Tỷ lệ lấp đầy phòng riêng 14 ngày', reports.occupancyByDay(14), 'Lấp đầy', 'var(--ink-2)', { fmt: pct }),
+    peak_chart: one('Giờ cao điểm 30 ngày', reports.peakHours(30), 'Số đơn', 'var(--hl-d)', { head: 'Giờ' }),
+    book_chart: columnFigure('Đơn phòng theo kênh 14 ngày', b.labels, [{ name: 'Đặt online', values: b.online, color: 'var(--ink)' }, { name: 'Tại quầy', values: b.walk_in, color: 'var(--hl-d)' }]),
+    purposes: withPct(reports.revenueByPurpose(30).map(([name, v, n]) => ({ name, v, n })), 'v'),
+    top_rooms: withPct(reports.topRoomTypes(), 'bookings'), top_fnb: withPct(reports.topFnb(), 'qty'),
   });
 }
 

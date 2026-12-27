@@ -5,7 +5,7 @@
 ## 1. Bối cảnh
 - Website đặt phòng học, combo, đồ ăn nước. Node.js (Express, `node:sqlite`, Nunjucks), JS và CSS thuần. Mã máy chủ ở `backend-node/`, giao diện ở `hubpass/`.
 - Chủ dự án trao đổi bằng tiếng Việt, phụ trách phần Combo, F&B và dashboard. Nhánh đang làm: `feature/combo-admin`.
-- Chạy: `npm start` trong `backend-node` (cổng mặc định 5000). Test: `npm test`, hiện có 32 test, lần chạy gần nhất đều đạt.
+- Chạy: `npm start` trong `backend-node` (cổng mặc định 5000). Test: `npm test`, hiện có 33 test, lần chạy gần nhất đều đạt.
 - Phần code bên dưới đã được chủ dự án commit (mới nhất `d686143`).
 
 ## 2. Đã làm (giữ nguyên, không làm lại)
@@ -34,12 +34,19 @@
 - `services/seats.js` kiểm tra ghế trong giao dịch tạo đơn, tính cả đơn đang chờ thanh toán. Gia hạn phải ngồi tiếp ghế cũ; đổi lịch giữ ghế cũ nếu được, nếu không thì xếp ghế khác và báo khách.
 - Tự xếp ghế: combo ưu tiên T; theo giờ ưu tiên L, rồi W, rồi T.
 - Một sơ đồ dùng ở 4 nơi: trang phòng, trang combo, khách vãng lai, bán combo tại quầy. Sửa macro `seatmap` hoặc `static/js/seats.js` là ảnh hưởng cả 4.
+- Xem 3D (chỉ ở trang phòng): macro `seat_view()` đặt cạnh tiêu đề, `show()`/`place()` trong `static/js/seats.js`, CSS `.is-3d`. JS tự tính độ thu nhỏ để sơ đồ không bị cắt khi xoay (±56°). Muốn có ở trang khác thì thêm `seat_view()` vào cùng `.panel` với `seatmap()`.
 - Trang `/floor`: bấm vào phòng để mở trang đặt.
 
 ### Thực đơn `/menu`
 - 3 cột: Đồ uống | Đồ ăn, Ăn vặt | dải MENU dọc. Từ 640 đến 1023px dải MENU nằm ngang phía trên, dưới 640px xếp một cột.
 - Bảng nền đen (`--ink`), tên món vàng (`--hl`), giá, tiêu đề nhóm và chữ MENU trắng, mô tả và món hết hàng xám. Nền trang vẫn sáng.
 - Mô tả món nhập trong Admin → Thực đơn đồ ăn & nước (ô "Mô tả" có sẵn).
+
+### Dashboard admin `/admin`
+- Yêu cầu của chủ dự án: giữ 100% logic cũ, chỉ chỉnh giao diện và thêm truy vấn đọc. `kpis()` và các hàm báo cáo cũ giữ nguyên; hàm mới là `roomSummary`, `bookingSummary`, `customerSummary`, `comboSummary` trong `reports.js`.
+- Dashboard vẽ bằng `columnFigure` (`charts.js`); `barChart` vẫn dùng cho `/admin/reports`.
+- Phần Booking tính theo **ngày sử dụng** để khớp bộ lọc của `/admin/bookings`; ô "Đơn phòng 30 ngày" (số cũ) tính theo **ngày đặt**, nên hai số có thể khác nhau.
+- Lớp CSS `.split` đã có sẵn trong `app.css`; tìm tên lớp trước khi đặt lớp mới.
 
 ### Cơ sở dữ liệu
 - Cột mới: `combos` (`hours`, `drink_qty`, `list_price`), `combo_orders` (`hours`, `drink_qty`, `drinks_claimed`, `seat_codes`), `bookings` (`seat_codes`).
@@ -54,6 +61,7 @@
 | Thuộc tính `hidden` không ẩn được `.field` vì CSS đặt `display` | Đã có `.field[hidden]`. Dùng `hidden` với phần tử khác thì xem lại trên trình duyệt |
 | `badge()` in thẳng mã trạng thái khi thiếu nhãn (từng thiếu `SOLD_OUT`) | Thêm nhãn vào `LABELS` trong `macros.html` |
 | Tên món dài bị nhãn "Hết hàng" ép hẹp; hình trang trí nằm sau chữ trên điện thoại | Thử với tên dài, món hết hàng, món có mô tả, ở 390px |
+| Đặt `overflow`, `opacity`, `filter` lên phần tử bên trong `.plan` làm phẳng khối 3D | Giữ các thuộc tính này ở ngoài `.plan`. Góc nghiêng trong CSS (52°, 1100px) phải khớp `TILT`, `DEPTH` trong `seats.js` |
 | Test dùng hàm chưa import (`day`) | Kiểm tra dòng import từ `./helper` |
 | Nói "chưa kiểm tra" điều có thể xem ngay (ô mô tả món trong Admin) | Mở file kiểm tra rồi mới báo |
 
