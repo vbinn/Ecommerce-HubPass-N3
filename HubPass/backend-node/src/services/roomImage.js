@@ -59,3 +59,8 @@ exports.remove = (roomId, id) => {
   });
   fs.rmSync(path.join(config.APP, img.path), { force: true });
 };
+
+/** Xóa file do web tải lên (không đụng ảnh mẫu trên Git). */
+exports.deleteFile = (url) => {
+  if (url && url.startsWith('/static/uploads/')) fs.rmSync(path.join(config.APP, url), { force: true });
+};

@@ -178,6 +178,23 @@ function imageAction(c) {
   return redirect(`/admin/rooms/${rid}/edit`);
 }
 
+// ---------- ảnh món ăn, nước (mỗi món một ảnh) ----------
+function itemImage(c) {
+  const id = +c.params.id, row = db.q1('SELECT * FROM fnb_items WHERE id=?', [id]);
+  if (!row) abort(404);
+  try {
+    const url = c.form.get('remove') ? null : roomImage.save(c.form.get('image'), row.image);
+    db.x('UPDATE fnb_items SET image=? WHERE id=?', [url, id]);
+    if (row.image && row.image !== url) roomImage.deleteFile(row.image);
+    audit.log('fnb_items.image', 'fnb_items', id, {});
+    flash('Đã cập nhật ảnh món.', 'success');
+  } catch (e) {
+    if (!(e instanceof BusinessError)) throw e;
+    flash(e.message, 'error');
+  }
+  return redirect(`/admin/fnb_items/${id}/edit`);
+}
+
 // ---------- danh sách có lọc + phân trang ----------
 class Where {
   constructor() { this.conds = ['1=1']; this.args = []; }
@@ -387,6 +404,7 @@ module.exports = (r) => {
   r.post(`${E}/:id(\\d+)/archive`, adminOnly(entityArchive));
   r.post('/admin/rooms/:id(\\d+)/cancel-affected', adminOnly(cancelAffected));
   r.post('/admin/rooms/:id(\\d+)/images/:action(add|cover|delete)', adminOnly(imageAction));
+  r.post('/admin/fnb_items/:id(\\d+)/image', adminOnly(itemImage));
   r.get('/admin/bookings', requireRoles('ADMIN', 'RECEPTION')(bookingsList));
   r.get('/admin/combo-orders', adminOnly(comboOrders));
   r.get('/admin/users', adminOnly(users));

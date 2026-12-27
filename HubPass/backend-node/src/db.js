@@ -16,6 +16,7 @@ function open() {
   conn.exec('PRAGMA busy_timeout=30000');
   conn.exec('PRAGMA journal_mode=WAL');
   conn.exec(fs.readFileSync(path.join(config.APP, 'schema.sql'), 'utf8'));
+  if (!conn.prepare('PRAGMA table_info(fnb_items)').all().some((c) => c.name === 'image')) conn.exec('ALTER TABLE fnb_items ADD COLUMN image TEXT');
   // CSDL cũ chưa có cột ảnh bìa thì thêm vào (giữ nguyên dữ liệu)
   if (!conn.prepare('PRAGMA table_info(rooms)').all().some((c) => c.name === 'image')) conn.exec('ALTER TABLE rooms ADD COLUMN image TEXT');
 }

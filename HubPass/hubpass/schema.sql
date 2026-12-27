@@ -234,7 +234,8 @@ CREATE TABLE IF NOT EXISTS fnb_items (
   price INTEGER NOT NULL,
   status TEXT NOT NULL DEFAULT 'AVAILABLE' CHECK (status IN ('AVAILABLE','SOLD_OUT','HIDDEN')),
   stock INTEGER,
-  description TEXT
+  description TEXT,
+  image TEXT
 );
 
 CREATE TABLE IF NOT EXISTS fnb_orders (

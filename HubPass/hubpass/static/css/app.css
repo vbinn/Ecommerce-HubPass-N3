@@ -309,3 +309,6 @@ body:has(.role-bar) .footer { margin-top: 2.5rem; padding: 2rem 0; }
 .demo-list { display: grid; grid-template-columns: 4.5rem 1fr; gap: .3rem .75rem; margin: .6rem 0 0; }
 .demo-list dt { font-weight: 600; }
 .demo-list dd { margin: 0; overflow-wrap: anywhere; }
+
+/* Món chưa có ảnh */
+.card-img.no-img { display: grid; place-items: center; font-size: 3rem; background: #f0eee6; }

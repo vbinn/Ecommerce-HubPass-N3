@@ -13,6 +13,11 @@
 {% else %}<input id="f-{{ f.name }}" type="text" name="{{ f.name }}" value="{{ vals[f.name] }}" {{ 'required' if f.req }}>{% endif %}
 {% if f.help %}<span class="hint">{{ f.help }}</span>{% endif %}</div>{% endif %}{% endfor %}</div>
 <div class="row"><button class="btn" type="submit">Lưu</button><a class="btn btn-ghost" href="/admin/{{ entity }}">Hủy</a></div></form>
+{% if entity == 'fnb_items' and rid %}<div class="panel mt"><h2>Ảnh món</h2>
+{% if row.image %}<img src="{{ row.image }}" alt="{{ row.name }}" class="card-img" style="max-width:260px">
+<form method="post" action="/admin/fnb_items/{{ rid }}/image" data-confirm="Xóa ảnh này?">{{ csrf() }}<input type="hidden" name="remove" value="1"><button class="btn btn-danger btn-sm" type="submit">Xóa ảnh</button></form>{% endif %}
+<input type="file" accept="image/*" aria-label="Chọn ảnh món" data-upload="/admin/fnb_items/{{ rid }}/image" data-token="{{ csrf_token() }}">
+<p class="hint" data-upload-status aria-live="polite">Chọn một ảnh, ảnh được nén rồi tải lên ngay.</p></div>{% endif %}
 {% if entity == 'rooms' and rid %}<div class="panel mt"><h2>Ảnh phòng ({{ images|length }}/6)</h2>
 <input type="file" accept="image/*" multiple aria-label="Chọn ảnh phòng" data-upload="/admin/rooms/{{ rid }}/images/add" data-token="{{ csrf_token() }}">
 <p class="hint" data-upload-status aria-live="polite">Chọn một hoặc nhiều ảnh, ảnh được nén rồi tải lên ngay.</p>
