@@ -1,0 +1,53 @@
+diff --git a/HubPass/hubpass/static/css/responsive.css b/HubPass/hubpass/static/css/responsive.css
+new file mode 100644
+index 0000000..cccc9c3
+--- /dev/null
++++ b/HubPass/hubpass/static/css/responsive.css
+@@ -0,0 +1,36 @@
++/* Co giãn theo màn hình. Nạp sau app.css. */
++:root { --max: 1600px; }
++.container { padding-inline: clamp(1rem, 3vw, 3.5rem); }
++
++/* Trang chủ trên máy tính: co theo cả chiều rộng lẫn chiều cao */
++@media (min-width: 1081px) {
++  .screen { min-height: calc(100vh - 72px); min-height: calc(100svh - 72px); padding-block: clamp(1rem, 4vh, 3.5rem); }
++  .screen h1 { font-size: clamp(2.2rem, min(4.2vw, 7.5vh), 4.5rem); margin-bottom: clamp(.5rem, 2vh, 1.25rem); }
++  .screen .deck { width: min(100%, 34vw, 58vh); max-width: none; max-height: none; }
++}
++@media (min-width: 1081px) and (max-height: 760px) {
++  .screen .lead { font-size: .95rem; margin-bottom: .6rem; }
++  .screen .hero-grid form { padding: .9rem 1rem; }
++  .screen .hero-grid form input, .screen .hero-grid form select, .screen .hero-grid form .btn { min-height: 40px; padding-block: .35rem; }
++  .screen .hero-grid form .field { margin-bottom: .4rem; }
++}
++
++/* Tablet */
++@media (max-width: 1080px) {
++  .screen { padding-block: 2rem; }
++  .screen .deck { width: min(100%, 420px); max-width: none; max-height: none; aspect-ratio: 16 / 10; }
++  .board-grid .cube-wrap { display: none; } /* đổi ảnh bằng rê chuột, không dùng được trên màn cảm ứng */
++}
++
++/* Điện thoại */
++@media (max-width: 720px) {
++  .screen .deck { display: none; }
++  .screen h1 { font-size: clamp(2rem, 9vw, 2.6rem); }
++  .board { overflow-x: auto; -webkit-overflow-scrolling: touch; padding-inline: .75rem; }
++  .board .label { position: sticky; left: 0; z-index: 2; background: #1d1a19; min-width: 108px; }
++  .g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
++  .g4 > .panel { padding: .85rem; min-width: 0; }
++  .g4 > .panel h3 { font-size: .95rem; }
++  .section { padding-block: 1.75rem; }
++}
++@media (max-width: 359px) { .g4 { grid-template-columns: minmax(0, 1fr); } }
+diff --git a/HubPass/hubpass/templates/base.html b/HubPass/hubpass/templates/base.html
+index 1028a5a..4048979 100644
+--- a/HubPass/hubpass/templates/base.html
++++ b/HubPass/hubpass/templates/base.html
+@@ -56,5 +56,6 @@
+ </footer>
+ <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+ {% block scripts %}{% endblock %}
++<link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css') }}">
+ </body>
+ </html>
