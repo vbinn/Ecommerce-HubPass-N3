@@ -300,4 +300,39 @@ describe('F15 - Mã QR xác thực', () => {
     assert.ok(!afterCheckout.text.includes(qr[1]), 'Vé vẫn chứa QR cũ');
     assert.ok(!afterCheckout.text.includes(access.code), 'Trang chi tiết vẫn chứa mã cũ');
   });
+
+  it('SA10 - Hai booking của cùng khách hiển thị đúng mã QR riêng biệt', async () => {
+    const owner = await Client.as('khach');
+    const morning = await paidBooking(owner, { start: '10:00', hours: '2' });
+    const afternoon = await paidBooking(owner, { start: '14:00', hours: '2' });
+    assert.notEqual(morning.id, afternoon.id);
+    assert.ok(morning.end_at < afternoon.start_at, 'Hai khung giờ phải tách biệt');
+
+    function activeCode(booking) {
+      assert.equal(booking.status, 'CONFIRMED');
+      assert.equal(booking.payment_status, 'PAID');
+      const codes = db.q("SELECT code FROM access_codes WHERE booking_id = ? AND status = 'ACTIVE'", [booking.id]);
+      assert.equal(codes.length, 1, 'Mỗi booking phải có đúng một mã ACTIVE');
+      return codes[0].code;
+    }
+
+    const morningCode = activeCode(morning);
+    const afternoonCode = activeCode(afternoon);
+    assert.notEqual(morningCode, afternoonCode);
+
+    async function checkTicket(booking, expectedCode, otherCode) {
+      const page = await owner.get('/me/bookings/' + booking.code);
+      assert.equal(page.status, 200);
+      const stub = page.text.match(/<div class="stub">([\s\S]*?)<\/div>\s*<\/div>\s*<div class="split/);
+      assert.ok(stub, 'Không tìm thấy vùng mã trên vé');
+      const qr = stub[1].match(/<svg\b[\s\S]*?<\/svg>/g);
+      assert.equal(qr?.length, 1, 'Mỗi vé phải hiển thị đúng một QR truy cập');
+      assert.equal(decodeTicketSvg(qr[0]), 'HUBPASS:' + expectedCode);
+      assert.ok(stub[1].includes(expectedCode), 'Vé thiếu mã chữ của booking');
+      assert.ok(!stub[1].includes(otherCode), 'Vé hiển thị nhầm mã của booking còn lại');
+    }
+
+    await checkTicket(morning, morningCode, afternoonCode);
+    await checkTicket(afternoon, afternoonCode, morningCode);
+  });
 });
