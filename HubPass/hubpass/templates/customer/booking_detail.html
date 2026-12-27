@@ -5,7 +5,24 @@
 <div class="ticket"><div class="main"><div class="muted small">{{ d.room.type_name }} · Tầng {{ d.room.floor }}</div><div class="big">{{ d.room.name }}</div>
 <dl class="kv mt-s"><dt>Ngày</dt><dd>{{ b.start_at|dlong }}</dd><dt>Giờ</dt><dd><strong>{{ b.start_at|tm }} – {{ b.end_at|tm }}</strong></dd><dt>{{ 'Số ghế' if b.scope == 'SEATS' else 'Số người' }}</dt><dd>{{ b.people }}</dd><dt>Khách</dt><dd>{{ b.customer_name }}</dd>{% if b.notes %}<dt>Ghi chú</dt><dd>{{ b.notes }}</dd>{% endif %}</dl>
 <p class="small mt-s" style="margin-bottom:0"><a href="/floor?room={{ d.room.id }}">Xem sơ đồ đường đến phòng →</a><br><span class="muted">{{ d.room.route_hint }}</span></p></div>
-<div class="stub">{% if qr_svg %}<div class="qr">{{ qr_svg }}</div><div class="small muted">Quét tại quầy hoặc cửa phòng</div><div class="codebox">{{ d.code.code }}</div><div class="small muted">Hiệu lực {{ d.code.valid_from|tm }}–{{ d.code.valid_until|tm }}</div>
+<div class="stub">{% if qr_svg %}
+  <section class="booking-access" aria-labelledby="booking-access-title">
+    <h2 id="booking-access-title">Mã QR vào phòng</h2>
+    <div class="qr">{{ qr_svg }}</div>
+    <div class="booking-access-label" role="status" aria-atomic="true">Mã xác thực</div>
+    <div class="booking-access-row">
+      <div class="codebox">{{ d.code.code }}</div>
+      <button type="button" class="btn btn-ghost booking-access-copy"
+              title="Sao chép mã xác thực" aria-label="Sao chép mã xác thực">
+        <span aria-hidden="true"></span>
+      </button>
+    </div>
+    <dl class="booking-access-validity">
+      <dt>Hiệu lực từ</dt><dd>{{ d.code.valid_from|dt }}</dd>
+      <dt>Đến</dt><dd>{{ d.code.valid_until|dt }}</dd>
+    </dl>
+    <p>Xuất trình mã QR tại quầy lễ tân hoặc sử dụng mã xác thực để vào phòng.</p>
+  </section>
 {% else %}<div class="big" style="font-size:1.1rem">{{ 'Chưa có mã vào phòng' if b.status in ('PENDING_PAYMENT',) else 'Vé không còn hiệu lực' }}</div><p class="small muted">Mã QR chỉ được cấp sau khi thanh toán và chỉ có hiệu lực với đơn đang hoạt động.</p>{% endif %}</div></div>
 <div class="split mt"><div class="stack">
 <div class="panel"><h2>Thanh toán</h2><dl class="kv"><dt>Tiền phòng (đã gồm gia hạn)</dt><dd class="money">{{ (b.base_amount)|vnd }}</dd>{% if b.promo_discount %}<dt>Ưu đãi {{ b.discount_label or '' }}</dt><dd class="money">-{{ b.promo_discount|vnd }}</dd>{% endif %}{% if b.voucher_discount %}<dt>Voucher</dt><dd class="money">-{{ b.voucher_discount|vnd }}</dd>{% endif %}{% if b.addons_amount %}<dt>Đồ ăn, nước + phí</dt><dd class="money">{{ b.addons_amount|vnd }}</dd>{% endif %}<dt><strong>Tổng</strong></dt><dd class="money">{{ b.total_amount|vnd }}</dd>{% if b.refunded_amount %}<dt>Đã hoàn</dt><dd class="money">{{ b.refunded_amount|vnd }}</dd>{% endif %}{% if b.surcharge_amount %}<dt>Phụ phí quá giờ</dt><dd class="money">{{ b.surcharge_amount|vnd }} {{ '(đã thu)' if b.surcharge_paid else '(thu tại quầy)' }}</dd>{% endif %}</dl>
@@ -20,3 +37,6 @@
 {% if b.status in ('PENDING_PAYMENT','CONFIRMED') %}<form class="panel" method="post" action="/me/bookings/{{ b.code }}/cancel" data-confirm="Bạn chắc chắn muốn hủy đơn này?">{{ csrf() }}<h3>Hủy đơn</h3>{% if b.status == 'CONFIRMED' %}<p class="small">Nếu hủy bây giờ bạn được hoàn <strong>{{ pct }}%</strong> tiền phòng = <strong>{{ refund|vnd }}</strong>. <a href="/p/refund-policy">Chính sách</a></p>{% endif %}<div class="field"><label for="rs2">Lý do (tùy chọn)</label><input id="rs2" name="reason" maxlength="200"></div><button class="btn btn-danger btn-sm" type="submit">Hủy đơn</button></form>{% endif %}
 {% if d.logs %}<div class="panel"><h3>Lịch sử ra vào</h3><ul class="timeline">{% for l in d.logs %}<li>{{ l.at|dt }} · {{ l.action }} · {{ 'Thành công' if l.result == 'OK' else 'Từ chối' }}{% if l.reason %}<br><span class="small muted">{{ l.reason }}</span>{% endif %}</li>{% endfor %}</ul></div>{% endif %}
 </div></div></div>{% endblock %}
+{% block scripts %}
+{% if qr_svg %}<script src="{{ url_for('static', filename='js/booking-access.js') }}"></script>{% endif %}
+{% endblock %}
