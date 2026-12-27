@@ -66,6 +66,7 @@ describe('Thành viên & điểm thưởng', () => {
     assert.match(html, /10\.000đ = 1 điểm/);
     assert.match(html, /HUBPASS20K/);
     assert.match(html, /Dùng ngay/);
+    assert.match(html, /\/static\/js\/membership\.js/);
     assert.match(html, /hp-member-grid/);
     assert.match(html, /hp-info-grid/);
     assert.match(html, /hp-policy-grid/);
