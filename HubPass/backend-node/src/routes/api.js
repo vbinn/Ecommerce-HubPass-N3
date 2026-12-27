@@ -36,8 +36,7 @@ const seats = (c) => orError(() => {
   if (room.booking_mode !== 'SEAT') abort(404);
   const hourly = !!a.get('start'), range = parseRange(a.get('date'), a.get('start') || '00:00', a.get('hours'));
   const [start, end] = hourly ? range : seatMap.comboWindow(a.get('date'));
-  const left = hourly ? availability.hallSeatsLeft(room, start, end) : combos.dayStatus(a.get('date')).left;
-  return json({ ok: true, tables: seatMap.layout(room), taken: [...seatMap.taken(room, start, end).codes], left });
+  return json({ ok: true, tables: seatMap.layout(room), taken: [...seatMap.taken(room, start, end).codes], left: seatMap.freeCount(room, start, end) });
 }, (error) => json({ ok: false, error }));
 
 function payStatus(c) {

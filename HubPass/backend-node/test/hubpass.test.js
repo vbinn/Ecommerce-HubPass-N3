@@ -180,7 +180,7 @@ describe('Chọn ghế', () => {
     await b.post('/book', seatForm({ people: '4' }));
     assert.equal(last().seat_codes, 'L1-6,L1-7,L1-8,L1-9');
     await b.post('/combos/buy', { combo: '1', date: weekday() });
-    assert.equal(db.val('SELECT seat_codes FROM combo_orders'), 'T1-1');
+    assert.equal(db.val('SELECT seat_codes FROM combo_orders'), 'L1-1');
     for (const s of ['Z9', 'W21', "W1' OR 1=1"]) assert.match((await b.post('/book', seatForm({ seat_codes: s }))).text, /Ghế không có trong sơ đồ/);
   });
   it('hủy thì nhả ghế, đổi lịch và gia hạn xử lý ghế bận', async () => {
@@ -193,13 +193,30 @@ describe('Chọn ghế', () => {
     await b.post(`/me/bookings/${y.code}/cancel`);
     assert.deepEqual((await map(a, { date, start: '12:00', hours: '1' })).taken, ['L1-1']);
   });
+  it('đặt theo giờ và combo dùng chung đủ 100 chỗ, không còn hạn mức 60/40', async () => {
+    const combos = require('../src/services/combos'), bookings = require('../src/services/bookings'), date = weekday(), h = hall(), at = (t) => clock.parseLocal(date, t);
+    const c = await Client.as('khach'), left = async (start) => (await map(c, { date, ...(start && { start, hours: '2' }) })).left;
+    for (let i = 0; i < 41; i++) combos.createOrder(1, date);
+    assert.deepEqual([combos.dayStatus(date).left, await left(), await left('10:00')], [59, 59, 59]);
+    const seats = async (n, start = '10:00') => c.get('/api/quote', { room: h.id, scope: 'SEATS', date, start, hours: '2', people: n });
+    assert.deepEqual([(await seats(59)).json().ok, (await seats(60)).json().ok], [true, false]);
+    bookings.createHold(h, at('10:00'), at('12:00'), { scope: 'SEATS', seats: 59, customerName: 'Đoàn khách' });
+    assert.deepEqual([await left('10:00'), await left('14:00'), await left()], [0, 59, 0]);
+    assert.throws(() => combos.createOrder(1, date), /không còn ghế trống cả ngày/);
+    db.x("UPDATE combo_orders SET status='CANCELLED_BY_CUSTOMER' WHERE id=(SELECT MAX(id) FROM combo_orders)");
+    const [o] = combos.createOrder(1, date);
+    assert.equal(db.val("SELECT COUNT(*) FROM combo_orders WHERE status='PENDING_PAYMENT' AND seat_codes=?", [o.seat_codes]), 1);
+    assert.equal(await left('10:00'), 0);
+    assert.ok(!(await c.get('/combos', { date })).text.includes('Khu combo'));
+    assert.ok(!(await (await Client.as('admin')).get('/admin/settings')).text.includes('quota'));
+  });
   it('sơ đồ không lộ thông tin khách, nhân viên chọn ghế tại quầy', async () => {
     const s = await Client.as('letan'), date = clock.localToday();
     await s.post('/staff/shift', { do: 'open', opening_cash: '0' });
     await s.post('/staff/walkin', seatForm({ date, start: '09:00', name: 'Khách quầy', method: 'cash', seat_codes: 'W1,W2' }));
     await s.post('/staff/combos/sell', { combo: '1', name: 'Khách combo', method: 'cash', seat: 'T10-4' });
     const m = await map(new Client(), { date });
-    assert.deepEqual([Object.keys(m).sort(), m.taken.sort(), m.tables.length, m.left], [['left', 'ok', 'tables', 'taken'], ['T10-4', 'W1', 'W2'], 16, 39]);
+    assert.deepEqual([Object.keys(m).sort(), m.taken.sort(), m.tables.length, m.left], [['left', 'ok', 'tables', 'taken'], ['T10-4', 'W1', 'W2'], 16, 97]);
     assert.match((await s.get('/staff/combos')).text, /T10-4/);
     assert.equal((await new Client().get(`/api/rooms/${room().id}/seats`, { date })).status, 404);
     assert.equal((await map(new Client(), { date: '2026-99-99' })).ok, false);
@@ -356,7 +373,7 @@ describe('Quản trị', () => {
     for (const u of ['/', '/rooms', '/menu']) {
       const t = (await a.get(u)).text;
       assert.ok(!t.includes('id="side"') && !t.includes('class="role-bar"'), u);
-      assert.match(t, /href="\/admin">Quản trị<\/a>/);
+      assert.match(t, /href="\/admin">HubPass<\/a>/);
     }
     const l = (await (await Client.as('letan')).get('/staff')).text;
     assert.ok(l.includes('class="role-bar"') && !l.includes('id="side"'));

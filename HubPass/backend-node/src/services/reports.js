@@ -133,7 +133,7 @@ exports.comboSummary = (n = 30) => {
   const now = clock.localNow(), today = clock.localToday(), st = Object.fromEntries(db.q('SELECT status, COUNT(*) n FROM combo_orders WHERE use_date=? GROUP BY status', [today]).map((r) => [r.status, r.n]));
   const days = Array.from({ length: 7 }, (_, i) => {
     const d = now.plus(i * clock.DAY).strftime('%Y-%m-%d'), s = combos.dayStatus(d);
-    return { label: i ? label(d) : 'Hôm nay', ...s, pct: Math.min(100, pctOf(s.sold, s.quota)) };
+    return { label: i ? label(d) : 'Hôm nay', ...s, pct: Math.min(100, pctOf(s.sold, s.capacity)) };
   });
   const top = exports.topCombos(n), max = Math.max(0, ...top.map((r) => r.n));
   return { today: days[0], days, waiting: st.CONFIRMED ?? 0, in_use: st.IN_USE ?? 0, completed: st.COMPLETED ?? 0,

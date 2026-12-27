@@ -100,7 +100,7 @@ function roomDetail(c) {
     db.insert('room_views', { user_id: c.user.id, room_id: id, viewed_at: clock.nowDb() });
   } else c.session.set('viewed', [id, ...(c.session.get('viewed') || []).filter((i) => i !== id)].slice(0, 8));
   return render('public/room_detail.html', {
-    room, rt, wished, day: dayArg(c.args), promo: pricing.activePromo(rt.id), today: clock.localToday(), max_date: maxDate(), hall_quota: settings.getInt('hall_booking_quota'),
+    room, rt, wished, day: dayArg(c.args), promo: pricing.activePromo(rt.id), today: clock.localToday(), max_date: maxDate(),
     avg: db.q1("SELECT AVG(rating) a, COUNT(*) n FROM reviews WHERE room_id=? AND status='VISIBLE'", [id]),
     reviews: db.q("SELECT v.*, u.full_name FROM reviews v JOIN users u ON u.id=v.user_id WHERE v.room_id=? AND v.status='VISIBLE' ORDER BY v.created_at DESC LIMIT 20", [id]),
     related: db.q("SELECT r.*, t.price_per_hour, t.booking_mode FROM rooms r JOIN room_types t ON t.id=r.type_id WHERE r.status='ACTIVE' AND r.id!=? "

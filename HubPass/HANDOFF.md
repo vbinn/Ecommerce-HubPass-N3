@@ -5,7 +5,7 @@
 ## 1. Bối cảnh
 - Website đặt phòng học, combo, đồ ăn nước. Node.js (Express, `node:sqlite`, Nunjucks), JS và CSS thuần. Mã máy chủ ở `backend-node/`, giao diện ở `hubpass/`.
 - Chủ dự án trao đổi bằng tiếng Việt, phụ trách phần Combo, F&B và dashboard. Nhánh đang làm: `feature/combo-admin`.
-- Chạy: `npm start` trong `backend-node` (cổng mặc định 5000). Test: `npm test`, hiện có 34 test, lần chạy gần nhất đều đạt.
+- Chạy: `npm start` trong `backend-node` (cổng mặc định 5000). Test: `npm test`, hiện có 35 test, lần chạy gần nhất đều đạt.
 - Phần code bên dưới đã được chủ dự án commit (mới nhất `d686143`).
 
 ## 2. Đã làm (giữ nguyên, không làm lại)
@@ -28,11 +28,11 @@
 - Không có xóa combo, vì đơn cũ còn tham chiếu.
 
 ### Chọn ghế khu học chung (100 chỗ)
-- Mặt bằng: W1–W20 (bar cạnh cửa kính), L1–L4 (bàn dài 10 ghế, mã `L2-4`), T1–T10 (bàn cafe 4 ghế, mã `T8-2`, nhãn "Khu Combo / Vãng lai").
-- Hạn mức mỗi ngày: 60 ghế theo giờ, 40 combo. Hạn mức chỉ giới hạn số lượng, ghế nào cũng chọn được.
+- Mặt bằng: W1–W20 (bar cạnh cửa kính), L1–L4 (bàn dài 10 ghế, mã `L2-4`), T1–T10 (bàn cafe 4 ghế, mã `T8-2`).
+- Một quỹ chung 100 ghế cho đặt theo giờ và combo, không còn hạn mức 60/40 (chủ dự án yêu cầu gộp). Số ghế còn: `seats.freeCount` (trống suốt khung giờ), `availability.hallSeatsLeft` (trừ combo đang giữ). Bàn T giữ màu vàng nhưng chỉ là "Bàn cafe", đừng gắn lại nhãn khu combo.
 - Đặt theo giờ: chọn nhiều ghế, giữ trong khung giờ. Combo: một ghế, giữ cả ngày.
 - `services/seats.js` kiểm tra ghế trong giao dịch tạo đơn, tính cả đơn đang chờ thanh toán. Gia hạn phải ngồi tiếp ghế cũ; đổi lịch giữ ghế cũ nếu được, nếu không thì xếp ghế khác và báo khách.
-- Tự xếp ghế: combo ưu tiên T; theo giờ ưu tiên L, rồi W, rồi T.
+- Tự xếp ghế khi khách không chọn: L, rồi W, rồi T, giống nhau cho mọi loại đơn.
 - Một sơ đồ dùng ở 4 nơi: trang phòng, trang combo, khách vãng lai, bán combo tại quầy. Sửa macro `seatmap` hoặc `static/js/seats.js` là ảnh hưởng cả 4.
 - Xem 3D (chỉ ở trang phòng): macro `seat_view()` đặt cạnh tiêu đề, `show()`/`place()` trong `static/js/seats.js`, CSS `.is-3d`. JS tự tính độ thu nhỏ để sơ đồ không bị cắt khi xoay (±56°). Muốn có ở trang khác thì thêm `seat_view()` vào cùng `.panel` với `seatmap()`.
 - Trang `/floor`: bấm vào phòng để mở trang đặt.
@@ -46,7 +46,7 @@
 - Yêu cầu của chủ dự án: giữ 100% logic cũ, chỉ chỉnh giao diện và thêm truy vấn đọc. `kpis()` và các hàm báo cáo cũ giữ nguyên; hàm mới là `roomSummary`, `bookingSummary`, `customerSummary`, `comboSummary` trong `reports.js`.
 - Dashboard vẽ bằng `columnFigure` (`charts.js`); `barChart` vẫn dùng cho `/admin/reports`.
 - Phần Booking tính theo **ngày sử dụng** để khớp bộ lọc của `/admin/bookings`; ô "Đơn phòng 30 ngày" (số cũ) tính theo **ngày đặt**, nên hai số có thể khác nhau.
-- Sidebar admin: `templates/admin/_sidebar.html` (danh sách `GROUPS`, icon SVG `ICONS`), bật trong `base.html` qua biến `shell`. Admin không còn thanh ngang ở trang khách (chủ dự án yêu cầu ẩn), chỉ có nút "Quản trị". Thêm trang admin mới thì thêm vào `GROUPS` và sửa số 30 trong test. Kiểu gọn dùng `body:has(.role-bar, .side)`.
+- Sidebar admin: `templates/admin/_sidebar.html` (danh sách `GROUPS`, icon SVG `ICONS`), bật trong `base.html` qua biến `shell`. Admin không còn thanh ngang ở trang khách (chủ dự án yêu cầu ẩn), chỉ có nút "HubPass". Thêm trang admin mới thì thêm vào `GROUPS` và sửa số 30 trong test. Kiểu gọn dùng `body:has(.role-bar, .side)`.
 - Lớp CSS `.split` đã có sẵn trong `app.css`; tìm tên lớp trước khi đặt lớp mới.
 
 ### Cơ sở dữ liệu
@@ -77,7 +77,6 @@ Lưu ý kỹ thuật:
 Chủ dự án hoặc nhóm cần chốt, chưa tự ý làm:
 1. Giá 3 combo mới (hiện là giá đề xuất).
 2. Khách ngồi quá giờ combo có bị tính phụ phí không.
-3. Bàn cafe T có dành riêng cho combo không (nếu có: W và L cho đặt theo giờ, T cho combo, khớp 60/40).
 
 Cần lưu ý:
 - CSDL cũ không tự có 3 combo mới, và 2 combo cũ chưa có giá mua lẻ: nhập trong Admin → Combo.

@@ -30,9 +30,9 @@ Một cơ sở duy nhất. Giờ mở cửa mặc định: `07:00–22:00` mỗi
 
 ### 1.2 Phòng 100 chỗ dùng chung với combo (quan trọng, cần nhóm xác nhận)
 Phòng 100 chỗ là **khu vực chung** của combo (đồ uống + chỗ ngồi trong ngày) *(đề xuất)*. Để không bán lố chỗ, chỉ dùng **một sổ sức chứa**:
-- Chia hạn mức theo ngày, mặc định **60% (60 chỗ) cho đặt theo giờ**, **40% (40 chỗ) cho combo/khách vãng lai**; Admin chỉnh được.
-- **Combo** (cả ngày hoặc theo số giờ, xem 7.3) **bán có giới hạn số lượng/ngày bằng hạn mức combo**, nên người mua luôn có chỗ. Check-in/out ghi nhận số người đang ngồi thực tế.
-- **Chọn ghế trên sơ đồ:** 100 ghế gồm 20 ghế bar cạnh cửa kính (W1–W20), 4 bàn dài 10 chỗ (L1–L4) và 10 bàn cafe 4 chỗ (T1–T10, khu Combo / Vãng lai). Đặt theo giờ chọn một hoặc nhiều ghế, giữ trong khung giờ đó; combo chọn một ghế, giữ cả ngày. Mọi ghế đều chọn được, hạn mức 60/40 chỉ giới hạn số lượng. Không chọn thì hệ thống tự xếp ghế liền nhau: combo ưu tiên bàn cafe, đặt theo giờ ưu tiên bàn dài rồi bàn bar. Gia hạn phải ngồi tiếp ghế cũ; đổi lịch giữ ghế cũ nếu còn trống, nếu không thì xếp ghế khác và báo khách.
+- **Không chia hạn mức:** đặt theo giờ và combo dùng chung đủ 100 chỗ, ai giữ trước được trước. Số chỗ còn lại = 100 trừ ghế đặt theo giờ và ghế combo đang giữ.
+- **Combo** (cả ngày hoặc theo số giờ, xem 7.3) giữ một ghế cả ngày, chỉ bán khi còn ghế trống suốt từ lúc đó tới giờ đóng cửa, nên người mua luôn có chỗ. Check-in/out ghi nhận số người đang ngồi thực tế.
+- **Chọn ghế trên sơ đồ:** 100 ghế gồm 20 ghế bar cạnh cửa kính (W1–W20), 4 bàn dài 10 chỗ (L1–L4) và 10 bàn cafe 4 chỗ (T1–T10). Đặt theo giờ chọn một hoặc nhiều ghế, giữ trong khung giờ đó; combo chọn một ghế, giữ cả ngày. Mọi ghế đều chọn được cho cả hai loại đơn. Không chọn thì hệ thống tự xếp ghế liền nhau theo thứ tự bàn dài, bàn bar, bàn cafe. Gia hạn phải ngồi tiếp ghế cũ; đổi lịch giữ ghế cũ nếu còn trống, nếu không thì xếp ghế khác và báo khách.
 - **Thuê nguyên phòng 100 chỗ** (sự kiện) chặn toàn bộ ghế và combo trong khung giờ đó; phải đặt trước tối thiểu 24 giờ và thanh toán trước.
 
 ## 2. Thời gian và giá
@@ -207,7 +207,7 @@ Kênh: thông báo trong web + email `[CẦN CHỐT: có làm SMS không]`.
 - **Bảo mật tài khoản:** xác minh email, đặt lại mật khẩu qua email, khóa tạm khi đăng nhập sai nhiều lần.
 
 ## 13. Việc còn cần nhóm chốt
-Giá từng loại phòng và hệ số cao điểm • giờ mở cửa • tỷ lệ hạn mức 60/40 của phòng 100 chỗ • mức voucher đền bù • ngưỡng hạng thành viên • phụ phí quá giờ • có SMS hay chỉ email • combo hết ngày có hoàn tiền không.
+Giá từng loại phòng và hệ số cao điểm • giờ mở cửa • mức voucher đền bù • ngưỡng hạng thành viên • phụ phí quá giờ • có SMS hay chỉ email • combo hết ngày có hoàn tiền không.
 
 
 ## 14. Ghi chú khi cài đặt (đã áp dụng trong mã nguồn)
@@ -217,7 +217,7 @@ Giá từng loại phòng và hệ số cao điểm • giờ mở cửa • t�
 - Gia hạn: thanh toán trước; khoảng gia hạn được giữ cho khách trong thời gian chờ thanh toán.
 - Phụ phí quá giờ: miễn phí 10 phút đầu, sau đó theo block 15 phút với hệ số 1,5 × đơn giá/giờ; thu tại quầy (tiền mặt hoặc QR), không chặn check-out.
 - Điểm thưởng: 1 điểm / 1.000đ tiền phòng thực trả × hệ số hạng, chỉ cộng khi `COMPLETED`. Đổi 200 điểm lấy voucher 20.000đ (hạn 60 ngày). Chưa làm hạn dùng điểm.
-- Combo: bán tối đa theo hạn mức/ngày (mặc định 40), không bán nếu ngày đó có thuê nguyên phòng lớn và ngược lại; hủy trước ngày dùng hoàn theo bậc tính từ giờ mở cửa; không hoàn sau check-in.
+- Combo: bán khi khu học chung còn ghế trống cả ngày, không bán nếu ngày đó có thuê nguyên phòng lớn và ngược lại; hủy trước ngày dùng hoàn theo bậc tính từ giờ mở cửa; không hoàn sau check-in.
 - Đơn đồ ăn/nước đặt kèm phòng thanh toán chung với phòng; hủy phòng thì đơn chưa chế biến được hoàn đủ, đã chế biến thì không hoàn.
 - Đơn hết hạn mà vẫn có tiền chuyển thiếu thì phần đã nhận được tạo yêu cầu hoàn tự động.
 - Mọi tham số số liệu nằm trong Admin → Cấu hình (`backend-node/src/services/settings.js::DEFAULTS`).

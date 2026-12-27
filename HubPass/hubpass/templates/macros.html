@@ -14,7 +14,7 @@
 {% macro seat_view() %}<div class="seat-view"><div class="seat-rot" role="group" aria-label="Góc nhìn 3D" hidden><button type="button" data-turn="-14" aria-label="Xoay sơ đồ sang trái" title="Xoay trái">↺</button><button type="button" data-turn="14" aria-label="Xoay sơ đồ sang phải" title="Xoay phải">↻</button><button type="button" data-turn="0">Đặt lại góc nhìn</button></div>
 <div class="seat-mode" role="group" aria-label="Chế độ xem sơ đồ"><button type="button" data-view="2d" aria-pressed="true">2D</button><button type="button" data-view="3d" aria-pressed="false">3D</button></div></div>{% endmacro %}
 {% macro seatmap(room_id, attrs='') %}<div class="seatmap" data-room="{{ room_id }}" {{ attrs|safe }}>
-<div class="legend"><span><i class="k-free"></i>Trống</span><span><i class="k-sel"></i>Đang chọn</span><span><i class="k-busy">×</i>Đã đặt</span><span><i class="k-combo"></i>Khu combo</span></div>
+<div class="legend"><span><i class="k-free"></i>Trống</span><span><i class="k-cafe"></i>Trống (bàn cafe)</span><span><i class="k-sel"></i>Đang chọn</span><span><i class="k-busy">×</i>Đã đặt</span></div>
 <p class="seat-msg small" role="status"></p><p class="seat-swipe small muted">Vuốt ngang để xem hết sơ đồ →</p>
 <div class="seat-map-wrap" tabindex="0" role="region" aria-label="Sơ đồ ghế, cuộn ngang được"><div class="seat-grid"></div></div></div>{% endmacro %}
 {% macro thumb(room, big=false) %}<div class="thumb {{ 'ink' if (room.theme or '') == 'ink' else '' }} {{ 'lg' if big else '' }}"><div class="cap">{{ room.capacity }}<small>{{ 'chỗ' if room.booking_mode == 'SEAT' else 'người' }}</small></div></div>{% endmacro %}

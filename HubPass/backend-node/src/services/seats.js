@@ -5,7 +5,7 @@ const db = require('../db');
 const availability = require('./availability');
 const { BusinessError, ConflictError } = require('./common');
 
-/** Mặt bằng 100 chỗ. kind: bar (dọc cửa kính), long (bàn dài học chung), cafe (bàn 4 chỗ, khu combo/vãng lai). */
+/** Mặt bằng 100 chỗ. kind: bar (dọc cửa kính), long (bàn dài học chung), cafe (bàn 4 chỗ). Mọi ghế dùng chung cho đặt theo giờ và combo. */
 const range = (n, fn) => Array.from({ length: n }, (_, i) => fn(i + 1));
 const table = (kind, name, n) => ({ name, kind, seats: range(n, (i) => `${name}-${i}`) });
 const PLAN = [
@@ -14,7 +14,7 @@ const PLAN = [
   ...range(4, (i) => table('long', `L${i}`, 10)),
   ...range(10, (i) => table('cafe', `T${i}`, 4)),
 ];
-const ORDER = { hourly: ['long', 'bar', 'cafe'], combo: ['cafe', 'bar', 'long'] };   // thứ tự khu khi hệ thống tự xếp
+const ORDER = ['long', 'bar', 'cafe'];   // thứ tự khu khi hệ thống tự xếp
 
 /** [{ name: 'L1', kind: 'long', seats: ['L1-1', …] }, …]. Sức chứa khác 100 thì bớt từ cuối, hoặc thêm bàn cafe. */
 exports.layout = (room) => {
@@ -56,9 +56,15 @@ exports.taken = (room, start, end, { bookingId = null, comboId = null } = {}) =>
   return { codes, loose };
 };
 
-/** Tự xếp n ghế: ưu tiên khu dành cho loại đơn đó, ghế liền nhau một phía bàn, rồi cùng bàn, cuối cùng là ghế trống bất kỳ. */
-function autoPick(room, free, n, order) {
-  const tables = exports.layout(room).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)), ok = (s) => free.has(s);
+/** Số ghế còn trống suốt [start, end), tính cả đơn cũ chưa gắn ghế. */
+exports.freeCount = (room, start, end) => {
+  const { codes, loose } = exports.taken(room, start, end);
+  return Math.max(0, allSeats(room).length - codes.size - loose);
+};
+
+/** Tự xếp n ghế: lần lượt bàn dài, bàn bar, bàn cafe; ưu tiên ghế liền nhau một phía bàn, rồi cùng bàn, cuối cùng là ghế trống bất kỳ. */
+function autoPick(room, free, n) {
+  const tables = exports.layout(room).sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind)), ok = (s) => free.has(s);
   const sides = tables.flatMap((t) => (t.kind === 'long' ? [t.seats.slice(0, 5), t.seats.slice(5)] : [t.seats]));
   for (const line of sides) for (let i = 0; i + n <= line.length; i++) if (line.slice(i, i + n).every(ok)) return line.slice(i, i + n);
   const one = tables.map((t) => t.seats.filter(ok)).find((s) => s.length >= n);
@@ -73,7 +79,7 @@ exports.assign = (room, start, end, n, wanted = [], exclude = {}) => {
   const busy = wanted.filter((s) => codes.has(s)), free = all.filter((s) => !codes.has(s));
   if (busy.length) throw new ConflictError(`Ghế ${busy.join(', ')} đã có người chọn. Vui lòng chọn ghế khác.`);
   if (free.length - loose < n) throw new ConflictError('Không còn đủ ghế trống trong suốt khung giờ này.');
-  return (wanted.length ? all.filter((s) => wanted.includes(s)) : autoPick(room, new Set(free), n, ORDER[exclude.combo ? 'combo' : 'hourly'])).join(',');
+  return (wanted.length ? all.filter((s) => wanted.includes(s)) : autoPick(room, new Set(free), n)).join(',');
 };
 
 /** Giữ ghế cũ nếu còn trống, nếu không thì xếp ghế khác (đổi lịch, khôi phục đơn hết hạn). */

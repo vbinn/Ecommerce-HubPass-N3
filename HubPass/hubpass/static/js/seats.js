@@ -19,7 +19,7 @@
     function pick(code) {
       var i = sel.indexOf(code), limit = Math.min(opts.max || Infinity, left);
       if (i >= 0) sel.splice(i, 1);
-      else if (left <= 0) { say('Khung giờ này đã hết suất.'); return; }
+      else if (left <= 0) { say('Khung giờ này đã kín chỗ.'); return; }
       else if (opts.max === 1) sel = [code];
       else if (sel.length >= limit) { say('Khung giờ này chỉ còn đặt được ' + limit + ' ghế.'); return; }
       else sel.push(code);
@@ -33,7 +33,7 @@
     }
     var KIND = { bar: 'bàn bar cạnh cửa kính', long: 'bàn dài ', cafe: 'bàn cafe ' };
     function seat(s, t, taken) {
-      var b = document.createElement('button'), busy = taken.indexOf(s) >= 0, place = KIND[t.kind] + (t.kind === 'bar' ? '' : t.name + (t.kind === 'cafe' ? ', khu combo' : ''));
+      var b = document.createElement('button'), busy = taken.indexOf(s) >= 0, place = KIND[t.kind] + (t.kind === 'bar' ? '' : t.name);
       b.type = 'button'; b.className = 'seat' + (busy ? ' busy' : ''); b.dataset.seat = s; b.disabled = busy;
       b.textContent = busy ? '×' : s.replace(/^.*-/, ''); b.title = 'Ghế ' + s;
       if (!busy) { var tick = document.createElement('span'); tick.className = 'seat-tick'; tick.textContent = '✓'; tick.setAttribute('aria-hidden', 'true'); b.appendChild(tick); }
@@ -117,7 +117,7 @@
       of('long').forEach(function (t) { table(t, d.taken, zone); });
       el('walk', 'Lối đi', mid);
       zone = el('zone-cafe', '', mid);
-      el('zone-name', 'Khu Combo / Vãng lai', zone);
+      el('zone-name', 'Bàn cafe 4 chỗ', zone);
       of('cafe').forEach(function (t) { table(t, d.taken, zone); });
       bar(bars[1], d.taken, plan);
       if (is3d) place();
@@ -139,7 +139,7 @@
         if (lost.length) {
           sel = sel.filter(function (s) { return lost.indexOf(s) < 0; }); changed();
           say('Ghế ' + lost.join(', ') + ' không còn trống. Bạn chọn ghế khác nhé.');
-        } else { paint(); if (!quiet) say(left <= 0 ? 'Khung giờ này đã hết suất.' : ''); }
+        } else { paint(); if (!quiet) say(left <= 0 ? 'Khung giờ này đã kín chỗ.' : ''); }
       }).catch(function () { if (mine === seq && !quiet) say('Không tải được sơ đồ ghế. Hãy tải lại trang.'); });
     }
     // cập nhật ghế người khác vừa giữ

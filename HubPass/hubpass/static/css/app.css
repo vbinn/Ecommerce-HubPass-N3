@@ -290,7 +290,7 @@ body:has(.role-bar, .side) .table th, body:has(.role-bar, .side) .table td { pad
 body:has(.role-bar, .side) .footer { margin-top: 2.5rem; padding: 2rem 0; }
 
 /* ---------- sơ đồ ghế khu học chung ---------- */
-.field[hidden] { display: none; }
+.field[hidden] { display: none; } #chon-ghe { scroll-margin-top: 88px; }
 .seatmap { --seat-ink: #15202b; --seat-hl: #ffd84a; max-width: 760px; margin: 0 auto 1.25rem; }
 .seat-map-wrap { overflow-x: auto; overscroll-behavior-x: contain; border-radius: 12px; }
 .plan { min-width: 604px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px 18px; padding: 12px; background: #fff; border: 1px solid var(--line); border-radius: 12px; color: var(--seat-ink); }
@@ -316,7 +316,7 @@ body:has(.role-bar, .side) .footer { margin-top: 2.5rem; padding: 2rem 0; }
 .seat-msg { margin: 0 0 .5rem; text-align: center; max-width: none; min-height: 1.5em; } .seat-swipe { display: none; margin: 0 0 .4rem; }
 @media (max-width: 720px) { .seat-grid:not(:empty) { min-width: 604px; } .seatmap:has(.plan) .seat-swipe { display: block; } }
 .seatmap .legend { color: var(--ink-2); justify-content: center; margin: 0 0 .4rem; }
-.seatmap .legend i { font-style: normal; text-align: center; line-height: 12px; } .k-free { border: 1px solid #6b7782; background: #fff; } .k-sel { background: var(--seat-ink); } .k-busy { background: #dde1e5; } .k-combo { background: #fff3c4; border: 1px solid #8f7000; }
+.seatmap .legend i { font-style: normal; text-align: center; line-height: 12px; } .k-free { border: 1px solid #6b7782; background: #fff; } .k-sel { background: var(--seat-ink); } .k-busy { background: #dde1e5; } .k-cafe { background: #fff3c4; border: 1px solid #8f7000; }
 /* nút chuyển 2D/3D và xoay góc nhìn */
 .seat-head { align-items: center; margin-bottom: .75rem; } .seat-head h2 { margin: 0; }
 .seat-view, .seat-rot, .seat-mode { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; } .seat-rot[hidden] { display: none; }
