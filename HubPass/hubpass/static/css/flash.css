@@ -1,0 +1,14 @@
+/* Pop-up flash sale */
+.flash-pop { width: min(92vw, 420px); max-height: 90vh; padding: 0; border: 0; border-radius: 22px; overflow: auto; background: #fff; color: #111; box-shadow: 0 30px 80px rgba(0, 0, 0, .45); }
+.flash-pop::backdrop { background: rgba(10, 8, 8, .65); backdrop-filter: blur(3px); }
+.flash-pop[open] { animation: flash-in .35s ease-out; }
+.flash-head { text-align: center; padding: 2rem 1rem 1.5rem; background: radial-gradient(circle at 50% 0, #3a3430, #0e0c0c 70%); color: #fff; }
+.flash-tag { display: inline-block; padding: .25rem .8rem; border-radius: 99px; background: var(--hl); color: #111; font-weight: 700; font-size: .8rem; }
+.flash-pct { font-size: 4.5rem; font-weight: 800; line-height: 1.1; color: var(--hl); margin-top: .5rem; }
+.flash-body { padding: 1.25rem 1.5rem 1rem; text-align: center; }
+.flash-item h2 { font-size: 1.4rem; margin: 0 0 .4rem; }
+.flash-item + .flash-item { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid #ddd; }
+.flash-x { position: absolute; top: .6rem; right: .6rem; width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .14); color: #fff; font-size: 1.5rem; cursor: pointer; }
+.flash-later { margin-top: .5rem; min-height: 40px; border: 0; background: none; color: #666; text-decoration: underline; cursor: pointer; font: inherit; }
+@keyframes flash-in { from { opacity: 0; transform: translateY(24px) scale(.95); } }
+@media (prefers-reduced-motion: reduce) { .flash-pop[open] { animation: none; } }
