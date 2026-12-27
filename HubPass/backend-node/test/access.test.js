@@ -2,7 +2,8 @@
 const { after, before, beforeEach, describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const db = require('../src/db');
-const { Client, form, freshDb, paidBooking, start } = require('./helper');
+const clock = require('../src/clock');
+const { Client, form, freshDb, goTo, paidBooking, start } = require('./helper');
 
 let stop;
 before(async () => { stop = await start(); });
@@ -265,5 +266,38 @@ describe('F15 - Mã QR xác thực', () => {
     assert.ok(!denied.text.includes(code), 'Phản hồi không được lộ mã truy cập');
     assert.ok(!denied.text.includes(qr[1]), 'Phản hồi không được chứa QR của chủ đơn');
     assert.doesNotMatch(denied.text, /class="(?:ticket|qr|codebox)"|HUBPASS:/);
+  });
+
+  it('SA09 - Booking hoàn tất không còn hiển thị QR và mã truy cập cũ', async () => {
+    const owner = await Client.as('khach');
+    const booking = await paidBooking(owner);
+    assert.equal(booking.payment_status, 'PAID');
+    const access = db.q1("SELECT id, code FROM access_codes WHERE booking_id = ? AND status = 'ACTIVE'", [booking.id]);
+    assert.ok(access, 'Booking phải có mã ACTIVE');
+
+    const staff = await Client.as('letan');
+    const status = () => db.val('SELECT status FROM bookings WHERE id = ?', [booking.id]);
+    goTo(clock.fromDb(booking.start_at));
+    await staff.post('/staff/checkin', { code: 'HUBPASS:' + access.code });
+    assert.equal(status(), 'IN_USE');
+
+    const url = '/me/bookings/' + booking.code;
+    const beforeCheckout = await owner.get(url);
+    assert.equal(beforeCheckout.status, 200);
+    const qr = beforeCheckout.text.match(/<div class="qr">\s*(<svg\b[\s\S]*?<\/svg>)/);
+    assert.ok(qr, 'Vé phải hiển thị QR trước khi checkout');
+    assert.equal(decodeTicketSvg(qr[1]), 'HUBPASS:' + access.code);
+
+    goTo(clock.fromDb(booking.end_at));
+    await staff.post('/staff/booking/' + booking.code + '/checkout');
+    assert.equal(status(), 'COMPLETED');
+    assert.equal(db.val('SELECT status FROM access_codes WHERE id = ?', [access.id]), 'REVOKED');
+
+    const afterCheckout = await owner.get(url);
+    assert.equal(afterCheckout.status, 200);
+    assert.match(afterCheckout.text, /Vé không còn hiệu lực/);
+    assert.doesNotMatch(afterCheckout.text, /class="(?:qr|codebox)"|HUBPASS:/);
+    assert.ok(!afterCheckout.text.includes(qr[1]), 'Vé vẫn chứa QR cũ');
+    assert.ok(!afterCheckout.text.includes(access.code), 'Trang chi tiết vẫn chứa mã cũ');
   });
 });
