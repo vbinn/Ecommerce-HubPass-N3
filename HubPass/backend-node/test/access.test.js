@@ -189,4 +189,32 @@ describe('F15 - Mã QR xác thực', () => {
     assert.ok(ticket, 'Không tìm thấy SVG trong vùng QR của vé');
     assert.equal(decodeTicketSvg(ticket[1]), `HUBPASS:${code}`);
   });
+
+  it('SA06 - Booking chưa thanh toán không hiển thị QR hoặc mã truy cập', async () => {
+    const owner = await Client.as('khach');
+    const response = await owner.post('/book', form());
+    assert.equal(response.status, 302);
+    assert.match(response.location, /^\/pay\/[^/]+$/);
+
+    const booking = db.q1(
+      `SELECT b.code, b.status, b.payment_status
+       FROM bookings b JOIN payments p ON p.ref_id = b.id
+       WHERE p.code = ? AND p.ref_type = 'booking' AND p.purpose = 'BOOKING'`,
+      [response.location.split('/').at(-1)]
+    );
+    assert.ok(booking);
+    assert.equal(booking.status, 'PENDING_PAYMENT');
+    assert.equal(booking.payment_status, 'UNPAID');
+
+    const page = await owner.get(`/me/bookings/${booking.code}`);
+    assert.equal(page.status, 200);
+    assert.ok(page.text.includes(`href="${response.location}"`), 'Chủ đơn vẫn có liên kết thanh toán');
+
+    // Chỉ kiểm tra vùng mã trên vé để không nhầm với QR chuyển khoản.
+    const stub = page.text.match(/<div class="stub">([\s\S]*?)<\/div>\s*<\/div>\s*<div class="split/);
+    assert.ok(stub, 'Phải tìm thấy vùng mã trên vé');
+    assert.match(stub[1], /Chưa có mã vào phòng/);
+    assert.doesNotMatch(stub[1], /class="(?:qr|codebox)"|<svg\b|<img\b/i);
+    assert.doesNotMatch(page.text, /HUBPASS:/i);
+  });
 });
