@@ -58,4 +58,33 @@ describe('F14 - Sinh mã xác thực cho booking', () => {
     const count = db.val('SELECT COUNT(*) FROM access_codes WHERE booking_id = ?', [payment.ref_id]);
     assert.equal(count, 0, 'Booking thanh toán thiếu không được cấp mã truy cập');
   });
+
+  it('SA03 - Thanh toán đủ được cấp đúng một mã ACTIVE', async () => {
+    const client = await Client.as('khach');
+    const response = await client.post('/book', form());
+    assert.equal(response.status, 302);
+    assert.match(response.location, /^\/pay\/[^/]+$/);
+
+    const payment = db.q1(
+      `SELECT code, ref_id, amount FROM payments
+       WHERE code = ? AND ref_type = 'booking' AND purpose = 'BOOKING'`,
+      [response.location.split('/').at(-1)]
+    );
+    assert.ok(payment && payment.amount > 0, 'Khoản thanh toán phải lớn hơn 0 đồng');
+
+    const webhook = await client.webhook({
+      id: 14003, transferType: 'in', transferAmount: payment.amount, code: payment.code
+    });
+    assert.equal(webhook.status, 200);
+    assert.equal(webhook.json().result, 'PAID');
+
+    const booking = db.q1('SELECT status, payment_status FROM bookings WHERE id = ?', [payment.ref_id]);
+    assert.equal(booking.status, 'CONFIRMED');
+    assert.equal(booking.payment_status, 'PAID');
+
+    const codes = db.q('SELECT code, status FROM access_codes WHERE booking_id = ?', [payment.ref_id]);
+    assert.equal(codes.length, 1, 'Booking thanh toán đủ phải được cấp đúng một mã');
+    assert.equal(codes[0].status, 'ACTIVE');
+    assert.match(codes[0].code, /^[A-HJ-NP-Z2-9]{8}$/);
+  });
 });
