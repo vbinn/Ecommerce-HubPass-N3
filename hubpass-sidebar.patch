@@ -1,0 +1,63 @@
+diff --git a/HubPass/hubpass/static/css/app.css b/HubPass/hubpass/static/css/app.css
+index a4dff43..f1ef1f3 100644
+--- a/HubPass/hubpass/static/css/app.css
++++ b/HubPass/hubpass/static/css/app.css
+@@ -278,3 +278,17 @@ body:has(.role-bar) .footer { margin-top: 2.5rem; padding: 2rem 0; }
+   .filters .form-grid input, .filters .form-grid select { min-width: 0; width: 100%; padding-inline: .5rem; font-size: .875rem; }
+   .filters .form-grid label { white-space: nowrap; font-size: .8125rem; }
+ }
++
++/* Thanh bên cho nhân viên */
++.role-bar .container { display: block; white-space: normal; padding-block: .75rem; }
++.role-bar strong { display: block; margin: 0 0 .4rem; padding: 0 .65rem; }
++.role-bar summary { cursor: pointer; font-weight: 600; min-height: 40px; display: flex; align-items: center; justify-content: space-between; padding: 0 .65rem; list-style: none; }
++.role-bar summary::-webkit-details-marker { display: none; }
++.role-bar summary::after { content: "▸"; } .role-bar details[open] summary::after { content: "▾"; }
++.role-bar details a { display: flex; min-height: 36px; padding-left: 1.4rem; }
++@media (min-width: 901px) {
++  body:has(.role-bar) { padding-left: 232px; }
++  body:has(.role-bar) .site-header { margin-left: -232px; }
++  .role-bar { position: fixed; top: 72px; bottom: 0; left: 0; width: 232px; overflow-y: auto; z-index: 40; border-right: 1px solid var(--line); border-bottom: 0; }
++  .role-bar .container { width: auto; padding-inline: .5rem; }
++}
+diff --git a/HubPass/hubpass/templates/_sidebar.html b/HubPass/hubpass/templates/_sidebar.html
+new file mode 100644
+index 0000000..bba36fc
+--- /dev/null
++++ b/HubPass/hubpass/templates/_sidebar.html
+@@ -0,0 +1,14 @@
++{% macro group(title, links) %}{% set open = false %}{% for l in links %}{% if request.path == l[0] or (l[0] != '/staff' and l[0] != '/admin' and request.path.startswith(l[0] + '/')) %}{% set open = true %}{% endif %}{% endfor %}
++<details {{ 'open' if open else '' }}><summary>{{ title }}</summary>{% for l in links %}<a href="{{ l[0] }}" {% if request.path == l[0] %}aria-current="page"{% endif %}>{{ l[1] }}</a>{% endfor %}</details>{% endmacro %}
++<nav class="role-bar" aria-label="Công cụ nhân viên"><div class="container">
++  <strong>{{ {'ADMIN':'Quản trị','RECEPTION':'Lễ tân','FNB_STAFF':'Đồ ăn & nước'}[me.role] }}</strong>
++  {% if me.role == 'ADMIN' %}{{ group('Tổng quan', [['/admin','Dashboard'], ['/admin/reports','Báo cáo']]) }}{% endif %}
++  {% if me.role in ('RECEPTION','ADMIN') %}{{ group('Lễ tân', [['/staff','Bàn lễ tân'], ['/staff/walkin','Khách vãng lai'], ['/staff/board','Bảng phòng'], ['/staff/combos','Combo hôm nay'], ['/staff/door','Cửa IoT (mô phỏng)']]) }}{% endif %}
++  {{ group('Quầy đồ ăn & nước', [['/staff/fnb','Hàng đợi F&B'], ['/staff/pos','Bán tại quầy'], ['/staff/shift','Ca làm việc']]) }}
++  {% if me.role == 'ADMIN' %}
++  {{ group('Phòng & giá', [['/admin/rooms','Phòng'], ['/admin/room_types','Loại phòng & đơn giá'], ['/admin/pricing_rules','Giá theo khung giờ'], ['/admin/closed_dates','Ngày đóng cửa']]) }}
++  {{ group('Đơn & tiền', [['/admin/bookings','Đơn đặt'], ['/admin/payments','Thanh toán'], ['/admin/reconciliation','Đối soát'], ['/admin/refunds','Hoàn tiền']]) }}
++  {{ group('Bán hàng', [['/admin/combos','Combo'], ['/admin/promotions','Khuyến mãi'], ['/admin/vouchers','Voucher'], ['/admin/fnb_items','Thực đơn'], ['/admin/membership_tiers','Hạng thành viên']]) }}
++  {{ group('Hệ thống', [['/admin/users','Người dùng'], ['/admin/reviews','Đánh giá'], ['/admin/audit','Nhật ký'], ['/admin/settings','Cấu hình']]) }}
++  {% endif %}
++</div></nav>
+diff --git a/HubPass/hubpass/templates/base.html b/HubPass/hubpass/templates/base.html
+index d9967df..1028a5a 100644
+--- a/HubPass/hubpass/templates/base.html
++++ b/HubPass/hubpass/templates/base.html
+@@ -40,15 +40,7 @@
+     </div>
+   </div>
+ </header>
+-{% if me and me.role in ('RECEPTION','ADMIN','FNB_STAFF') %}
+-<div class="role-bar"><div class="container" aria-label="Công cụ nhân viên">
+-  <strong>{{ {'ADMIN':'Quản trị','RECEPTION':'Lễ tân','FNB_STAFF':'Đồ ăn & nước'}[me.role] }}</strong>
+-  {% if me.role in ('RECEPTION','ADMIN') %}<a href="/staff" {% if request.path == '/staff' %}aria-current="page"{% endif %}>Lễ tân</a><a href="/staff/walkin">Khách vãng lai</a><a href="/staff/board">Bảng phòng</a><a href="/staff/combos">Combo hôm nay</a>{% endif %}
+-  <a href="/staff/fnb">Hàng đợi F&amp;B</a><a href="/staff/pos">Bán tại quầy</a><a href="/staff/shift">Ca làm việc</a>
+-  {% if me.role in ('RECEPTION','ADMIN') %}<a href="/staff/door">Cửa IoT (mô phỏng)</a>{% endif %}
+-  {% if me.role == 'ADMIN' %}<a href="/admin">Dashboard</a><a href="/admin/bookings">Đơn</a><a href="/admin/rooms">Phòng</a><a href="/admin/users">Người dùng</a><a href="/admin/reconciliation">Đối soát</a><a href="/admin/refunds">Hoàn tiền</a><a href="/admin/settings">Cấu hình</a>{% endif %}
+-</div></div>
+-{% endif %}
++{% if me and me.role in ('RECEPTION','ADMIN','FNB_STAFF') and (request.path.startswith('/admin') or request.path.startswith('/staff')) %}{% include "_sidebar.html" %}{% endif %}
+ <div class="container flashes" aria-live="polite">
+   {% for cat, msg in get_flashed_messages(with_categories=true) %}
+     <div class="flash {{ 'info' if cat == 'devlink' else cat }}" role="{{ 'alert' if cat == 'error' else 'status' }}">{% if cat == 'devlink' %}{{ msg|safe }}{% else %}{{ msg }}{% endif %}</div>

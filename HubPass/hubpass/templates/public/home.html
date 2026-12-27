@@ -1,7 +1,8 @@
 {% extends "base.html" %}{% from "macros.html" import stars %}
 {% block title %}Đặt phòng học và phòng họp theo giờ{% endblock %}
 {% block content %}
-<section class="hero"><div class="container hero-grid">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/home3d.css') }}">
+<section class="hero screen"><div class="container hero-grid">
   <div>
     <h1>Chỗ học, chỗ họp.<br>Đặt theo giờ, vào bằng QR.</h1>
     <p class="lead">{{ types|length }} loại không gian từ phòng đơn đến khu học chung {{ hall.capacity }} chỗ. Thanh toán trước bằng chuyển khoản, nhận mã QR ngay và check-in không cần chờ.</p>
@@ -13,6 +14,10 @@
       <button class="btn" type="submit">Tìm phòng trống</button>
     </form>
   </div>
+  <div class="deck" aria-hidden="true">{% for t in types %}{% if loop.index0 < 4 %}<div class="face">{% if t.image %}<img src="{{ t.image }}" alt="">{% else %}<b>{{ t.capacity }}</b>{% endif %}<span>{{ t.name }}</span></div>{% endif %}{% endfor %}</div>
+</div></section>
+
+<section class="hero screen"><div class="container board-grid">
   <div class="board" role="region" aria-label="Bảng giờ phòng trống">
     <div class="row between"><div><h2>Bảng giờ {{ 'hôm nay' if board_day == today else 'ngày mai' }}</h2><div class="sub">{{ board_day|dmy }} · bấm vào ô để xem phòng trống</div></div><div class="sub" data-clock></div></div>
     {% if rows %}
@@ -22,6 +27,7 @@
     <div class="legend"><span><i style="background:var(--hl)"></i>Còn nhiều</span><span><i style="background:#9c8a2e"></i>Sắp hết</span><span><i style="background:#34444f"></i>Hết chỗ</span><span><i style="background:#1f2c36"></i>Đã qua</span><span>Số trong ô = phòng/ghế còn trống</span></div>
     {% else %}<p class="sub mt">Ngày này cơ sở đóng cửa.</p>{% endif %}
   </div>
+  <div class="cube-wrap" aria-hidden="true"><div class="cube">{% for t in types %}{% if loop.index0 >= types|length - 4 %}<div class="face">{% if t.image %}<img src="{{ t.image }}" alt="">{% else %}<b>{{ t.capacity }}</b>{% endif %}<span>{{ t.name }}</span></div>{% endif %}{% endfor %}</div></div>
 </div></section>
 
 {% if promos %}<section class="section tight"><div class="container">{% for p in promos %}<div class="panel row between" style="background:var(--hl);border-color:var(--hl-d)"><div><strong style="font-size:1.1rem">⚡ {{ p.name }}</strong><br>{{ p.banner or '' }} {% if p.type_name %}<span class="small">(áp dụng: {{ p.type_name }})</span>{% endif %}</div><a class="btn" href="/rooms{{ '?type=%d' % p.room_type_id if p.room_type_id else '' }}">Xem phòng −{{ p.discount_percent }}%</a></div>{% endfor %}</div></section>{% endif %}
