@@ -397,4 +397,71 @@ describe('F16 - Check-in', () => {
     assert.equal(logs[0].result, 'DENIED');
     assert.ok(logs[0].reason.includes(invalidCode));
   });
+
+  async function checkInEarly(t, earlyMs) {
+    const booking = await paidBooking(await Client.as('khach'));
+    assert.equal(booking.status, 'CONFIRMED');
+    assert.equal(booking.payment_status, 'PAID');
+    const { code } = db.q1("SELECT code FROM access_codes WHERE booking_id = ? AND status = 'ACTIVE'", [booking.id]);
+    const staff = await Client.as('letan');
+    const frozen = Date.now();
+    t.mock.method(Date, 'now', () => frozen);
+    const target = clock.fromDb(booking.start_at).minus(earlyMs);
+    goTo(target);
+    const expectedTime = clock.toDb(target);
+    assert.equal(clock.nowDb(), expectedTime);
+    const response = await staff.post('/staff/checkin', { code });
+    assert.equal(response.status, 302);
+    const updated = db.q1('SELECT status, checkin_at FROM bookings WHERE id = ?', [booking.id]);
+    return { updated, expectedTime, location: response.location };
+  }
+
+  it('SA13 - Từ chối check-in sớm 10 phút 1 giây', async (t) => {
+    const { updated, location } = await checkInEarly(t, 10 * clock.MIN + 1000);
+    assert.deepEqual({ ...updated }, { status: 'CONFIRMED', checkin_at: null });
+    assert.equal(location, '/staff');
+  });
+
+  it('SA14 - Cho phép check-in sớm đúng 10 phút', async (t) => {
+    const { updated, expectedTime } = await checkInEarly(t, 10 * clock.MIN);
+    assert.equal(updated.status, 'IN_USE');
+    assert.equal(updated.checkin_at, expectedTime);
+  });
+
+  it('SA15 - Booking thanh toán thiếu không được check-in', async () => {
+    const owner = await Client.as('khach');
+    const response = await owner.post('/book', form());
+    const payment = db.q1('SELECT * FROM payments WHERE code = ?', [response.location.split('/').at(-1)]);
+    const webhook = await owner.webhook({
+      id: 16015, transferType: 'in', transferAmount: payment.amount - 1, code: payment.code
+    });
+    assert.equal(webhook.json().result, 'UNDERPAID');
+    assert.equal(db.val('SELECT status FROM payments WHERE id = ?', [payment.id]), 'UNDERPAID');
+    const readBooking = () => db.q1('SELECT * FROM bookings WHERE id = ?', [payment.ref_id]);
+    const b = readBooking();
+    assert.equal(b.payment_status, 'UNDERPAID');
+    assert.equal(b.status, 'PENDING_PAYMENT');
+    assert.equal(db.val('SELECT COUNT(*) FROM access_codes WHERE booking_id = ?', [b.id]), 0);
+    const staff = await Client.as('letan');
+    goTo(clock.fromDb(b.start_at));
+    const path = '/staff/booking/' + b.code;
+    const denied = await staff.post(path + '/checkin', {});
+    assert.equal(denied.location, path);
+    assert.match((await staff.get(path)).text, /Đơn chưa có mã hợp lệ/);
+    assert.equal(readBooking().status, 'PENDING_PAYMENT');
+    assert.equal(readBooking().checkin_at, null);
+
+    // Giả lập dữ liệu không nhất quán chỉ trên DB test để đi tới chốt kiểm tra thanh toán.
+    assert.equal(require('../src/config').TESTING, true);
+    db.x("UPDATE bookings SET status='CONFIRMED' WHERE id=?", [b.id]);
+    const code = 'SAF5TEST';
+    db.insert('access_codes', { booking_id: b.id, code, status: 'ACTIVE',
+      valid_from: b.start_at, valid_until: b.end_at, created_at: clock.nowDb() });
+    const result = await staff.post('/staff/checkin', { code });
+    assert.equal(result.location, '/staff');
+    const log = db.q1('SELECT action, result, reason FROM checkin_logs WHERE booking_id=? ORDER BY id DESC LIMIT 1', [b.id]);
+    assert.deepEqual({ ...log }, { action: 'CHECKIN', result: 'DENIED', reason: 'Đơn chưa thanh toán đủ.' });
+    assert.equal(readBooking().status, 'CONFIRMED');
+    assert.equal(readBooking().checkin_at, null);
+  });
 });
