@@ -46,6 +46,8 @@ function overlapping(roomId, start, end, bufferMin, excludeId = null) {
   return db.q(sql, args);
 }
 
+exports.overlapping = overlapping;
+
 exports.combosSold = (day) => db.val("SELECT COUNT(*) FROM combo_orders WHERE use_date=? AND (status IN ('CONFIRMED','IN_USE','COMPLETED') "
   + "OR (status='PENDING_PAYMENT' AND expires_at > ?))", [day, clock.nowDb()], 0);
 
@@ -68,6 +70,8 @@ exports.checkAvailable = (room, start, end, scope = 'ROOM', seats = 0, excludeId
     if (scope === 'SEATS') {
       if (seats < 1 || seats > room.capacity) throw new BusinessError(`Số ghế phải từ 1 đến ${room.capacity}.`);
       if (exports.wholeHallExists(room.id, start, end, excludeId)) throw new ConflictError('Khung giờ này phòng đã được thuê nguyên phòng.');
+      // Đổi giờ, gia hạn: các ghế đã chọn của chính đơn này phải còn trống
+      if (excludeId) { const s = require('./seats'); s.ensureFree(room.id, start, end, s.of(excludeId), excludeId); }
       const quota = settings.getInt('hall_booking_quota');
       if (exports.hallSeatsPeak(room.id, start, end, excludeId) + seats > quota) {
         throw new ConflictError(`Không đủ chỗ: hạn mức đặt theo giờ là ${quota} ghế và đã gần đầy trong khung giờ này.`);

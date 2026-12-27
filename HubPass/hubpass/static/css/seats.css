@@ -1,0 +1,12 @@
+.hall-door { text-align: center; padding: .5rem; margin-bottom: 1rem; border: 1px dashed var(--line); border-radius: 10px; }
+.hall { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem 3.5rem; }
+.side { display: grid; grid-template-columns: repeat(5, 1fr); gap: .35rem; }
+.desk { margin: .35rem 0; padding: .45rem; text-align: center; font-weight: 600; font-size: .85rem; border-radius: 8px; background: #e7dccb; color: #3a2f20; }
+.seat { position: relative; cursor: pointer; }
+.seat input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.seat span, .seat-legend i { display: grid; place-items: center; height: 38px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: #111; font-size: .85rem; }
+.seat input:checked + span, .seat-legend i.on { background: var(--hl); border-color: var(--hl); font-weight: 700; }
+.seat input:disabled + span, .seat-legend i.off { background: #55504d; border-color: #55504d; color: #bbb; cursor: not-allowed; }
+.seat input:focus-visible + span { outline: 3px solid #1d4ed8; }
+.seat-legend i { display: inline-block; border-radius: 5px; width: 18px; height: 18px; vertical-align: -4px; margin: 0 .3rem 0 1rem; }
+@media (max-width: 760px) { .hall { grid-template-columns: 1fr; } }

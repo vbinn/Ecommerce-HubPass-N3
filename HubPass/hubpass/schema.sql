@@ -71,6 +71,12 @@ CREATE TABLE IF NOT EXISTS room_images (
   path TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS booking_seats (
+  booking_id INTEGER NOT NULL REFERENCES bookings(id),
+  seat TEXT NOT NULL,
+  PRIMARY KEY (booking_id, seat)
+);
+
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL,

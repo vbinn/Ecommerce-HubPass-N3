@@ -1,0 +1,96 @@
+diff --git a/HubPass/backend-node/src/config.js b/HubPass/backend-node/src/config.js
+index 8bd9ad5..4710212 100644
+--- a/HubPass/backend-node/src/config.js
++++ b/HubPass/backend-node/src/config.js
+@@ -55,7 +55,7 @@ const config = {
+   SMTP_PASSWORD: env('SMTP_PASSWORD', ''),
+   SMTP_FROM: env('SMTP_FROM', 'HubPass <no-reply@hubpass.local>'),
+   COOKIE_SECURE: flag('COOKIE_SECURE', '0'),
+-  SESSION_DAYS: 7,
++  REMEMBER_DAYS: 30,
+   AUTO_SEED: true,
+   TESTING: false,
+ };
+diff --git a/HubPass/backend-node/src/routes/auth.js b/HubPass/backend-node/src/routes/auth.js
+index aee191f..760454c 100644
+--- a/HubPass/backend-node/src/routes/auth.js
++++ b/HubPass/backend-node/src/routes/auth.js
+@@ -86,6 +86,7 @@ function login(c) {
+   if (u.status !== 'ACTIVE') return fail('Tài khoản đã bị khóa. Vui lòng liên hệ cơ sở.', 403);
+   db.x('UPDATE users SET failed_logins=0, locked_until=NULL, last_login_at=? WHERE id=?', [clock.nowDb(), u.id]);
+   startSession(c, u.id);
++  if (c.form.get('remember')) c.session.set('remember', true);
+   if (u.role !== 'CUSTOMER') audit.log('auth.login', 'user', u.id, { actor: u });
+   flash(`Xin chào, ${u.full_name}!`, 'success');
+   if (c.values.get('next')) return redirect(safeNext('/me'));
+diff --git a/HubPass/backend-node/src/security.js b/HubPass/backend-node/src/security.js
+index 6e782d4..ab3e197 100644
+--- a/HubPass/backend-node/src/security.js
++++ b/HubPass/backend-node/src/security.js
+@@ -39,9 +39,10 @@ class Session {
+     const attrs = `; HttpOnly; Path=/; SameSite=Lax${config.COOKIE_SECURE ? '; Secure' : ''}`;
+     if (!Object.keys(this.data).length) return this.had && this.modified ? `${COOKIE}=; Max-Age=0${attrs}` : null;
+     if (!this.modified && !this.data.uid) return null;      // khách chưa đăng nhập: chỉ gửi khi có thay đổi
+-    const life = config.SESSION_DAYS * 86400;
++    // Có "lưu đăng nhập": giữ 30 ngày. Không tick: cookie mất khi đóng trình duyệt, server cho tối đa 1 ngày.
++    const keep = !!this.data.remember, life = (keep ? config.REMEMBER_DAYS : 1) * 86400;
+     const body = Buffer.from(JSON.stringify({ d: this.data, e: Date.now() + life * 1000 })).toString('base64url');
+-    return `${COOKIE}=${body}.${sign(body)}${this.data.uid ? `; Max-Age=${life}` : ''}${attrs}`;
++    return `${COOKIE}=${body}.${sign(body)}${this.data.uid && keep ? `; Max-Age=${life}` : ''}${attrs}`;
+   }
+ }
+ 
+diff --git a/HubPass/hubpass/static/css/app.css b/HubPass/hubpass/static/css/app.css
+index 2aacd99..9e3f018 100644
+--- a/HubPass/hubpass/static/css/app.css
++++ b/HubPass/hubpass/static/css/app.css
+@@ -302,3 +302,10 @@ body:has(.role-bar) .footer { margin-top: 2.5rem; padding: 2rem 0; }
+ .voucher-list button em { float: right; font-style: normal; font-weight: 700; }
+ .voucher-list button:disabled { opacity: .4; cursor: not-allowed; }
+ .voucher-list p { padding: .65rem .8rem; margin: 0; }
++/* Đăng nhập: nút ẩn/hiện mật khẩu và bảng tài khoản demo */
++.pw-row { position: relative; }
++.pw-row input { width: 100%; padding-right: 4.5rem; }
++.pw-toggle { position: absolute; right: .4rem; top: 50%; transform: translateY(-50%); min-height: 36px; padding: 0 .7rem; border: 0; border-radius: 8px; background: none; font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; color: inherit; }
++.demo-list { display: grid; grid-template-columns: 4.5rem 1fr; gap: .3rem .75rem; margin: .6rem 0 0; }
++.demo-list dt { font-weight: 600; }
++.demo-list dd { margin: 0; overflow-wrap: anywhere; }
+diff --git a/HubPass/hubpass/static/js/password-toggle.js b/HubPass/hubpass/static/js/password-toggle.js
+new file mode 100644
+index 0000000..896f40a
+--- /dev/null
++++ b/HubPass/hubpass/static/js/password-toggle.js
+@@ -0,0 +1,12 @@
++/* Nút ẩn/hiện mật khẩu */
++(function () {
++  var btn = document.querySelector('[data-toggle-pw]');
++  if (!btn) return;
++  var input = document.getElementById(btn.getAttribute('aria-controls'));
++  btn.addEventListener('click', function () {
++    var show = input.type === 'password';
++    input.type = show ? 'text' : 'password';
++    btn.textContent = show ? 'Ẩn' : 'Hiện';
++    btn.setAttribute('aria-pressed', show);
++  });
++})();
+diff --git a/HubPass/hubpass/templates/auth/login.html b/HubPass/hubpass/templates/auth/login.html
+index 1da1c2d..cef40c9 100644
+--- a/HubPass/hubpass/templates/auth/login.html
++++ b/HubPass/hubpass/templates/auth/login.html
+@@ -1,11 +1,14 @@
+ {% extends "base.html" %}{% from "macros.html" import csrf %}
+ {% block title %}Đăng nhập{% endblock %}
++{% block scripts %}<script src="{{ url_for('static', filename='js/password-toggle.js') }}"></script>{% endblock %}
+ {% block content %}<div class="container section"><div class="panel" style="max-width:440px;margin:auto">
+ <h1 style="font-size:1.8rem">Đăng nhập</h1>
+ <form method="post" novalidate>{{ csrf() }}<input type="hidden" name="next" value="{{ request.values.get('next','') }}">
+ <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" required autofocus></div>
+-<div class="field"><label for="password">Mật khẩu</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
++<div class="field"><label for="password">Mật khẩu</label><div class="pw-row"><input id="password" name="password" type="password" autocomplete="current-password" required><button type="button" class="pw-toggle" data-toggle-pw aria-controls="password" aria-pressed="false">Hiện</button></div></div>
++<label class="check" style="margin-bottom:.9rem"><input type="checkbox" name="remember" value="1"> Lưu đăng nhập trong 30 ngày</label>
+ <button class="btn btn-block" type="submit">Đăng nhập</button></form>
+ <p class="small mt"><a href="/forgot">Quên mật khẩu?</a> · Chưa có tài khoản? <a href="/register">Đăng ký</a></p>
+-{% if dev_mode %}<div class="devnote mt"><strong>Tài khoản demo</strong> (mật khẩu <code>HubPass@123</code>):<br>Khách: khach@hubpass.local · Lễ tân: letan@hubpass.local<br>F&amp;B: fnb@hubpass.local · Admin: admin@hubpass.local</div>{% endif %}
++{% if dev_mode %}<div class="devnote mt"><strong>Tài khoản demo</strong><br>Mật khẩu chung: <code>HubPass@123</code>
++<dl class="demo-list"><dt>Khách</dt><dd>khach@hubpass.local</dd><dt>Lễ tân</dt><dd>letan@hubpass.local</dd><dt>F&amp;B</dt><dd>fnb@hubpass.local</dd><dt>Admin</dt><dd>admin@hubpass.local</dd></dl></div>{% endif %}
+ </div></div>{% endblock %}

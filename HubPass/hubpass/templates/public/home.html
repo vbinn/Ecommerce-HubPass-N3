@@ -22,13 +22,15 @@
     <div class="row between"><div><h2>Bảng giờ {{ 'hôm nay' if board_day == today else 'ngày mai' }}</h2><div class="sub">{{ board_day|dmy }} · bấm vào ô để xem phòng trống</div></div><div class="sub" data-clock></div></div>
     {% if rows %}
     <table><thead><tr><th scope="col">Loại phòng</th>{% for l in labels %}<th scope="col">{{ l }}</th>{% endfor %}</tr></thead>
-    <tbody>{% for r in rows %}<tr><td class="label">{{ r.type.name.split(' ')[0:3]|join(' ') }}<small>{{ r.count }} {{ 'khu' if r.type.booking_mode == 'SEAT' else 'phòng' }} · {{ r.type.capacity }} {{ 'chỗ' if r.type.booking_mode == 'SEAT' else 'người' }}</small></td>
+    <tbody>{% for r in rows %}<tr data-type="{{ r.type.id }}"><td class="label">{{ r.type.name.split(' ')[0:3]|join(' ') }}<small>{{ r.count }} {{ 'khu' if r.type.booking_mode == 'SEAT' else 'phòng' }} · {{ r.type.capacity }} {{ 'chỗ' if r.type.booking_mode == 'SEAT' else 'người' }}</small></td>
       {% for c in r.cells %}<td>{% set hh = labels[loop.index0] %}<a href="/rooms?type={{ r.type.id }}{% if c.state in ('free','few') and (board_day != today or hh|int > now_hour) %}&date={{ board_day }}&start={{ hh }}:00&hours=1{% endif %}" class="cell {{ c.state }}" aria-label="{{ r.type.name }} lúc {{ labels[loop.index0] }}h: {{ 'còn' if c.state in ('free','few') else 'hết' }} {{ c.n if c.state in ('free','few') else '' }}" style="text-decoration:none">{% if c.state in ('free','few') %}{{ c.n }}{% endif %}</a></td>{% endfor %}</tr>{% endfor %}</tbody></table>
     <div class="legend"><span><i style="background:var(--hl)"></i>Còn nhiều</span><span><i style="background:#9c8a2e"></i>Sắp hết</span><span><i style="background:#34444f"></i>Hết chỗ</span><span><i style="background:#1f2c36"></i>Đã qua</span><span>Số trong ô = phòng/ghế còn trống</span></div>
     {% else %}<p class="sub mt">Ngày này cơ sở đóng cửa.</p>{% endif %}
   </div>
-  <div class="cube-wrap" aria-hidden="true"><div class="cube">{% for t in types %}{% if loop.index0 >= types|length - 4 %}<div class="face">{% if t.image %}<img src="{{ t.image }}" alt="">{% else %}<b>{{ t.capacity }}</b>{% endif %}<span>{{ t.name }}</span></div>{% endif %}{% endfor %}</div></div>
+  <div class="cube-wrap" aria-hidden="true"><div class="cube">{% for t in types %}<div class="face{{ ' on' if loop.first else '' }}" data-type="{{ t.id }}">{% if t.image %}<img src="{{ t.image }}" alt="">{% else %}<b>{{ t.capacity }}</b>{% endif %}<span>{{ t.name }}</span></div>{% endfor %}</div></div>
 </div></section>
+
+<script src="{{ url_for('static', filename='js/home-preview.js') }}" defer></script>
 
 {% if promos %}<section class="section tight"><div class="container">{% for p in promos %}<div class="panel row between" style="background:var(--hl);border-color:var(--hl-d)"><div><strong style="font-size:1.1rem">⚡ {{ p.name }}</strong><br>{{ p.banner or '' }} {% if p.type_name %}<span class="small">(áp dụng: {{ p.type_name }})</span>{% endif %}</div><a class="btn" href="/rooms{{ '?type=%d' % p.room_type_id if p.room_type_id else '' }}">Xem phòng −{{ p.discount_percent }}%</a></div>{% endfor %}</div></section>{% endif %}
 
