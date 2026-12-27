@@ -588,4 +588,51 @@ describe('F16 - Check-in', () => {
     assert.equal(logs[0].result, 'DENIED');
     assert.equal(logs[0].reason, reason);
   });
+
+  it('SA20 - Tạm khóa sau 5 lần bị từ chối và mở lại khi còn dưới 5 lượt trong 10 phút', async (t) => {
+    const access = require('../src/services/access');
+    const booking = await paidBooking(await Client.as('khach'));
+    assert.equal(booking.payment_status, 'PAID');
+    const active = access.activeCode('booking', booking.id);
+    assert.equal(active.status, 'ACTIVE');
+    const staff = await Client.as('letan');
+    const frozen = Date.now();
+    t.mock.method(Date, 'now', () => frozen);
+    const opens = clock.fromDb(active.valid_from);
+    const atMinute = minute => clock.setOffset(opens.plus(minute * clock.MIN) - frozen);
+    const readBooking = () => db.q1('SELECT status, checkin_at FROM bookings WHERE id = ?', [booking.id]);
+    const logs = () => db.q(
+      "SELECT result, reason FROM checkin_logs WHERE booking_id = ? AND access_code_id = ? AND action = 'CHECKIN' ORDER BY id",
+      [booking.id, active.id]
+    );
+
+    // Các mốc tính từ valid_from. Năm lượt đầu đều bị từ chối vì quét quá sớm.
+    for (let minute = -5; minute < 0; minute++) {
+      atMinute(minute);
+      assert.throws(() => access.checkIn(active.code), /Chưa đến giờ/);
+    }
+    assert.equal(logs().length, 5);
+    const locked = 'Mã bị tạm khóa do quét sai nhiều lần. Vui lòng liên hệ lễ tân.';
+    atMinute(0);
+    assert.equal(clock.nowDb(), active.valid_from);
+    const response = await staff.post('/staff/checkin', { code: active.code });
+    assert.equal(response.location, '/staff');
+    assert.ok((await staff.get('/staff')).text.includes(locked));
+    assert.equal(logs()[5].reason, locked);
+
+    // Phút +5 loại lượt -5, nhưng lượt bị khóa ở phút 0 vẫn được tính.
+    atMinute(5);
+    assert.throws(() => access.checkIn(active.code), { message: locked });
+    const denied = logs();
+    assert.equal(denied.length, 7);
+    assert.ok(denied.every(log => log.result === 'DENIED'));
+    assert.equal(denied[6].reason, locked);
+    assert.deepEqual({ ...readBooking() }, { status: 'CONFIRMED', checkin_at: null });
+
+    // Phút +7 chỉ còn bốn lượt trong cửa sổ mở bên trái (-3, 7].
+    atMinute(7);
+    access.checkIn(active.code);
+    assert.deepEqual({ ...readBooking() }, { status: 'IN_USE', checkin_at: clock.nowDb() });
+    assert.equal(logs()[7].result, 'OK');
+  });
 });
