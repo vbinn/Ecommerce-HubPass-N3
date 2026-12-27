@@ -302,3 +302,10 @@ body:has(.role-bar) .footer { margin-top: 2.5rem; padding: 2rem 0; }
 .voucher-list button em { float: right; font-style: normal; font-weight: 700; }
 .voucher-list button:disabled { opacity: .4; cursor: not-allowed; }
 .voucher-list p { padding: .65rem .8rem; margin: 0; }
+/* Đăng nhập: nút ẩn/hiện mật khẩu và bảng tài khoản demo */
+.pw-row { position: relative; }
+.pw-row input { width: 100%; padding-right: 4.5rem; }
+.pw-toggle { position: absolute; right: .4rem; top: 50%; transform: translateY(-50%); min-height: 36px; padding: 0 .7rem; border: 0; border-radius: 8px; background: none; font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; color: inherit; }
+.demo-list { display: grid; grid-template-columns: 4.5rem 1fr; gap: .3rem .75rem; margin: .6rem 0 0; }
+.demo-list dt { font-weight: 600; }
+.demo-list dd { margin: 0; overflow-wrap: anywhere; }
