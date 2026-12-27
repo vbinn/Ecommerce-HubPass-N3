@@ -45,34 +45,122 @@ describe('F04 - Ngày giờ đặt phòng mặc định', () => {
   ];
 
   for (const [time, days, expected] of cases) {
-    it(`Truy cập lúc ${time} → ${
-      days ? 'ngày mai' : 'hôm nay'
-    } ${expected}`, async () => {
-      const today = clock.localToday();
-      goTo(clock.parseLocal(today, time));
+    it(`Truy cập lúc ${time} → ${days ? 'ngày mai' : 'hôm nay'
+      } ${expected}`, async () => {
+        const today = clock.localToday();
+        goTo(clock.parseLocal(today, time));
 
-      const date = clock.parseDay(today)
-        .plus(days * clock.DAY)
-        .strftime('%Y-%m-%d');
+        const date = clock.parseDay(today)
+          .plus(days * clock.DAY)
+          .strftime('%Y-%m-%d');
 
-      const c = new Client();
-      const res = await c.get('/');
+        const c = new Client();
+        const res = await c.get('/');
 
-      assert.equal(res.status, 200);
+        assert.equal(res.status, 200);
 
-      function inputValue(id) {
-        const tag = res.text.match(
-          new RegExp(`<input\\b[^>]*id="${id}"[^>]*>`)
+        function inputValue(id) {
+          const tag = res.text.match(
+            new RegExp(`<input\\b[^>]*id="${id}"[^>]*>`)
+          );
+
+          assert.ok(tag);
+          return tag[0].match(/\bvalue="([^"]*)"/)?.[1];
+        }
+
+        assert.equal(inputValue('s-date'), date);
+        const startSelect = res.text.match(
+          /<select\b[^>]*id="s-start"[^>]*>([\s\S]*?)<\/select>/
         );
 
-        assert.ok(tag);
-        return tag[0].match(/\bvalue="([^"]*)"/)?.[1];
-      }
+        assert.ok(startSelect);
 
-      assert.equal(inputValue('s-date'), date);
-      assert.equal(inputValue('s-start'), expected);
-    });
+        const selectedStart = startSelect[1].match(
+          /<option\b[^>]*value="([^"]*)"/
+        )?.[1];
+
+        assert.equal(selectedStart, expected);
+      });
   }
+});
+
+describe('F04 - Giới hạn khung giờ tìm phòng', () => {
+
+  it('Loại bỏ giờ đã qua và thời lượng vượt giờ đóng cửa', async () => {
+    const today = clock.localToday();
+    goTo(clock.parseLocal(today, '18:42'));
+
+    const c = new Client();
+    const res = await c.get('/api/booking-options', {
+      date: today
+    });
+
+    assert.equal(res.status, 200);
+
+    assert.deepEqual(res.json().slots, [
+      { start: '19:30', hours: [1, 2] },
+      { start: '20:00', hours: [1, 2] },
+      { start: '20:30', hours: [1] },
+      { start: '21:00', hours: [1] }
+    ]);
+  });
+
+  it('Hết giờ đặt hôm nay nhưng vẫn đặt được ngày mai', async () => {
+    const today = clock.localToday();
+    goTo(clock.parseLocal(today, '20:35'));
+
+    const tomorrow = clock.parseDay(today)
+      .plus(clock.DAY)
+      .strftime('%Y-%m-%d');
+
+    const c = new Client();
+
+    const current = await c.get('/api/booking-options', {
+      date: today
+    });
+
+    assert.equal(current.status, 200);
+    assert.deepEqual(current.json().slots, []);
+
+    const next = await c.get('/api/booking-options', {
+      date: tomorrow
+    });
+
+    assert.equal(next.status, 200);
+
+    const slots = next.json().slots;
+
+    assert.deepEqual(slots[0], {
+      start: '07:00',
+      hours: [1, 2, 3, 4, 5, 6, 7, 8]
+    });
+
+    assert.deepEqual(slots.at(-1), {
+      start: '21:00',
+      hours: [1]
+    });
+  });
+
+  it('Không trả khung giờ cho ngày ngoài hạn đặt phòng', async () => {
+    const today = clock.parseDay(clock.localToday());
+
+    const dates = [
+      today.minus(clock.DAY).strftime('%Y-%m-%d'),
+      today.plus(31 * clock.DAY).strftime('%Y-%m-%d')
+    ];
+
+    const c = new Client();
+
+    for (const date of dates) {
+      const res = await c.get('/api/booking-options', {
+        date
+      });
+
+      assert.equal(res.status, 200);
+      assert.deepEqual(res.json().slots, []);
+    }
+  });
+
 });
 
 describe('Đặt phòng', () => {

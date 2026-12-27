@@ -2,7 +2,7 @@
 /** Trang công khai: trang chủ, tìm/lọc phòng, chi tiết phòng, combo, thực đơn, bản đồ, sơ đồ tầng, nội dung pháp lý. */
 const clock = require('../clock');
 const db = require('../db');
-const { abort, render } = require('../http');
+const { abort, render, json } = require('../http');
 const access = require('../services/access');
 const availability = require('../services/availability');
 const combos = require('../services/combos');
@@ -75,12 +75,85 @@ function dayArg(args) {
   try { clock.parseDay(d); return d; } catch { return clock.localToday(); }
 }
 
+//Hàm trả về danh sách giờ bắt đầu và các thời lượng nguyên hợp lệ tương ứng
+function bookingOptions(day) {
+  if (!DATE_RE.test(day || '') ||
+      day < clock.localToday() ||
+      day > maxDate()) return [];
+
+  try {
+    clock.parseDay(day);
+  } catch {
+    return [];
+  }
+
+  const w = availability.dayWindow(day);
+  if (!w) return [];
+
+  const step = settings.getInt('slot_minutes');
+  const min = Math.max(1, settings.getInt('min_hours'));
+  const max = Math.min(24, settings.getInt('max_hours'));
+
+  if (step <= 0 || min > max) return [];
+
+  const earliest = clock.now().plus(
+    settings.getInt('min_notice_minutes') * clock.MIN
+  );
+
+  const slots = [];
+
+  let t = new clock.Dt(
+    Math.ceil(
+      Math.max(+earliest, +w[0]) / clock.MIN
+    ) * clock.MIN
+  );
+
+  for (
+    ;
+    t.plus(min * clock.HOUR) <= w[1];
+    t = t.plus(clock.MIN)
+  ) {
+    if (clock.toLocal(t).minute % step !== 0) continue;
+
+    const hours = [];
+
+    for (let h = min; h <= max; h++) {
+      const end = t.plus(h * clock.HOUR);
+      if (end > w[1]) break;
+
+      try {
+        availability.validateWindow(t, end);
+        hours.push(h);
+      } catch (e) {
+        if (!(e instanceof BusinessError)) throw e;
+      }
+    }
+
+    if (hours.length) {
+      slots.push({
+        start: clock.toLocal(t).strftime('%H:%M'),
+        hours
+      });
+    }
+  }
+
+  return slots;
+}
+
 function home() {
   const day = boardDay(), now = clock.nowDb(), [labels, rows] = availability.dayBoard(day);
+  const start = defaultStart();
+
+  const bookingDay = start
+  ? start.strftime('%Y-%m-%d')
+  : clock.localToday();
+
+const bookingSlots = bookingOptions(bookingDay);
   return render('public/home.html', {
     labels, rows, board_day: day, today: clock.localToday(), now_hour: clock.localNow().hour, hall: access.hallStatus(), combos: combos.activeCombos(),
     cancel_hours: settings.getInt('cancel_full_hours'),
-    default_start: defaultStart(),
+    default_start: start,
+    booking_slots: bookingSlots,
     max_date: maxDate(),
     promos: db.q('SELECT p.*, t.name AS type_name FROM promotions p LEFT JOIN room_types t ON t.id=p.room_type_id '
       + 'WHERE p.active=1 AND p.starts_at<=? AND p.ends_at>=? ORDER BY p.discount_percent DESC', [now, now]),
@@ -186,6 +259,11 @@ function page(c) {
 
 module.exports = (r) => {
   r.get('/', home);
+  r.get('/api/booking-options', (c) =>
+    json({
+      slots: bookingOptions(c.args.get('date'))
+  })
+);
   r.get('/rooms', rooms);
   r.get('/rooms/:id(\\d+)', roomDetail);
   r.get('/combos', combosPage);
