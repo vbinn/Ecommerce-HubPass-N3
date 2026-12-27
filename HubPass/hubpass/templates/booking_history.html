@@ -1,0 +1,34 @@
+{% macro booking_history(b, logs, desk) %}
+<section class="panel access-history">
+  {% if b.status in ('IN_USE', 'COMPLETED') %}
+    {% set duration = b|access_duration %}
+    <div class="access-summary">
+      <span>Thời gian sử dụng thực tế</span>
+      <strong>{{ duration or 'Chưa đủ dữ liệu' }}</strong>
+      {% if duration %}
+        {% if b.status == 'IN_USE' %}
+          <small>Vào lúc {{ b.checkin_at|tm }} · Tính đến lúc tải trang</small>
+        {% else %}
+          <small>Đã hoàn tất · {{ b.checkin_at|tm }} – {{ b.checkout_at|tm }}</small>
+        {% endif %}
+      {% endif %}
+    </div>
+  {% endif %}
+  <h3>{{ 'Nhật ký ra vào' if desk else 'Lịch sử ra vào' }}</h3>
+  <ul class="timeline">
+    {% for l in logs %}
+      {% set denied = l.result != 'OK' %}
+      {% set kind = 'denied' if denied else l.action %}
+      {% set result = ('TỪ CHỐI' if desk else 'Từ chối') if denied else ('OK' if desk else 'Thành công') %}
+      <li>{{ l.at|access_dt }} · {{ l.action }} · {{ result }}<span class="access-event access-event-{{ kind }}" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          {% if denied %}<circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/>
+          {% elif l.action == 'CHECKIN' %}<path d="M14 3h6v18h-6M3 12h12m-5-5 5 5-5 5"/>
+          {% elif l.action == 'CHECKOUT' %}<path d="M10 3H4v18h6M9 12h12m-5-5 5 5-5 5"/>
+          {% else %}<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>{% endif %}
+        </svg>
+      </span>{% if l.reason %}<span class="access-reason">{{ l.reason }}</span>{% endif %}</li>
+    {% else %}<li class="muted">Chưa có lượt ra vào.</li>{% endfor %}
+  </ul>
+</section>
+{% endmacro %}
