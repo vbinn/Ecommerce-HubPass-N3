@@ -8,6 +8,11 @@
 <div class="stub">{% if qr_svg %}
   <section class="booking-access" aria-labelledby="booking-access-title">
     <h2 id="booking-access-title">Mã QR vào phòng</h2>
+    {% if d.code.status == 'ACTIVE' and b.payment_status == 'PAID' and b.status in ('CONFIRMED', 'IN_USE') %}
+    <span class="badge booking-access-time" role="status" aria-atomic="true"
+          data-from="{{ d.code.valid_from }}" data-until="{{ d.code.valid_until }}"
+          data-code-id="{{ d.code.id }}">Đang kiểm tra thời gian…</span>
+    {% endif %}
     <div class="qr">{{ qr_svg }}</div>
     <div class="booking-access-label" role="status" aria-atomic="true">Mã xác thực</div>
     <div class="booking-access-row">

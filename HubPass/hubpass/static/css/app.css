@@ -222,6 +222,12 @@ table.table { border-collapse: collapse; width: 100%; font-size: .9375rem; lette
   overflow-wrap: anywhere;
 }
 .booking-access h2 { margin: 0; font: 600 1.25rem/1.3 var(--font); }
+.booking-access .booking-access-time {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+  text-wrap: balance;
+}
 .ticket .booking-access .qr {
   width: min(100%, clamp(181px, 18vw, 214px));
   height: auto;
