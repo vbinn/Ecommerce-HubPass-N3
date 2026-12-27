@@ -353,7 +353,11 @@ describe('Quản trị', () => {
       if (u !== '/admin/backup') assert.deepEqual([...r.text.matchAll(/<a href="([^"]+)" aria-current="page"><svg/g)].map((m) => m[1]), [u]);
     }
     assert.match((await a.get('/admin/combos/new')).text, /"\/admin\/combos" aria-current/);
-    assert.ok(!(await a.get('/rooms')).text.includes('id="side"'));
+    for (const u of ['/', '/rooms', '/menu']) {
+      const t = (await a.get(u)).text;
+      assert.ok(!t.includes('id="side"') && !t.includes('class="role-bar"'), u);
+      assert.match(t, /href="\/admin">Quản trị<\/a>/);
+    }
     const l = (await (await Client.as('letan')).get('/staff')).text;
     assert.ok(l.includes('class="role-bar"') && !l.includes('id="side"'));
   });

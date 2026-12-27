@@ -46,7 +46,7 @@
 - Yêu cầu của chủ dự án: giữ 100% logic cũ, chỉ chỉnh giao diện và thêm truy vấn đọc. `kpis()` và các hàm báo cáo cũ giữ nguyên; hàm mới là `roomSummary`, `bookingSummary`, `customerSummary`, `comboSummary` trong `reports.js`.
 - Dashboard vẽ bằng `columnFigure` (`charts.js`); `barChart` vẫn dùng cho `/admin/reports`.
 - Phần Booking tính theo **ngày sử dụng** để khớp bộ lọc của `/admin/bookings`; ô "Đơn phòng 30 ngày" (số cũ) tính theo **ngày đặt**, nên hai số có thể khác nhau.
-- Sidebar admin: `templates/admin/_sidebar.html` (danh sách `GROUPS`, icon SVG `ICONS`), bật trong `base.html` qua biến `shell`. Thêm trang admin mới thì thêm vào `GROUPS` và sửa số 30 trong test. Kiểu gọn dùng `body:has(.role-bar, .side)`.
+- Sidebar admin: `templates/admin/_sidebar.html` (danh sách `GROUPS`, icon SVG `ICONS`), bật trong `base.html` qua biến `shell`. Admin không còn thanh ngang ở trang khách (chủ dự án yêu cầu ẩn), chỉ có nút "Quản trị". Thêm trang admin mới thì thêm vào `GROUPS` và sửa số 30 trong test. Kiểu gọn dùng `body:has(.role-bar, .side)`.
 - Lớp CSS `.split` đã có sẵn trong `app.css`; tìm tên lớp trước khi đặt lớp mới.
 
 ### Cơ sở dữ liệu

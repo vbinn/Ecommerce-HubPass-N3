@@ -29,7 +29,7 @@
 ## Dashboard quản trị `/admin`
 - Chia thành các phần: Cần xử lý, Doanh thu, Phòng, Booking, Khách, Combo & món; có thanh nhảy nhanh. Mọi số liệu và liên kết cũ vẫn còn, cách tính không đổi.
 - Số liệu mới: tình trạng phòng lúc này theo loại; đơn theo trạng thái, kênh, tỷ lệ hủy và vắng mặt; khách theo hạng, khách quay lại, khách chi nhiều nhất; suất combo 7 ngày tới, ly nước chưa phát.
-- Sidebar có icon thay cho thanh công cụ ngang và khối "Quản lý": 30 chức năng, 6 nhóm thu gọn được. Hiện ở mọi trang `/admin`, `/staff` của tài khoản admin; từ 1000px trở xuống mở bằng nút "Chức năng quản trị". Lễ tân và F&B vẫn dùng thanh ngang.
+- Sidebar có icon thay cho thanh công cụ ngang và khối "Quản lý": 30 chức năng, 6 nhóm thu gọn được. Hiện ở mọi trang `/admin`, `/staff` của tài khoản admin; từ 1000px trở xuống mở bằng nút "Chức năng quản trị". Ở trang dành cho khách, admin không thấy thanh chức năng; bấm "Quản trị" trên đầu trang để vào. Lễ tân và F&B vẫn dùng thanh ngang.
 - Biểu đồ có trục số, rê chuột xem giá trị, mục "Xem bảng số liệu" bên dưới.
 - Các hàm mới trong `backend-node/src/services/reports.js` chỉ dùng `SELECT`. Không sửa tính tiền, trạng thái đơn, phân quyền hay schema.
 
