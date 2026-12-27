@@ -1,0 +1,10 @@
+<div class="panel mt"><h2>Hướng dẫn tự check-in</h2>
+<ol class="checkin-steps">
+<li>Đến trong khung giờ mã có hiệu lực: <strong>{{ d.code.valid_from|tm }} – {{ d.code.valid_until|tm }}</strong>. Mở trang đơn này trên điện thoại và tăng độ sáng màn hình.</li>
+<li>Vào bằng <strong>cửa chính</strong> ở tầng 1{% if d.room.floor > 1 %}, đi theo hành lang đến <strong>cầu thang</strong> bên trái và lên tầng {{ d.room.floor }}{% endif %}.</li>
+<li>Đi theo đường màu cam trên sơ đồ đến <strong>{{ d.room.name }}</strong>.</li>
+<li>Đưa mã QR vào đầu đọc ở cửa phòng để check-in. Cửa không mở thì đến <strong>quầy lễ tân</strong> (tầng 1) và đọc mã <strong>{{ d.code.code }}</strong>.</li>
+<li>Dùng xong nhớ check-out để được tích điểm.</li>
+</ol>
+{% if d.room.floor > 1 %}<h3>Tầng 1: từ cửa chính đến cầu thang</h3>{{ floor_map(1) }}<h3 class="mt">Tầng {{ d.room.floor }}: từ cầu thang đến phòng</h3>{% endif %}
+<div class="fp-wrap">{{ floor_map(d.room.floor, d.room.id) }}</div></div>

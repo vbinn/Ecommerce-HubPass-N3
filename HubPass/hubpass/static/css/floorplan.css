@@ -1,0 +1,24 @@
+.fp { display: block; width: 100%; height: auto; font-family: var(--font); }
+.fp text { font-size: 13px; text-anchor: middle; dominant-baseline: middle; fill: #2b2724; pointer-events: none; }
+.fp .hallway { fill: #f1ece2; stroke: #3a342f; stroke-width: 6; }
+.fp .rm rect { fill: #fff; stroke: #3a342f; stroke-width: 3; }
+.fp .rm:hover > rect { fill: #fff6c2; }
+.fp .rm.busy > rect { fill: #cbc7bf; } .fp .rm.maint > rect { fill: #fde0e0; stroke: #b42318; stroke-dasharray: 8 5; }
+.fp .rm.hl > rect { fill: #ffdd22; stroke: #111; stroke-width: 5; }
+.fp .name { font-weight: 700; }
+.fp .table circle { fill: #b9ad9a; } .fp .rm .table rect { fill: #e7dccb; stroke: none; } .fp .table text { font-size: 11px; }
+.fp .gap { stroke: #f1ece2; stroke-width: 7; fill: none; } .fp .leaf { fill: none; stroke: #8a8178; stroke-width: 1.5; }
+.fp .wc rect { fill: #d9ecf7; stroke: #3a342f; stroke-width: 2; }
+.fp .stair rect { fill: #e2ddd3; stroke: #3a342f; stroke-width: 2; } .fp .stair .step { stroke: #9d958a; }
+.fp .stair text { font-weight: 700; paint-order: stroke; stroke: #e2ddd3; stroke-width: 5px; }
+.fp .area rect { fill: #e3efdc; stroke: #6f8a5f; stroke-width: 1.5; stroke-dasharray: 6 4; }
+.fp .desk rect { fill: #3a342f; } .fp .desk text { fill: #fff; font-weight: 700; }
+.fp .entry { font-weight: 800; font-size: 12px; }
+.fp .route { fill: none; stroke: #e4572e; stroke-width: 5; stroke-dasharray: 10 8; stroke-linecap: round; stroke-linejoin: round; }
+.fp .start { fill: #e4572e; stroke: #fff; stroke-width: 3; }
+.fp .from { font-weight: 700; fill: #b23b17; paint-order: stroke; stroke: #fff; stroke-width: 4px; }
+.fp-wrap { overflow-x: auto; } .fp-wrap .fp { min-width: 620px; }
+.fp-legend { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin-top: .75rem; font-size: .85rem; }
+.fp-legend i { display: inline-block; width: 14px; height: 14px; margin-right: .35rem; vertical-align: -2px; border: 1px solid #3a342f; border-radius: 3px; background: #fff; }
+.fp-legend i.busy { background: #cbc7bf; } .fp-legend i.maint { background: #fde0e0; } .fp-legend i.hl { background: #ffdd22; }
+.checkin-steps { padding-left: 1.2rem; } .checkin-steps li { margin-bottom: .5rem; }
