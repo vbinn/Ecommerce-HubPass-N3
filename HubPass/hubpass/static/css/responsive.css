@@ -34,3 +34,50 @@
   .section { padding-block: 1.75rem; }
 }
 @media (max-width: 359px) { .g4 { grid-template-columns: minmax(0, 1fr); } }
+
+/* Điện thoại: chữ và khoảng cách gọn hơn */
+@media (max-width: 720px) {
+  body { font-size: 14px; }
+  main h1, main .page-head h1, main .screen h1 { font-size: 1.6rem; line-height: 1.25; }
+  main h2, main .panel h2, main .board h2 { font-size: 1.2rem; }
+  main h3 { font-size: 1rem; }
+  .screen .lead, .hero .lead, .page-head p { font-size: .875rem; }
+  .btn { font-size: .875rem; min-height: 42px; }
+  input, select, textarea { font-size: 16px; } /* nhỏ hơn 16px thì iPhone tự phóng to khi bấm vào ô */
+  .price, .money { font-size: .95rem; }
+  .thumb .cap { font-size: 1.6rem; }
+  .panel { padding: 1rem; }
+  .page-head { padding-block: 1.25rem .75rem; }
+}
+
+/* ---------- Cỡ gọn cho mọi màn hình ---------- */
+body { font-size: 15px; }
+h1 { font-size: clamp(1.8rem, 3vw, 2.5rem); }
+h2 { font-size: clamp(1.35rem, 2.2vw, 1.9rem); }
+h3 { font-size: 1.05rem; }
+.page-head { padding: 1.25rem 0 .9rem; }
+main .page-head h1 { font-size: clamp(1.7rem, 3vw, 2.4rem); margin-bottom: .25rem; }
+main .panel h2 { font-size: 1.35rem; }
+main .panel { padding: 1.1rem; }
+.field { gap: .2rem; margin-bottom: .65rem; }
+.field label, label.lab { font-size: .8rem; }
+main input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]), main select { min-height: 40px; height: 40px; padding: .3rem .7rem; font-size: .9rem; }
+main .btn { min-height: 40px; padding: .4rem 1.1rem; font-size: .875rem; }
+main .btn-sm { min-height: 34px; padding: .25rem .8rem; }
+.filters { padding: .9rem 1rem; }
+.filters .form-grid { gap: 0 .6rem; }
+.filters .field { margin-bottom: .5rem; }
+.room-row { grid-template-columns: 130px minmax(0, 1fr) auto; gap: 1rem; padding: .75rem 1rem .75rem .75rem; }
+.price { font-size: 1.05rem; }
+
+@media (max-width: 720px) {
+  body { font-size: 14px; }
+  main h1, main .page-head h1, main .screen h1 { font-size: 1.45rem; }
+  main h2, main .panel h2, main .board h2 { font-size: 1.15rem; }
+  main input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]), main select { min-height: 38px; height: 38px; padding: .2rem .5rem; font-size: 16px; }
+  .filters { padding: .75rem; }
+  .filters .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filters .field label { font-size: .75rem; }
+  .room-row { grid-template-columns: 96px minmax(0, 1fr); }
+  .room-row .room-act { grid-column: 1 / -1; }
+}
