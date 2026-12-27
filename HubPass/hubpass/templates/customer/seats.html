@@ -2,11 +2,11 @@
 {% block title %}Chọn ghế{% endblock %}
 {% block content %}<link rel="stylesheet" href="{{ url_for('static', filename='css/seats.css') }}">
 <div class="container"><div class="page-head"><div class="crumbs"><a href="/rooms/{{ room.id }}">{{ room.name }}</a> / Chọn ghế</div><h1>Chọn ghế</h1>
-<p class="muted">{{ start|dlong }}, {{ start|tm }} – {{ end|tm }}. Chọn tối đa {{ max }} ghế.</p></div>
+<p class="muted">{{ start|dlong }}, {{ start|tm }} - {{ end|tm }}. Chọn tối đa {{ max }} ghế.</p></div>
 {% if err %}<div class="flash error">{{ err }}</div>{% endif %}
 <form method="get" action="/book" class="panel" data-seat-form data-max="{{ max }}">
 {% for k in ['room','date','start','hours'] %}<input type="hidden" name="{{ k }}" value="{{ src.get(k) }}">{% endfor %}<input type="hidden" name="scope" value="SEATS"><input type="hidden" name="chosen" value="1">
-<div class="hall-door">Cửa vào · Quầy lễ tân</div>
+<div class="hall-door">Cửa vào</div>
 <div class="hall">{% for t in tables %}<div class="table-set">
   <div class="side">{% for n in [1,2,3,4,5] %}{% set c = t + n %}<label class="seat"><input type="checkbox" name="s_{{ c }}" {{ 'disabled' if c in busy else '' }} aria-label="Ghế {{ c }}"><span>{{ n }}</span></label>{% endfor %}</div>
   <div class="desk">Bàn {{ t }}</div>
