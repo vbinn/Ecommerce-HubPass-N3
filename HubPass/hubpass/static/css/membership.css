@@ -1,0 +1,24 @@
+/* Nền trang & thanh header */
+body:has(.mem-page) {
+  background: #f5f5f3; /* đổi màu nền ngoài */
+}
+body:has(.mem-page) .site-header {
+  background: #101319; /* đổi màu thanh top bar */
+}
+
+/* Chữ tên hạng (SILVER / GOLD) trên banner */
+.mem-tier {
+  background: linear-gradient(180deg, #fce89a 0%, #e4b534 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Nút "Đổi ngay →" */
+.mem-btn-gold {
+  background: #f6c915; /* màu nút vàng */
+  color: #111318;      /* màu chữ đen */
+}
+.mem-btn-gold:hover {
+  background: #eab90c;
+}
