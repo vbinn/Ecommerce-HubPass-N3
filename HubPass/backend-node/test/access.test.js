@@ -87,4 +87,45 @@ describe('F14 - Sinh mã xác thực cho booking', () => {
     assert.equal(codes[0].status, 'ACTIVE');
     assert.match(codes[0].code, /^[A-HJ-NP-Z2-9]{8}$/);
   });
+
+  it('SA04 - Webhook gửi lặp không cấp thêm mã hoặc cộng tiền hai lần', async () => {
+    const client = await Client.as('khach');
+    const response = await client.post('/book', form());
+    assert.equal(response.status, 302);
+    assert.match(response.location, /^\/pay\/[^/]+$/);
+
+    const payment = db.q1(
+      `SELECT id, code, ref_id, amount FROM payments
+       WHERE code = ? AND ref_type = 'booking' AND purpose = 'BOOKING'`,
+      [response.location.split('/').at(-1)]
+    );
+    assert.ok(payment && payment.amount > 0, 'Khoản thanh toán phải lớn hơn 0 đồng');
+
+    const payload = {
+      id: 14004, transferType: 'in', transferAmount: payment.amount, code: payment.code
+    };
+    const readCodes = () => db.q(
+      'SELECT id, code, status FROM access_codes WHERE booking_id = ?', [payment.ref_id]
+    );
+    function assertPaidOnce() {
+      assert.equal(db.val('SELECT paid_amount FROM payments WHERE id = ?', [payment.id]), payment.amount);
+      assert.equal(db.val('SELECT paid_amount FROM bookings WHERE id = ?', [payment.ref_id]), payment.amount);
+    }
+
+    const first = await client.webhook(payload);
+    assert.equal(first.status, 200);
+    assert.equal(first.json().result, 'PAID');
+    const originalCodes = readCodes();
+    assert.equal(originalCodes.length, 1);
+    assert.equal(originalCodes[0].status, 'ACTIVE');
+    assertPaidOnce();
+
+    const repeated = await client.webhook(payload);
+    assert.equal(repeated.status, 200);
+    assert.equal(repeated.json().result, 'DUPLICATE');
+    const currentCodes = readCodes();
+    assert.equal(currentCodes.length, 1);
+    assert.deepEqual(currentCodes, originalCodes, 'ID, nội dung và trạng thái mã phải giữ nguyên');
+    assertPaidOnce();
+  });
 });
