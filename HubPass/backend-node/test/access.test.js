@@ -132,7 +132,7 @@ describe('F14 - Sinh mã xác thực cho booking', () => {
 });
 
 // QR vé hiện tại dùng phiên bản 2 (25 × 25 ô), mức M, chế độ byte.
-function decodeTicketSvg(svg) {
+function decodeTicketSvg(svg, expectedMask) {
   const grid = Array.from({ length: 25 }, () => Array(25).fill(0));
   // Mỗi đoạn path là một dải ô đen. Bỏ viền trắng rộng 4 ô.
   for (const [, x, y, width, scale] of svg.matchAll(/M(\d+),(\d+)h(\d+)v(\d+)h-\3z/g)) {
@@ -145,6 +145,7 @@ function decodeTicketSvg(svg) {
   const format = parseInt(vertical.concat(grid[8].slice(17)).join(''), 2);
   const mask = [0x5412, 0x5125, 0x5e7c, 0x5b4b, 0x45f9, 0x40ce, 0x4f97, 0x4aa0].indexOf(format);
   assert.notEqual(mask, -1, 'Không đọc được định dạng QR mức M');
+  if (expectedMask !== undefined) assert.equal(mask, expectedMask, 'SVG phải dùng đúng mặt nạ mẫu');
 
   // Đọc từ góc phải dưới theo từng cặp cột. Nửa phải đã đủ chứa 16 byte của vé.
   let bits = '';
@@ -161,7 +162,7 @@ function decodeTicketSvg(svg) {
         const flip = [
           (r + c) % 2 === 0, r % 2 === 0, c % 3 === 0, (r + c) % 3 === 0,
           (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0,
-          sum === 0, sum % 2 === 0, (sum + r + c) % 2 === 0
+          sum === 0, sum % 2 === 0, ((r + c) % 2 + product % 3) % 2 === 0
         ];
         bits += grid[r][c] ^ Number(flip[mask]);
       }
@@ -177,6 +178,18 @@ function decodeTicketSvg(svg) {
 }
 
 describe('F15 - Mã QR xác thực', () => {
+  it('Giải mã đúng SVG vé với đủ 8 mặt nạ QR', () => {
+    const { toSvg } = require('../src/qr');
+    // Chỉ số của mỗi mẫu là mặt nạ kỳ vọng trong các bit định dạng SVG.
+    const samples = [
+      'HUBPASS:TEST2488', 'HUBPASS:TEST2223', 'HUBPASS:TEST2235', 'HUBPASS:TEST2254',
+      'HUBPASS:TEST2244', 'HUBPASS:TEST2233', 'HUBPASS:TEST2222', 'HUBPASS:TEST2269'
+    ];
+    for (const [mask, payload] of samples.entries()) {
+      assert.equal(decodeTicketSvg(toSvg(payload), mask), payload);
+    }
+  });
+
   it('SA05 - QR trên vé chứa đúng mã ACTIVE của booking đã thanh toán', async () => {
     const client = await Client.as('khach');
     const booking = await paidBooking(client);
