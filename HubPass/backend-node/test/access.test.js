@@ -241,4 +241,29 @@ describe('F15 - Mã QR xác thực', () => {
     assert.ok(qr, 'Vé phải hiển thị QR truy cập');
     assert.equal(decodeTicketSvg(qr[1]), 'HUBPASS:' + code);
   });
+
+  it('SA08 - Chỉ chủ đơn được xem thông tin booking và QR truy cập', async () => {
+    const owner = await Client.as('khach');
+    const other = await Client.as('khach2');
+    const booking = await paidBooking(owner);
+    assert.equal(booking.payment_status, 'PAID');
+    const code = db.val("SELECT code FROM access_codes WHERE booking_id = ? AND status = 'ACTIVE'", [booking.id]);
+    assert.ok(code, 'Booking phải có mã ACTIVE');
+
+    const url = '/me/bookings/' + booking.code;
+    const page = await owner.get(url);
+    assert.equal(page.status, 200);
+    const qr = page.text.match(/<div class="qr">\s*(<svg\b[\s\S]*?<\/svg>)/);
+    assert.ok(qr, 'Chủ đơn phải xem được QR');
+    assert.equal(decodeTicketSvg(qr[1]), 'HUBPASS:' + code);
+
+    // ownBooking() trả 404 để không tiết lộ sự tồn tại của đơn khách khác.
+    const denied = await other.get(url);
+    assert.equal(denied.status, 404);
+    assert.ok(!denied.text.includes(booking.code), 'Phản hồi không được lộ mã booking');
+    assert.ok(!denied.text.includes(booking.customer_name), 'Phản hồi không được lộ tên chủ đơn');
+    assert.ok(!denied.text.includes(code), 'Phản hồi không được lộ mã truy cập');
+    assert.ok(!denied.text.includes(qr[1]), 'Phản hồi không được chứa QR của chủ đơn');
+    assert.doesNotMatch(denied.text, /class="(?:ticket|qr|codebox)"|HUBPASS:/);
+  });
 });
