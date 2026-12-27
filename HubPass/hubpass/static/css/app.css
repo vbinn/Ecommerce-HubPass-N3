@@ -242,8 +242,10 @@ table.table { border-collapse: collapse; width: 100%; font-size: .9375rem; lette
 .hp-tier-step.is-reached::before, .hp-tier-step.is-current::before { background: #d3ac28; border-color: #d3ac28; box-shadow: 0 0 0 3px #fff3bf; }
 .hp-tier-step small { color: var(--ink-3); font-size: .7rem; }
 .hp-tier-step b { color: #775c00; font-size: .65rem; white-space: nowrap; }
-.hp-progress { height: 8px; overflow: hidden; border-radius: var(--r-full); background: var(--stone); margin: .65rem 0 .4rem; }
-.hp-progress span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #edd96a, #bd941a); }
+progress.hp-progress { display: block; appearance: none; width: 100%; height: 8px; overflow: hidden; border: 0; border-radius: var(--r-full); background: var(--stone); margin: .65rem 0 .4rem; }
+progress.hp-progress::-webkit-progress-bar { border-radius: inherit; background: var(--stone); }
+progress.hp-progress::-webkit-progress-value { border-radius: inherit; background: linear-gradient(90deg, #edd96a, #bd941a); }
+progress.hp-progress::-moz-progress-bar { border-radius: inherit; background: linear-gradient(90deg, #edd96a, #bd941a); }
 .hp-progress-caption { min-height: 2.4em; margin-bottom: .6rem; }
 .hp-perks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; color: var(--ink-2); font-size: .72rem; }
 .hp-redeem-box { background: #fffdf4; border-color: #e8d88f; }

@@ -6,7 +6,7 @@
     <div class="page-head">
       <div class="crumbs"><a href="/me">Tài khoản</a> / Thành viên</div>
       <h1>Thẻ thành viên &amp; Voucher</h1>
-      <p class="muted small">Theo dõi điểm, thăng hạng và sử dụng ưu đãi HubPass x WorkFlow.</p>
+      <p class="muted small">Theo dõi điểm, thăng hạng và sử dụng ưu đãi HubPass.</p>
     </div>
 
     <div class="hp-member-grid">
@@ -38,7 +38,7 @@
         </div>
         {% set target = nxt.min_spent if nxt else (tier.min_spent if tier else 100) %}
         {% set pct = ((me.points * 100) / target) | round(0, 'floor') if target else 100 %}
-        <div class="hp-progress" role="progressbar" aria-label="Tiến độ hạng thành viên" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ pct if pct <= 100 else 100 }}"><span style="width: {{ pct if pct <= 100 else 100 }}%"></span></div>
+        <progress class="hp-progress" max="100" value="{{ pct if pct <= 100 else 100 }}" aria-label="Tiến độ hạng thành viên"></progress>
         <p class="hp-progress-caption small">
           {% if nxt %}Còn <strong>{{ need }} điểm</strong> để lên hạng {{ nxt.name }}.{% else %}Bạn đã đạt hạng thành viên cao nhất ({{ tier.name if tier else 'Member' }}).{% endif %}
         </p>
@@ -65,7 +65,8 @@
             <strong>{{ redeem_value|vnd }}</strong>
           </div>
         </div>
-        <div class="hp-progress hp-redeem-progress"><span style="width: {{ ((me.points * 100 / redeem_points) if redeem_points else 100) if me.points < redeem_points else 100 }}%"></span></div>
+        {% set redeem_pct = ((me.points * 100) / redeem_points) | round(0, 'floor') if redeem_points else 100 %}
+        <progress class="hp-progress hp-redeem-progress" max="100" value="{{ redeem_pct if redeem_pct <= 100 else 100 }}" aria-label="Tiến độ đổi voucher"></progress>
         <p class="small muted">Số dư hiện tại: {{ me.points }} điểm</p>
         <button class="btn btn-hl btn-block" type="submit" {{ 'disabled' if me.points < redeem_points else '' }}>Đổi voucher ngay</button>
       </form>
