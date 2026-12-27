@@ -31,7 +31,7 @@ Trạng thái: `Chưa làm` / `Đang làm` / `Chờ review` / `Xong (đã test)`
 ### Mẫn
 | Mã | Chức năng | Trạng thái | Ghi chú |
 |----|-----------|-----------|---------|
-| F14 | Sinh mã | Chưa làm | |
+| F14 | Sinh mã | Chờ review | 27/12/2026 · [Issue #7](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/7) · [SA01–SA04](docs/TEST_CASES.md#f14) đạt 4/4 trên SQLite tạm. Đơn chưa trả hoặc trả thiếu không có mã. Đơn trả đủ có đúng một mã, gửi lại webhook không tạo thêm mã. |
 | F15 | QR | Chưa làm | |
 | F16 | Check-in | Chưa làm | |
 | F17 | Check-out | Chưa làm | |
@@ -103,7 +103,7 @@ Thiếu hoặc sơ sài thì điểm tối đa của nhóm là 6. Mỗi người
 | Thành viên | Việc đã làm (cụ thể) | Issue / PR / commit | % đóng góp |
 |-----------|----------------------|---------------------|-----------|
 | Trí | | | |
-| Mẫn | | | |
+| Cao Thị Kim Mẫn | F14 · Tạo Issue, xác định các tình huống kiểm thử, commit và push 4 test do Codex hỗ trợ viết và chạy. Logic cấp mã đã có sẵn. | [Issue #7](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/7) · SA01 `cfeb309`, SA02 `57c5784`, SA03 `62bdf3b`, SA04 `1890a39` | |
 | Quỳnh | | | |
 | Duyên | | | |
 | Tùng | | | |
@@ -113,7 +113,7 @@ Thiếu hoặc sơ sài thì điểm tối đa của nhóm là 6. Mỗi người
 | Người | Test case đã viết | Đã chạy | Lỗi đã sửa | Bảo mật đã kiểm tra (SQLi/XSS/CSRF/IDOR…) |
 |-------|------------------|---------|-----------|-------------------------------------------|
 | Trí | | | | |
-| Mẫn | | | | |
+| Cao Thị Kim Mẫn | F14 · SA01–SA04 trong `backend-node/test/access.test.js` | Codex chạy `npm test` tại `1890a39`, đạt 28/28, gồm 4/4 test F14 | Không sửa code nghiệp vụ | |
 | Quỳnh | | | | |
 | Duyên | | | | |
 | Tùng | | | | |

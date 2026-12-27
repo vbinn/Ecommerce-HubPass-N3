@@ -29,3 +29,18 @@ Bản Python trước đây có 136 test nhỏ hơn, phủ nhiều trường h�
 | 21 | Quản trị | đổi cấu hình có kiểm tra và ghi nhật ký |
 | 22 | Quản trị | xuất CSV và tải bản sao lưu |
 | 23 | Quản trị | mô phỏng thanh toán tắt được khi chạy thật |
+
+## F14
+
+**Sinh mã xác thực cho booking** · Cao Thị Kim Mẫn · [Issue #7](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/7) · [Mã kiểm thử](../backend-node/test/access.test.js)
+
+Ngày 27/12/2026, Codex chạy `npm test` tại `HubPass/backend-node` trên nhánh `feature/smart-access`, commit `1890a39`. Cả 28 test đều đạt (24 test có sẵn và 4 test F14), không lỗi, không bỏ qua. Mỗi ca F14 dùng một bản SQLite tạm riêng và tạo booking qua `POST /book`. SA02–SA04 mô phỏng `POST /webhooks/sepay` trên máy cục bộ.
+
+| Ca | Commit | Thao tác | Kết quả đã kiểm chứng | Đánh giá |
+|---|---|---|---|---|
+| SA01 | [`cfeb309`](https://github.com/vbinn/Ecommerce-HubPass-N3/commit/cfeb309) | Đặt phòng, chưa gửi webhook | Đơn `PENDING_PAYMENT`, thanh toán `UNPAID`, không có mã | Đạt |
+| SA02 | [`57c5784`](https://github.com/vbinn/Ecommerce-HubPass-N3/commit/57c5784) | Chuyển thiếu 1 đồng | Đơn vẫn `PENDING_PAYMENT`. Webhook và trạng thái thanh toán ở cả hai bảng đều là `UNDERPAID`. Không có mã | Đạt |
+| SA03 | [`62bdf3b`](https://github.com/vbinn/Ecommerce-HubPass-N3/commit/62bdf3b) | Chuyển đúng số tiền của đơn | Webhook trả `PAID`, đơn `CONFIRMED` và `PAID`, có đúng một mã `ACTIVE` gồm 8 ký tự hợp lệ | Đạt |
+| SA04 | [`1890a39`](https://github.com/vbinn/Ecommerce-HubPass-N3/commit/1890a39) | Gửi hai lần cùng webhook thanh toán đủ, cùng ID | Lần đầu `PAID`, lần sau `DUPLICATE`. Vẫn chỉ một mã, giữ nguyên ID, nội dung và trạng thái `ACTIVE`. `paid_amount` trong `payments` và `bookings` chỉ tính một lần | Đạt |
+
+**Đối chiếu [F14](../../REQUIREMENTS.md#L62)** · SA01–SA02 xác nhận đơn chưa thanh toán đủ không có bản ghi trong `access_codes`. SA03–SA04 xác nhận mỗi đơn đã thanh toán có đúng một mã ngay cả khi webhook gửi lặp. [Hàm cấp mã](../backend-node/src/services/access.js#L22-L36) gọi [`genCode()`](../backend-node/src/services/common.js#L14) dùng `crypto.randomInt()` và kiểm tra trùng trước khi lưu. SA03 kiểm tra định dạng mã, còn cơ chế sinh ngẫu nhiên được đối chiếu qua mã nguồn.

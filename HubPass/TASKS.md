@@ -29,7 +29,7 @@
 - [ ] Test case cho chống trùng lịch
 
 ### Mẫn – Smart Access (`feature/smart-access`)
-- [ ] F14 Sinh mã ngẫu nhiên cho từng lượt đặt
+- [ ] F14 Sinh mã ngẫu nhiên cho từng lượt đặt — [Issue #7](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/7) · [SA01–SA04](docs/TEST_CASES.md#f14) đạt 4/4 ngày 27/12/2026. Chờ Mẫn xác nhận đã tự chạy và hiểu code trước khi đánh dấu hoàn thành.
 - [ ] F15 Tạo QR từ token
 - [ ] F16 Check-in (kiểm tra mã, thời gian, thanh toán)
 - [ ] F17 Check-out
