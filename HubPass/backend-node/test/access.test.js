@@ -795,4 +795,81 @@ describe('F17 - Check-out', () => {
     assert.throws(() => access.checkOut(booking.id), /Chỉ check-out được đơn đang sử dụng/);
     assert.deepEqual(snapshot(), first);
   });
+
+  function assertNoSurcharge(id) {
+    assert.equal(db.val('SELECT surcharge_amount FROM bookings WHERE id=?', [id]), 0);
+    assert.equal(db.val("SELECT COUNT(*) FROM payments WHERE ref_type='booking' AND ref_id=? AND purpose='SURCHARGE'", [id]), 0);
+  }
+
+  it('SA26 - Không thể check-out đơn đã thanh toán nhưng chưa check-in', async () => {
+    const booking = await paidBooking(await Client.as('khach'));
+    assert.equal(booking.status, 'CONFIRMED');
+    assert.equal(booking.payment_status, 'PAID');
+    const active = access.activeCode('booking', booking.id);
+    assert.equal(active.status, 'ACTIVE');
+    const points = () => db.val('SELECT points FROM users WHERE id=?', [booking.user_id]);
+    const before = points();
+    goTo(clock.fromDb(booking.start_at));
+    assert.throws(() => access.checkOut(booking.id), /Chỉ check-out được đơn đang sử dụng/);
+    const updated = db.q1('SELECT status, checkout_at, points_awarded FROM bookings WHERE id=?', [booking.id]);
+    assert.equal(updated.status, 'CONFIRMED');
+    assert.equal(updated.checkout_at, null);
+    assert.deepEqual(access.activeCode('booking', booking.id), active);
+    assert.equal(updated.points_awarded, 0);
+    assert.equal(points(), before);
+    assertNoSurcharge(booking.id);
+  });
+
+  it('SA27 - Hai phiên lễ tân gửi check-out gần đồng thời chỉ thành công một lần', async (t) => {
+    const { booking } = await readyForCheckout(t);
+    const points = () => db.val('SELECT points FROM users WHERE id=?', [booking.user_id]);
+    const before = points();
+    const path = '/staff/booking/' + booking.code;
+    const clients = [await Client.as('letan'), await Client.as('letan')];
+    // Chuẩn bị CSRF trước để gửi hai POST liền nhau, mỗi phiên nhận thông báo riêng.
+    const tokens = await Promise.all(clients.map(client => client.csrf()));
+    const responses = await Promise.all(clients.map((client, i) =>
+      client.req('POST', path + '/checkout', { body: new URLSearchParams({ csrf_token: tokens[i] }) })
+    ));
+    for (const response of responses) {
+      assert.equal(response.status, 302);
+      assert.equal(response.location, path);
+    }
+    const pages = await Promise.all(clients.map(client => client.get(path)));
+    for (const page of pages) assert.equal(page.status, 200);
+    assert.equal(pages.filter(page => page.text.includes('Check-out thành công.')).length, 1);
+    assert.equal(pages.filter(page => page.text.includes('Chỉ check-out được đơn đang sử dụng.')).length, 1);
+
+    const updated = db.q1('SELECT status, checkout_at FROM bookings WHERE id=?', [booking.id]);
+    assert.equal(updated.status, 'COMPLETED');
+    assert.equal(updated.checkout_at, booking.end_at);
+    const rewards = db.q("SELECT points FROM loyalty_transactions WHERE user_id=? AND kind='EARN' AND ref=?",
+      [booking.user_id, 'booking:' + booking.code]);
+    assert.equal(rewards.length, 1);
+    assert.equal(points() - before, rewards[0].points);
+    assertNoSurcharge(booking.id);
+    assert.equal(db.val("SELECT COUNT(*) FROM checkin_logs WHERE booking_id=? AND action='CHECKOUT' AND result='OK'", [booking.id]), 1);
+  });
+
+  it('SA28 - Check-out đúng giờ và muộn đúng 10 phút đều không có phụ phí', async (t) => {
+    const owner = await Client.as('khach');
+    const onTime = await paidBooking(owner, { start: '10:00' });
+    const grace = await paidBooking(owner, { start: '14:00' });
+    const frozen = Date.now();
+    t.mock.method(Date, 'now', () => frozen);
+    for (const [booking, minutes] of [[onTime, 0], [grace, 10]]) {
+      clock.setOffset(clock.fromDb(booking.start_at) - frozen);
+      access.checkIn(access.activeCode('booking', booking.id).code);
+      const target = clock.fromDb(booking.end_at).plus(minutes * clock.MIN);
+      clock.setOffset(target - frozen);
+      assert.equal(clock.nowDb(), clock.toDb(target));
+      const result = access.checkOut(booking.id);
+      assert.equal(result.fee, 0);
+      assert.equal(result.surcharge_payment, null);
+      const updated = db.q1('SELECT status, checkout_at FROM bookings WHERE id=?', [booking.id]);
+      assert.equal(updated.status, 'COMPLETED');
+      assert.equal(updated.checkout_at, clock.toDb(target));
+      assertNoSurcharge(booking.id);
+    }
+  });
 });
