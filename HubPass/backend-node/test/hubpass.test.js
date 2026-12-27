@@ -67,9 +67,10 @@ describe('Thành viên & điểm thưởng', () => {
     assert.match(html, /HUBPASS20K/);
     assert.match(html, /Dùng ngay/);
     assert.match(html, /\/static\/js\/membership\.js/);
-    assert.match(html, /hp-member-grid/);
-    assert.match(html, /hp-info-grid/);
-    assert.match(html, /hp-policy-grid/);
+    assert.match(html, /hp-dk-shell/);
+    assert.match(html, /hp-dk-top/);
+    assert.match(html, /Ưu đãi của tôi/);
+    assert.match(html, /Đổi điểm nhận voucher/);
   });
 });
 
@@ -182,7 +183,7 @@ describe('Bảo mật', () => {
     assert.ok(st.includes(429));
   });
   it('không chuyển hướng ra ngoài, cookie giả bị bỏ qua', async () => {
-    for (const next of ['//evil.com', 'https://evil.com', '/\\evil.com']) assert.equal((await new Client().post('/login', { email: 'khach@hubpass.local', password: 'HubPass@123', next })).location, '/me');
+    for (const next of ['//evil.com', 'https://evil.com', '/\\evil.com']) assert.equal((await new Client().post('/login', { email: 'khach@hubpass.local', password: 'HubPass@123', next })).location, '/me/membership');
     const c = await Client.as('khach');
     c.cookie = `${c.cookie.slice(0, -3)}abc`;
     assert.equal((await c.get('/me')).status, 302);
@@ -211,7 +212,7 @@ describe('Bảo mật', () => {
     const u = link(/\/reset\/\S+/);
     assert.equal((await c.post(u, { password: 'MatKhauMoi9', password2: 'MatKhauMoi9' })).location, '/login');
     assert.equal((await c.get(u)).location, '/forgot');
-    assert.equal((await c.login('moi@x.vn', 'MatKhauMoi9')).location, '/me');
+    assert.equal((await c.login('moi@x.vn', 'MatKhauMoi9')).location, '/me/membership');
   });
 });
 

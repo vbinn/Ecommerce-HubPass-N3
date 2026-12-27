@@ -1,184 +1,161 @@
 {% extends "base.html" %}{% from "macros.html" import csrf %}
 {% block title %}Thẻ thành viên & Voucher{% endblock %}
 {% block content %}
-<div class="hp-m-wrap">
+<div class="hp-dk-page">
   <div class="container">
+    <div class="crumbs"><a href="/">Trang chủ</a> / <a href="/me">Tài khoản</a> / Thẻ thành viên &amp; Voucher</div>
     <div class="page-head">
-      <div class="crumbs"><a href="/me">Tài khoản</a> / Thành viên</div>
       <h1>Thẻ thành viên &amp; Voucher</h1>
-      <p class="muted small">Theo dõi điểm, thăng hạng và sử dụng ưu đãi HubPass.</p>
+      <p class="muted small">Quản lý hạng thành viên, tích lũy điểm và kho voucher ưu đãi đặc quyền của bạn</p>
     </div>
 
-    <div class="hp-member-grid">
-      <section class="panel hp-member-shell">
-        <h2>Thẻ thành viên HubPass</h2>
-        <div class="member-card hp-card-gold" aria-label="Thẻ thành viên HubPass">
-          <div class="hp-card-top">
-            <div class="hp-tier-label">✦ {{ (tier.name if tier else 'Member')|upper }} MEMBER</div>
-          </div>
-          <div class="hp-card-mid">
-            <div class="hp-holder">{{ me.full_name|upper }}</div>
-            <span class="hp-chip">{{ me.member_code }}</span>
-            <strong class="hp-points">{{ me.points }} <span>điểm thưởng</span></strong>
-          </div>
-          <div class="qr" aria-label="Mã QR thẻ thành viên">{{ card }}</div>
-        </div>
-      </section>
+    {% set cur_pts = (me.points or 0) | int %}
+    {% set req_pts = (redeem_points or 150) | int %}
+    {% set need_val = (need or 0) | int %}
+    {% set target_pts = (nxt.min_spent if nxt else (tier.min_spent if tier else 1)) | int %}
+    {% set pct = 100 if not nxt else ((cur_pts * 100) / target_pts) %}
+    {% set pct = 0 if pct < 0 else (100 if pct > 100 else pct) %}
 
-      <section class="panel hp-progress-panel">
-        <h2>Tiến độ hạng thành viên</h2>
-        <div class="hp-tier-track">
-          {% for t in tiers %}
-          <div class="hp-tier-step {{ 'is-current' if tier and t.name == tier.name else ('is-reached' if me.points >= t.min_spent else '') }}">
-            <span>{{ t.name }}</span>
-            <small>{{ t.min_spent }} điểm</small>
-            {% if tier and t.name == tier.name %}<b>Hạng hiện tại</b>{% endif %}
-          </div>
-          {% endfor %}
+    <div class="hp-dk-shell">
+      <aside class="hp-dk-aside" aria-label="Điều hướng tài khoản">
+        <div class="hp-dk-profile">
+          <div class="hp-dk-name">{{ me.full_name }}</div>
+          <div class="hp-dk-sub">{{ me.member_code }}</div>
+          <div class="hp-dk-sub">Hạng {{ tier.name if tier else 'Member' }}</div>
         </div>
-        {% set target = nxt.min_spent if nxt else (tier.min_spent if tier else 100) %}
-        {% set pct = ((me.points * 100) / target) | round(0, 'floor') if target else 100 %}
-        <progress class="hp-progress" max="100" value="{{ pct if pct <= 100 else 100 }}" aria-label="Tiến độ hạng thành viên"></progress>
-        <p class="hp-progress-caption small">
-          {% if nxt %}Còn <strong>{{ need }} điểm</strong> để lên hạng {{ nxt.name }}.{% else %}Bạn đã đạt hạng thành viên cao nhất ({{ tier.name if tier else 'Member' }}).{% endif %}
-        </p>
-        <div class="hp-perks">
-          <span>✓ Hạng {{ tier.name if tier else 'Member' }}</span>
-          <span>✓ Tích điểm sau khi hoàn tất</span>
-          <span>✓ Giảm {{ tier.discount_percent if tier else 0 }}% giá phòng</span>
-          <span>✓ Đổi điểm lấy voucher</span>
-        </div>
-      </section>
+        <nav class="hp-dk-nav">
+          <a href="/me/bookings">Đơn của tôi</a>
+          <a href="/me/combos">Combo của tôi</a>
+          <a href="/me/wishlist">Phòng yêu thích</a>
+          <a href="/me/membership" class="is-active" aria-current="page">Thẻ thành viên &amp; voucher</a>
+          <a href="/me/notifications">Thông báo</a>
+          <a href="/me/profile">Hồ sơ &amp; mật khẩu</a>
+        </nav>
+      </aside>
 
-      <form class="panel hp-redeem-box" method="post" action="/me/membership/redeem">
-        {{ csrf() }}
-        <h2>Đổi điểm lấy voucher</h2>
-        <div class="hp-redeem-content">
-          <div class="hp-reward-ticket">
-            <small>VOUCHER</small>
-            <strong>{{ redeem_value|vnd }}</strong>
-            <span>HubPass</span>
+      <div class="hp-dk-main">
+        <div class="hp-dk-top">
+          <div class="hp-dk-card" aria-label="Thẻ thành viên HubPass">
+            <div class="hp-dk-card-head">
+              <div class="hp-dk-brand">
+                <span class="hp-dk-mark">H</span>
+                <div><strong>HubPass</strong><small>MEMBERSHIP PASS</small></div>
+              </div>
+              <span class="hp-dk-tier-pill">★ {{ (tier.name if tier else 'Member') | upper }} MEMBER</span>
+            </div>
+            <div class="hp-dk-card-body">
+              <div>
+                <div class="hp-dk-holder">{{ me.full_name | upper }}</div>
+                <div class="hp-dk-code">{{ me.member_code }}</div>
+                <div class="hp-dk-pts"><strong>{{ cur_pts }}</strong><span>Điểm thưởng</span></div>
+              </div>
+              <div class="hp-dk-qr" aria-label="Mã QR thẻ thành viên">{{ card }}</div>
+            </div>
           </div>
-          <div>
-            <strong class="hp-redeem-points">{{ redeem_points }} điểm</strong>
-            <small>đổi lấy voucher</small>
-            <strong>{{ redeem_value|vnd }}</strong>
-          </div>
-        </div>
-        {% set redeem_pct = ((me.points * 100) / redeem_points) | round(0, 'floor') if redeem_points else 100 %}
-        <progress class="hp-progress hp-redeem-progress" max="100" value="{{ redeem_pct if redeem_pct <= 100 else 100 }}" aria-label="Tiến độ đổi voucher"></progress>
-        <p class="small muted">Số dư hiện tại: {{ me.points }} điểm</p>
-        <button class="btn btn-hl btn-block" type="submit" {{ 'disabled' if me.points < redeem_points else '' }}>Đổi voucher ngay</button>
-      </form>
-    </div>
 
-    <div class="hp-info-grid">
-      <section class="panel hp-benefits-panel">
-        <h2>Đặc quyền thành viên</h2>
-        <p class="muted small">Mốc hạng được tính theo tổng điểm tích lũy.</p>
-        <div class="table-wrap">
-          <table class="table hp-tier-table">
-            <thead><tr><th>Hạng</th><th class="num">Điểm yêu cầu</th><th class="num">Ưu đãi</th></tr></thead>
-            <tbody>
-              {% for t in tiers %}
-              <tr class="{{ 'is-current' if tier and t.name == tier.name else '' }}">
-                <td><strong>{{ t.name }}</strong></td>
-                <td class="num">{{ t.min_spent }} điểm</td>
-                <td class="num">{{ t.discount_percent }}% giảm</td>
-              </tr>
+          <section class="hp-dk-panel hp-dk-progress-box">
+            <div class="hp-dk-prog-head">
+              <div>
+                <h2>Hạng thành viên hiện tại: {{ tier.name if tier else 'Member' }}</h2>
+                <p class="small muted">{% if nxt %}Còn thiếu <strong>{{ need_val }} điểm</strong> để lên {{ nxt.name }}{% else %}Bạn đã đạt hạng thành viên cao nhất{% endif %}</p>
+              </div>
+              <div class="small muted right">{% if nxt %}<strong>{{ cur_pts }}</strong> / {{ target_pts }} điểm{% endif %}</div>
+            </div>
+            <div class="hp-dk-bar"><span style="width: {{ pct | round(0) | int }}%"></span></div>
+            <div class="hp-dk-meta-row">
+              <span class="hp-dk-pts-pill">🪙 {{ cur_pts }} điểm thưởng khả dụng</span>
+              <div class="hp-dk-perks">
+                <span>✓ Giảm {{ tier.discount_percent if tier else 0 }}% giá phòng</span>
+                <span>✓ Tích điểm khi đơn hoàn tất</span>
+                <span>✓ Dùng mã voucher khi đặt chỗ</span>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <section class="hp-dk-panel mt">
+          <div class="hp-dk-sec-head"><h2>Kho Voucher &amp; Ưu đãi</h2></div>
+          <div class="hp-dk-tabs" role="tablist">
+            <button type="button" class="hp-dk-tab is-active" data-dk-tab="all">Tất cả ({{ (mine|length) + (pub|length) }})</button>
+            <button type="button" class="hp-dk-tab" data-dk-tab="mine">Ưu đãi của tôi ({{ mine|length }})</button>
+            <button type="button" class="hp-dk-tab" data-dk-tab="redeem">Đổi điểm nhận voucher</button>
+            <button type="button" class="hp-dk-tab" data-dk-tab="history">Lịch sử sử dụng ({{ (used|length if used else 0) + (txs|length) }})</button>
+          </div>
+
+          <div class="hp-dk-pane is-active" data-dk-pane="all">
+            <div class="hp-dk-voucher-grid">
+              {% for v in pub %}
+              <article class="hp-dk-voucher">
+                <div class="hp-dk-v-left"><small>MÃ</small><strong>{{ v.code }}</strong></div>
+                <div class="hp-dk-v-body">
+                  <div class="hp-dk-v-title">{{ v.description }}</div>
+                  <div class="hp-dk-v-meta">Áp dụng theo điều kiện hệ thống · Công khai</div>
+                  <div class="hp-dk-v-actions"><span class="hp-dk-tag">Ưu đãi mở</span><a class="hp-dk-btn-ghost" href="{{ '/combos' if v.applies_to == 'COMBO' else '/rooms' }}">Dùng ngay</a></div>
+                </div>
+              </article>
               {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      </section>
+              {% for v in mine %}
+              <article class="hp-dk-voucher">
+                <div class="hp-dk-v-left is-gold"><small>VOUCHER</small><strong>{{ v.code }}</strong></div>
+                <div class="hp-dk-v-body">
+                  <div class="hp-dk-v-title">{{ v.description }}</div>
+                  <div class="hp-dk-v-meta">HSD: {{ v.ends_at|dd }}</div>
+                  <div class="hp-dk-v-actions"><span class="hp-dk-tag">Khả dụng</span><a class="hp-dk-btn-ghost" href="{{ '/combos' if v.applies_to == 'COMBO' else '/rooms' }}">Dùng ngay</a></div>
+                </div>
+              </article>
+              {% endfor %}
+              <form class="hp-dk-voucher" method="post" action="/me/membership/redeem">
+                {{ csrf() }}
+                <div class="hp-dk-v-left"><small>ĐỔI</small><strong>{{ redeem_value|vnd }}</strong></div>
+                <div class="hp-dk-v-body">
+                  <div class="hp-dk-v-title">Voucher đổi điểm HubPass</div>
+                  <div class="hp-dk-v-meta">Đổi bằng {{ req_pts }} điểm · Còn {{ cur_pts }} điểm</div>
+                  <div class="hp-dk-v-actions"><button class="hp-dk-btn-ghost" type="submit" {{ 'disabled' if cur_pts < req_pts else '' }}>Đổi ngay ({{ req_pts }} điểm)</button></div>
+                </div>
+              </form>
+            </div>
+          </div>
 
-      <section class="panel hp-earn-panel">
-        <h2>Cách tích điểm</h2>
-        <div class="hp-earn-steps">
-          <div><span class="hp-step-icon">▤</span><small>1</small><strong>Đặt dịch vụ</strong></div>
-          <i></i>
-          <div><span class="hp-step-icon">✓</span><small>2</small><strong>Hoàn tất đơn</strong></div>
-          <i></i>
-          <div><span class="hp-step-icon hp-step-gold">◉</span><small>3</small><strong>Nhận 1 điểm<br> / 10.000đ</strong></div>
-        </div>
-        <div class="hp-earn-callout"><strong>10.000đ = 1 điểm</strong><span>Đơn hoàn tất, cộng 1 lần.</span></div>
-        <p class="small muted">Điểm dùng để xét hạng và đổi voucher. Giao dịch bị hủy không được tính là hoàn tất.</p>
-      </section>
+          <div class="hp-dk-pane" data-dk-pane="mine">
+            <div class="hp-dk-voucher-grid">
+              {% for v in mine %}
+              <article class="hp-dk-voucher">
+                <div class="hp-dk-v-left is-gold"><small>CODE</small><strong>{{ v.code }}</strong></div>
+                <div class="hp-dk-v-body"><div class="hp-dk-v-title">{{ v.description }}</div><div class="hp-dk-v-meta">HSD: {{ v.ends_at|dd }}</div><div class="hp-dk-v-actions"><span class="hp-dk-tag">Khả dụng</span><a class="hp-dk-btn-ghost" href="{{ '/combos' if v.applies_to == 'COMBO' else '/rooms' }}">Dùng ngay</a></div></div>
+              </article>
+              {% else %}<p class="muted small">Chưa có voucher riêng.</p>{% endfor %}
+            </div>
+          </div>
 
-      <section class="panel hp-voucher-panel">
-        <h2>Kho voucher &amp; ưu đãi</h2>
-        <div class="hp-tabs" role="tablist" aria-label="Các loại voucher">
-          <button type="button" class="hp-tab is-active" id="tab-mine" role="tab" aria-selected="true" aria-controls="pane-mine" data-tab="mine">Voucher của tôi ({{ mine|length }})</button>
-          <button type="button" class="hp-tab" id="tab-pub" role="tab" aria-selected="false" aria-controls="pane-pub" data-tab="pub">Ưu đãi công khai ({{ pub|length }})</button>
-          <button type="button" class="hp-tab" id="tab-history" role="tab" aria-selected="false" aria-controls="pane-history" data-tab="history">Lịch sử ({{ (used|length if used else 0) + txs|length }})</button>
-        </div>
+          <div class="hp-dk-pane" data-dk-pane="redeem">
+            <form class="hp-dk-redeem-card" method="post" action="/me/membership/redeem">
+              {{ csrf() }}
+              <div><strong>{{ req_pts }} điểm = voucher {{ redeem_value|vnd }}</strong><div class="small muted">Số dư hiện tại: {{ cur_pts }} điểm · 10.000đ = 1 điểm (đơn hoàn tất, cộng 1 lần).</div></div>
+              <button class="btn btn-hl" type="submit" {{ 'disabled' if cur_pts < req_pts else '' }}>Đổi voucher ngay</button>
+            </form>
+          </div>
 
-        <div class="hp-tab-pane is-active" id="pane-mine" role="tabpanel" aria-labelledby="tab-mine" data-pane="mine">
-          <div class="hp-voucher-list">
-            {% for v in mine %}
-            <article class="hp-ticket">
-              <div class="hp-ticket-code">{{ v.code }}</div>
-              <div class="hp-ticket-body"><strong>{{ v.description }}</strong><small class="muted">Hạn: {{ v.ends_at|dd }}</small></div>
-              <a class="hp-ticket-action" href="/rooms">Dùng ngay →</a>
-            </article>
-            {% else %}
-            <p class="muted small">Chưa có voucher riêng. Đổi điểm để nhận ưu đãi.</p>
+          <div class="hp-dk-pane" data-dk-pane="history">
+            {% for u in used or [] %}<div class="hp-dk-hist-row"><span>Voucher {{ u.code }}</span><strong class="money">-{{ u.amount|vnd }}</strong></div>{% endfor %}
+            {% for t in txs %}<div class="hp-dk-hist-row"><span>{{ t.created_at|dt }} · {{ t.note }}</span><strong class="money {{ 'is-plus' if t.points > 0 else 'is-minus' }}">{{ '+' if t.points > 0 }}{{ t.points }}</strong></div>{% else %}<p class="muted small">Chưa có giao dịch điểm.</p>{% endfor %}
+          </div>
+        </section>
+
+        <section class="hp-dk-panel mt">
+          <h2>★ Đặc quyền thăng hạng thành viên</h2>
+          <div class="hp-dk-tiers">
+            {% for t in tiers %}
+            {% set is_cur = tier and t.name == tier.name %}
+            <div class="hp-dk-tier-col {{ 'is-current' if is_cur else '' }}">
+              <div class="hp-dk-tc-head"><strong>{{ t.name }}</strong>{% if is_cur %}<span class="hp-dk-now-badge">ĐANG Ở ĐÂY</span>{% endif %}</div>
+              <div class="hp-dk-tc-min">Từ {{ t.min_spent }} điểm</div>
+              <div class="hp-dk-tc-desc">Giảm {{ t.discount_percent }}% · Nhân điểm ×{{ t.points_multiplier }}</div>
+            </div>
             {% endfor %}
           </div>
-        </div>
-
-        <div class="hp-tab-pane" id="pane-pub" role="tabpanel" aria-labelledby="tab-pub" data-pane="pub" hidden>
-          <div class="hp-voucher-list">
-            {% for v in pub %}
-            <article class="hp-ticket">
-              <div class="hp-ticket-code">{{ v.code }}</div>
-              <div class="hp-ticket-body"><strong>{{ v.description }}</strong><small class="muted">Hạn: {{ v.ends_at|dd }}</small></div>
-              <a class="hp-ticket-action" href="/rooms">Dùng ngay →</a>
-            </article>
-            {% else %}
-            <p class="muted small">Hiện chưa có ưu đãi công khai.</p>
-            {% endfor %}
-          </div>
-        </div>
-
-        <div class="hp-tab-pane hp-history-pane" id="pane-history" role="tabpanel" aria-labelledby="tab-history" data-pane="history" hidden>
-          <h3>Giao dịch điểm</h3>
-          {% for t in txs %}
-          <div class="row between small hp-row-line"><span>{{ t.created_at|dt }} · {{ t.note }}</span><strong class="{{ 'hp-earned' if t.points > 0 else 'hp-spent' }}">{{ '+' if t.points > 0 }}{{ t.points }} điểm</strong></div>
-          {% else %}
-          <p class="muted small">Chưa có giao dịch điểm.</p>
-          {% endfor %}
-          {% if used %}
-          <h3 class="hp-used-heading">Voucher đã sử dụng</h3>
-          {% for u in used %}
-          <div class="row between small hp-row-line"><span>{{ u.code }} · Đã sử dụng</span><strong class="money">-{{ u.amount|vnd }}</strong></div>
-          {% endfor %}
-          {% endif %}
-        </div>
-      </section>
-    </div>
-
-    <section class="panel hp-policy-panel">
-      <h2>Điều kiện &amp; chính sách sử dụng HubPass</h2>
-      <div class="hp-policy-grid">
-        <details class="hp-acc" open>
-          <summary>Điểm thưởng &amp; Voucher</summary>
-          <p>1 điểm = 1 VND, cộng khi đơn hoàn tất. Mỗi đơn chỉ nhận điểm một lần.</p>
-        </details>
-        <details class="hp-acc">
-          <summary>Đặt &amp; hủy chỗ</summary>
-          <p>Phí hủy 20%; mốc &gt;6h, 2–6h và &lt;2h áp dụng chính sách hoàn tương ứng.</p>
-        </details>
-        <details class="hp-acc">
-          <summary>Giờ hoạt động</summary>
-          <p>07:30–18:00, thứ Hai đến thứ Sáu.</p>
-        </details>
-        <details class="hp-acc">
-          <summary>Quy định sử dụng không gian</summary>
-          <p>Pantry, khu chung, POD và phòng họp áp dụng điều kiện sử dụng riêng.</p>
-        </details>
+        </section>
       </div>
-    </section>
+    </div>
   </div>
 </div>
 {% endblock %}

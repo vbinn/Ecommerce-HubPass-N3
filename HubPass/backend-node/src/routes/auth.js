@@ -48,7 +48,7 @@ function sendVerification(u) {
 function startSession(c, uid) { c.session.clear(); c.session.set('uid', uid); }
 
 function register(c) {
-  if (c.user) return redirect('/me');
+  if (c.user) return redirect('/me/membership');
   if (c.method === 'GET') return render('auth/register.html', { form: {} });
   const f = c.form, name = f.get('full_name', '').trim(), email = f.get('email', '').trim().toLowerCase(), phone = f.get('phone', '').trim();
   const err = [...name].length < 2 ? 'Vui lòng nhập họ tên.'
@@ -66,11 +66,11 @@ function register(c) {
   audit.log('auth.register', 'user', id, { actor: user });
   sendVerification(user);
   flash('Đăng ký thành công. Chào mừng bạn đến với HubPass!', 'success');
-  return redirect('/me');
+  return redirect('/me/membership');
 }
 
 function login(c) {
-  if (c.user) return redirect('/me');
+  if (c.user) return redirect('/me/membership');
   if (c.method === 'GET') return render('auth/login.html');
   const fail = (msg, status) => { flash(msg, 'error'); return render('auth/login.html', {}, status); };
   if (throttle(c.ip)) return fail('Quá nhiều lần thử. Vui lòng đợi vài phút rồi thử lại.', 429);
@@ -88,8 +88,8 @@ function login(c) {
   startSession(c, u.id);
   if (u.role !== 'CUSTOMER') audit.log('auth.login', 'user', u.id, { actor: u });
   flash(`Xin chào, ${u.full_name}!`, 'success');
-  if (c.values.get('next')) return redirect(safeNext('/me'));
-  return redirect({ ADMIN: '/admin', RECEPTION: '/staff', FNB_STAFF: '/staff/fnb' }[u.role] || '/me');
+  if (c.values.get('next')) return redirect(safeNext('/me/membership'));
+  return redirect({ ADMIN: '/admin', RECEPTION: '/staff', FNB_STAFF: '/staff/fnb' }[u.role] || '/me/membership');
 }
 
 function logout(c) {

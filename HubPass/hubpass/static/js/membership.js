@@ -1,5 +1,13 @@
 'use strict';
 
+document.querySelectorAll('.hp-dk-tab').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    const key = tab.dataset.dkTab;
+    document.querySelectorAll('.hp-dk-tab').forEach((button) => button.classList.toggle('is-active', button === tab));
+    document.querySelectorAll('.hp-dk-pane').forEach((pane) => pane.classList.toggle('is-active', pane.dataset.dkPane === key));
+  });
+});
+
 document.querySelectorAll('.hp-tab').forEach((btn) => {
   btn.addEventListener('click', () => {
     const key = btn.dataset.tab;
