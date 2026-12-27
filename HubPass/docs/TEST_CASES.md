@@ -72,3 +72,30 @@ Ngày 27/12/2026, Codex chạy lại `npm test` trong `HubPass/backend-node` t�
 | [`acc3b56`](https://github.com/vbinn/Ecommerce-HubPass-N3/commit/acc3b56) | Mạng và thu hồi | Mô phỏng offline, lỗi request và timeout cho trạng thái trung tính. Khi online, vé được xác minh lại. Khi dữ liệu vé không còn mã hoặc đổi ID, giao diện gỡ QR, mã chữ và nút sao chép cũ. |
 
 Khi tab hiển thị, giao diện kiểm tra lại HTML vé và giờ máy chủ theo chu kỳ 10 giây hoặc sớm hơn ở mốc biên. Việc phát hiện thu hồi có độ trễ. Backend quyết định quyền truy cập. Các phép đo trên vé mẫu và mô phỏng trên chưa xác nhận sinh viên đã tự kiểm tra trên thiết bị thật.
+
+## F16
+
+**Check-in · [Issue #9](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/9) · Cao Thị Kim Mẫn · Chờ review**
+
+Ngày 27/12/2026, Codex chạy trên `feature/smart-access` tại `ca1281c` cùng SA22 chưa commit. Từ `backend-node/`, lệnh `node --disable-warning=ExperimentalWarning --test test/access.test.js` đạt 22/22, gồm 12/12 F16. `npm test` đạt 46/46, gồm mua combo, nhận nước và check-in/out. Dùng SQLite tạm của `test/helper.js` và đồng hồ mô phỏng.
+
+| Test | Commit | Tình huống | Kết quả thực tế |
+|---|---|---|---|
+| SA11 | `f5c1d0c` | Mã ACTIVE, đã thanh toán, đúng giờ bắt đầu | Đạt. CONFIRMED chuyển IN_USE, checkin_at đúng giờ, CHECKIN OK đúng đơn. |
+| SA12 | `f5c1d0c` | Mã không tồn tại | Đạt. DENIED, không gắn nhầm mã hoặc đơn, mã thật giữ nguyên. |
+| SA13 | `9da1e84` | Sớm 10 phút 1 giây | Đạt sau sửa. CONFIRMED, checkin_at NULL. |
+| SA14 | `9da1e84` | Sớm đúng 10 phút | Đạt. IN_USE và ghi đúng giây. |
+| SA15 | `9da1e84` | Thiếu 1 đồng, sau đó giả lập CONFIRMED có mã nhưng vẫn UNDERPAID | Đạt. Luồng thật không cấp mã. Luồng giả lập từ chối vì thiếu tiền. |
+| SA16 | `80a7324` | Quét lại tại quầy sau một phút | Đạt. OK rồi DENIED, giữ giờ vào ban đầu. |
+| SA17 | `2c0521c` | Thu hồi mã rồi quét đúng giờ | Đạt. REVOKED bị từ chối, đơn vẫn CONFIRMED. |
+| SA18 | `0368459` | Gọi trực tiếp checkIn sau valid_until 1 giây để tách NO_SHOW | Đạt. DENIED vì hết hạn, checkin_at NULL. |
+| SA19 | `9a87edd` | Phòng MAINTENANCE | Đạt. Từ chối vì bảo trì, mã vẫn ACTIVE. |
+| SA20 | `2d058d9` | Năm lượt quá sớm rồi quét trong giờ | Đạt theo cơ chế hiện tại. Lượt 6 và 7 bị khóa. Lượt 8 thành công khi còn bốn lượt DENIED trong 10 phút. |
+| SA21 | `ca1281c` | Quét trước valid_from một giây rồi đúng giờ bắt đầu | Đạt. Hai log DENIED rồi OK đúng đơn, mã, nhân viên, lý do và thời gian. checkin_at khớp lượt OK. |
+| SA22 | Chưa commit khi chạy | Hai booking có valid_from cũ sớm 15 phút, lần lượt vào qua POST /staff/checkin và POST /api/iot/open | Đạt. Cả hai từ chối lúc sớm 10 phút 1 giây, cho vào đúng 10 phút. Mở lại đúng phòng sau một phút ghi DOOR_OPEN, không thêm CHECKIN hoặc đổi giờ vào. Mốc lưu cũ giữ nguyên. |
+
+### Đối chiếu nghiệm thu
+
+- Trước sửa, SA13 cho vào sớm 10 phút 1 giây, SA14 đạt (37/38 toàn bộ khi có SA14). Sau sửa cả hai đạt. Theo REQUIREMENTS.md F16 và #9, `services/access.js` lấy giá trị nhỏ hơn giữa cấu hình và 10 phút cho booking. Khi đọc mã cũ, lấy mốc muộn hơn giữa giới hạn này và valid_from. Không đổi ân hạn đến trễ, thời gian sau kết thúc hay cấu hình combo. BUSINESS_RULES.md §5.1 còn ghi 15 phút trước giờ vào.
+- Đạt các trường hợp đã thử của F16, #9 và §5.2 về mã, thời gian, thanh toán, trạng thái và bảo trì. Chưa phát hiện hồi quy trong bộ test. API IoT mô phỏng hỗ trợ khách tự vào. Chưa kiểm tra phần cứng, chưa thấy nút tự check-in riêng trên web khách hàng.
+- §5.1 còn thiếu. Bộ đếm cộng mọi DENIED cùng mã trong 10 phút, kể cả lý do nghiệp vụ và lượt đang khóa, nên có thể kéo dài khóa. Chưa xác định chuỗi sai liên tiếp. Lễ tân thấy lỗi khi quét và có nhật ký, chưa thấy cảnh báo chủ động khi đạt ngưỡng. Chờ nhóm thống nhất.

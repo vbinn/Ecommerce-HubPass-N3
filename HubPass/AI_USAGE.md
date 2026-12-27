@@ -28,6 +28,9 @@
 | 27/12/2026 | Cao Thị Kim Mẫn | Codex | F15 · #8 | Rà soát badge | Kiểm tra mạng, timer và hiển thị | Mô phỏng chuyển tab, phát hiện độ trễ khi mất mạng và đo badge trên Edge | Mẫn yêu cầu xử lý ngay khi offline | Chưa xác nhận |
 | 27/12/2026 | Cao Thị Kim Mẫn | Codex | F15 · #8 | Mất kết nối và thu hồi | Đồng bộ lại và bỏ mã cũ | Sửa JavaScript, mô phỏng offline, online, lỗi, timeout, mất và đổi ID mã | Mẫn xác định cách xử lý, commit `acc3b56` | Chưa xác nhận |
 | 27/12/2026 | Cao Thị Kim Mẫn | Codex | F15 · #8 | Tài liệu | Đối chiếu commit và chạy lại kiểm thử | Xác minh 9 commit, chạy 34/34 đạt tại `acc3b56`, cập nhật 4 tài liệu | Chờ Mẫn kiểm tra nội dung | Chưa xác nhận |
+| 27/12/2026 | Cao Thị Kim Mẫn | Codex | F16 · [Issue #9](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/9) | Phân tích, test, sửa lỗi | Kiểm tra mã, thanh toán và hai biên vào sớm | Viết SA11–SA15, tái hiện lỗi 15 phút và sửa giới hạn booking trong access.js · `f5c1d0c`, `9da1e84` | Mẫn chốt 10 phút và phê duyệt sửa, giữ nguyên combo | Chưa xác nhận |
+| 27/12/2026 | Cao Thị Kim Mẫn | Codex | F16 · #9 | Kiểm thử | Kiểm tra quét trùng, thu hồi, hết hạn, bảo trì, khóa và nhật ký | Viết SA16–SA21, phát hiện khóa có thể kéo dài. [Lịch sử commit](docs/TEST_CASES.md#f16) | Mẫn xác định tình huống, quản lý commit đến `ca1281c`, hoãn thay đổi khóa nâng cao | Chưa xác nhận |
+| 27/12/2026 | Cao Thị Kim Mẫn | Codex | F16 · #9 | Hồi quy và tài liệu | Kiểm tra mã cũ ở quầy và IoT, đối chiếu nghiệm thu | Viết SA22, chạy 22/22 Smart Access và 46/46 toàn bộ, cập nhật bốn tài liệu | Mẫn giao phạm vi. Chưa xác nhận Mẫn tự chạy lại hoặc kiểm tra thiết bị thật | Chưa xác nhận |
 | | | | | | | | | |
 
 ## Quy tắc ghi

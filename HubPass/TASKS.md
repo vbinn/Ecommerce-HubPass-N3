@@ -31,7 +31,7 @@
 ### Mẫn – Smart Access (`feature/smart-access`)
 - [ ] F14 Sinh mã ngẫu nhiên cho từng lượt đặt — [Issue #7](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/7) · [SA01–SA04](docs/TEST_CASES.md#f14) đạt 4/4 ngày 27/12/2026. Chờ Mẫn xác nhận đã tự chạy và hiểu code trước khi đánh dấu hoàn thành.
 - [ ] F15 Tạo QR từ token — **Chờ review** · [Issue #8](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/8) · [SA05–SA10](docs/TEST_CASES.md#f15) đạt 6/6 ngày 27/12/2026. Đã cải tiến vé đặt phòng, sao chép mã, bố cục theo màn hình và badge hiệu lực. Chờ Mẫn xác nhận tự chạy và hiểu code trước khi đánh dấu hoàn thành.
-- [ ] F16 Check-in (kiểm tra mã, thời gian, thanh toán)
+- [ ] F16 Check-in (kiểm tra mã, thời gian, thanh toán) — **Chờ review** · [Issue #9](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/9) · [SA11–SA22](docs/TEST_CASES.md#f16) đạt 12/12 ngày 27/12/2026, gồm mã cũ tại quầy và IoT. Chờ Bình review. Nhóm chưa chốt thay đổi khóa tạm và cảnh báo chủ động cho lễ tân.
 - [ ] F17 Check-out
 - [ ] F18 Theo dõi thời gian sử dụng + nhật ký ra vào
 - [ ] Quản lý mã: hết hạn, thu hồi, chống dùng trái phép

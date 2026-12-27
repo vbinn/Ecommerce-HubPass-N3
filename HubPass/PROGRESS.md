@@ -33,7 +33,7 @@ Trạng thái: `Chưa làm` / `Đang làm` / `Chờ review` / `Xong (đã test)`
 |----|-----------|-----------|---------|
 | F14 | Sinh mã | Chờ review | 27/12/2026 · [Issue #7](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/7) · [SA01–SA04](docs/TEST_CASES.md#f14) đạt 4/4 trên SQLite tạm. Đơn chưa trả hoặc trả thiếu không có mã. Đơn trả đủ có đúng một mã, gửi lại webhook không tạo thêm mã. |
 | F15 | Mã QR xác thực | Chờ review | 27/12/2026 · [Issue #8](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/8) · [SA05–SA10 và kiểm tra giao diện](docs/TEST_CASES.md#f15). QR trên vé chứa đúng mã của đơn. Codex chạy `npm test` tại `acc3b56`, đạt 34/34, gồm 6/6 ca F15. |
-| F16 | Check-in | Chưa làm | |
+| F16 | Check-in | Chờ review | 27/12/2026 · [Issue #9](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/9) · [SA11–SA22](docs/TEST_CASES.md#f16) đạt 12/12. Smart Access 22/22, toàn bộ 46/46. Chờ Bình review. Cơ chế khóa liên tiếp và cảnh báo chủ động còn mở. |
 | F17 | Check-out | Chưa làm | |
 | F18 | Theo dõi thời gian | Chưa làm | |
 | F33 | IoT (mô phỏng) | Chưa làm | |
@@ -82,16 +82,18 @@ Trạng thái: `Chưa làm` / `Đang làm` / `Chờ review` / `Xong (đã test)`
 | | | | | |
 
 ## Vướng mắc cần nhóm quyết định
+- F16 · Mẫn và nhóm cần thống nhất cách đếm lỗi liên tiếp, đối tượng bị khóa khi mã không tồn tại và cảnh báo Staff. SA20 ghi nhận lượt quét trong lúc khóa có thể kéo dài khóa. Chưa thay đổi cơ chế này.
 - (ghi tại đây, kèm người cần hỏi)
 
 ## Change Log (bắt buộc theo GV: mọi thay đổi lớn sau khi chốt phạm vi)
 | Ngày | Người | Thay đổi | Lý do | Tác động (module/tiến độ) |
 |------|-------|----------|-------|---------------------------|
+| 27/12/2026 | Cao Thị Kim Mẫn | F16 · `9da1e84` giới hạn booking vào sớm tối đa 10 phút | SA13 từng cho vào sớm 10 phút 1 giây. REQUIREMENTS.md F16 và #9 chốt 10 phút, BUSINESS_RULES.md §5.1 vẫn ghi 15 phút. | Áp dụng khi cấp và đọc mã, check-in, IoT. Giữ cấu hình chung của combo, ân hạn đến trễ và thời gian sau kết thúc. |
 | | | | | |
 
 ## Bước tiếp theo của từng người
 - Trí: 
-- Mẫn: 
+- Mẫn: Gửi F16 cho Bình review, đối chiếu §5.1 với nhóm. Đã mô phỏng tự check-in qua IoT, chưa thấy luồng tự check-in riêng trên web khách hàng.
 - Quỳnh: 
 - Duyên: 
 - Tùng: 
@@ -102,6 +104,7 @@ Thiếu hoặc sơ sài thì điểm tối đa của nhóm là 6. Mỗi người
 
 | Thành viên | Việc đã làm (cụ thể) | Issue / PR / commit | % đóng góp |
 |-----------|----------------------|---------------------|-----------|
+| Cao Thị Kim Mẫn | F16 · Xác định tình huống kiểm thử, chốt giới hạn 10 phút, phê duyệt sửa lỗi và quản lý commit. Codex hỗ trợ viết test, sửa giới hạn, chạy kiểm thử và soạn tài liệu. | [Issue #9](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/9) · [Commit từng test](docs/TEST_CASES.md#f16) · SA22 chưa commit khi kiểm thử | Chưa đánh giá |
 | Trí | | | |
 | Cao Thị Kim Mẫn | F14 · Tạo Issue, xác định các tình huống kiểm thử, commit và push 4 test do Codex hỗ trợ viết và chạy. Logic cấp mã đã có sẵn. | [Issue #7](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/7) · SA01 `cfeb309`, SA02 `57c5784`, SA03 `62bdf3b`, SA04 `1890a39` | |
 | Cao Thị Kim Mẫn | F15 · Xác định tình huống kiểm thử, yêu cầu giao diện và quản lý các commit trên nhánh cá nhân. Codex hỗ trợ viết test, chỉnh vé và kiểm thử. Bộ tạo QR đã có sẵn. | [Issue #8](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/8) · [6 commit SA05–SA10](docs/TEST_CASES.md#f15) · Vé và sao chép `59c6534`, responsive `a377cf2`, hiệu lực và thu hồi `acc3b56` | |
@@ -113,6 +116,7 @@ Thiếu hoặc sơ sài thì điểm tối đa của nhóm là 6. Mỗi người
 ## Bảo mật và kiểm thử (theo từng người)
 | Người | Test case đã viết | Đã chạy | Lỗi đã sửa | Bảo mật đã kiểm tra (SQLi/XSS/CSRF/IDOR…) |
 |-------|------------------|---------|-----------|-------------------------------------------|
+| Cao Thị Kim Mẫn | F16 · SA11–SA22 | Codex chạy 12/12 đạt trên SQLite tạm | SA13 từ thất bại sang đạt sau `9da1e84`. SA14 đạt cả trước và sau. | Kiểm tra mã sai, thu hồi, hết hạn, quét trùng và khóa tạm. |
 | Trí | | | | |
 | Cao Thị Kim Mẫn | F14 · SA01–SA04 trong `backend-node/test/access.test.js` | Codex chạy `npm test` tại `1890a39`, đạt 28/28, gồm 4/4 test F14 | Không sửa code nghiệp vụ | |
 | Cao Thị Kim Mẫn | F15 · SA05–SA10 trong `backend-node/test/access.test.js` | Codex chạy 6/6 đạt. Kiểm tra giao diện và mô phỏng JavaScript ghi riêng trong TEST_CASES.md. | Badge về trung tính khi offline, bỏ mã cũ khi phát hiện thu hồi | SA08 kiểm tra quyền xem đơn giữa hai tài khoản khách (IDOR) |
