@@ -14,20 +14,30 @@ function addUser(email, name, role, phone, spent = 0, points = 0) {
 }
 
 function run() {
-  if (db.val('SELECT COUNT(*) FROM users', [], 0)) return false;
+  if (db.val('SELECT COUNT(*) FROM users', [], 0)) {
+    migrateMembershipTiers();
+    return false;
+  }
   db.tx(fill);
   return true;
+}
+
+function migrateMembershipTiers() {
+  const tiers = db.q('SELECT id, name, min_spent FROM membership_tiers ORDER BY sort');
+  const oldDefaults = [['Member', 0], ['Silver', 2_000_000], ['Gold', 6_000_000]];
+  if (tiers.length !== oldDefaults.length || tiers.some((t, i) => t.name !== oldDefaults[i][0] || t.min_spent !== oldDefaults[i][1])) return;
+  [0, 50, 100].forEach((points, i) => db.x('UPDATE membership_tiers SET min_spent=? WHERE id=?', [points, tiers[i].id]));
 }
 
 function fill() {
   const now = clock.now(), nowS = clock.nowDb(), rows = (table, cols, data) => data.map((d) => db.insert(table, Object.fromEntries(cols.map((c, i) => [c, d[i]]))));
   settings.seedDefaults();
-  rows('membership_tiers', ['name', 'min_spent', 'discount_percent', 'points_multiplier', 'sort'], [['Member', 0, 0, 1, 0], ['Silver', 2_000_000, 3, 1.2, 1], ['Gold', 6_000_000, 5, 1.5, 2]]);
+  rows('membership_tiers', ['name', 'min_spent', 'discount_percent', 'points_multiplier', 'sort'], [['Member', 0, 0, 1, 0], ['Silver', 50, 3, 1.2, 1], ['Gold', 100, 5, 1.5, 2]]);
   addUser('admin@hubpass.local', 'Quản trị HubPass', 'ADMIN', '0900000001');
   addUser('letan@hubpass.local', 'Lễ tân Minh Anh', 'RECEPTION', '0900000002');
   addUser('fnb@hubpass.local', 'Nhân viên pha chế Hải', 'FNB_STAFF', '0900000003');
   const customers = [
-    addUser('khach@hubpass.local', 'Nguyễn Văn An', 'CUSTOMER', '0912345678', 2_300_000, 420),
+    addUser('khach@hubpass.local', 'Nguyễn Văn An', 'CUSTOMER', '0912345678', 2_300_000, 60),
     addUser('khach2@hubpass.local', 'Trần Thị Bích', 'CUSTOMER', '0987654321'),
     addUser('vip@hubpass.local', 'Lê Quốc Cường', 'CUSTOMER', '0977000111', 6_400_000, 1500),
   ];

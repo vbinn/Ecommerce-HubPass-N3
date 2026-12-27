@@ -113,12 +113,11 @@ module.exports = {
   },
   membership_tiers: {
     title: 'Hạng thành viên', table: 'membership_tiers', order: 'min_spent', archive: null,
-    cols: ['name', 'min_spent', 'discount_percent', 'points_multiplier'],
+    cols: ['name', 'min_spent', 'discount_percent'],
     fields: [
       { name: 'name', label: 'Tên hạng', type: 'text', req: true },
-      { name: 'min_spent', label: 'Tổng chi tiêu tối thiểu (đ)', type: 'money', req: true },
+      { name: 'min_spent', label: 'Điểm tối thiểu để lên hạng', type: 'number', req: true, lo: 0 },
       { name: 'discount_percent', label: 'Ưu đãi giảm giá (%)', type: 'number', lo: 0, hi: 50 },
-      { name: 'points_multiplier', label: 'Hệ số điểm thưởng', type: 'float', req: true },
       { name: 'sort', label: 'Thứ tự', type: 'number' },
     ],
   },

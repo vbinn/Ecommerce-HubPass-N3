@@ -6,12 +6,12 @@ const settings = require('./settings');
 const { BusinessError, genCode } = require('./common');
 
 exports.tiers = () => db.q('SELECT * FROM membership_tiers ORDER BY min_spent');
-exports.tierFor = (user) => exports.tiers().filter((t) => (user?.total_spent ?? 0) >= t.min_spent).at(-1) ?? null;
+exports.tierFor = (user) => exports.tiers().filter((t) => (user?.points ?? 0) >= t.min_spent).at(-1) ?? null;
 exports.tierRank = (name) => Math.max(0, exports.tiers().findIndex((t) => t.name.toLowerCase() === name.toLowerCase()));
-/** [hạng kế tiếp, số tiền còn thiếu] */
+/** [hạng kế tiếp, số điểm còn thiếu] */
 exports.nextTier = (user) => {
-  const t = exports.tiers().find((x) => x.min_spent > user.total_spent);
-  return t ? [t, t.min_spent - user.total_spent] : [null, 0];
+  const t = exports.tiers().find((x) => x.min_spent > user.points);
+  return t ? [t, t.min_spent - user.points] : [null, 0];
 };
 
 exports.addPoints = (userId, points, kind, ref, note) => {
@@ -21,13 +21,12 @@ exports.addPoints = (userId, points, kind, ref, note) => {
   return bal;
 };
 
-/** Cộng điểm theo số tiền dịch vụ thực trả, nhân hệ số hạng; cập nhật tổng chi tiêu. */
+/** Cộng điểm theo số tiền dịch vụ thực trả; cập nhật tổng chi tiêu. */
 exports.award = (userId, amount, ref, note = 'Hoàn tất dịch vụ') => {
   if (!userId || amount <= 0) return 0;
   const u = db.q1('SELECT * FROM users WHERE id=?', [userId]);
   if (!u || u.role !== 'CUSTOMER') return 0;
-  const mult = exports.tierFor(u)?.points_multiplier ?? 1;
-  const pts = Math.trunc((amount / 1000) * settings.getFloat('points_per_1000') * mult);
+  const pts = Math.trunc((amount / 10000) * settings.getFloat('points_per_10000'));
   db.x('UPDATE users SET total_spent=total_spent+? WHERE id=?', [amount, userId]);
   if (pts > 0) exports.addPoints(userId, pts, 'EARN', ref, note);
   return pts;

@@ -38,7 +38,7 @@ const DEFAULTS = {
   overtime_multiplier: ['1.5', 'Quá giờ: hệ số đơn giá', 'Check-in'],
   noshow_warn_threshold: ['3', 'Cảnh báo khi vắng mặt ≥ X lần / 30 ngày', 'Check-in'],
   delivery_fee: ['5000', 'Phí phục vụ giao đồ tới phòng/chỗ ngồi (đ)', 'F&B'],
-  points_per_1000: ['1', 'Điểm thưởng mỗi 1.000đ', 'Thành viên'],
+  points_per_10000: ['1', 'Điểm thưởng mỗi 10.000đ', 'Thành viên'],
   redeem_points: ['200', 'Đổi điểm: số điểm cần', 'Thành viên'],
   redeem_value: ['20000', 'Đổi điểm: giá trị voucher (đ)', 'Thành viên'],
   round_to: ['1000', 'Làm tròn tiền đến (đ)', 'Giờ & đặt chỗ'],

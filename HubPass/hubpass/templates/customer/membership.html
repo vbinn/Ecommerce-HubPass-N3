@@ -1,11 +1,213 @@
 {% extends "base.html" %}{% from "macros.html" import csrf %}
-{% block title %}Thẻ thành viên{% endblock %}
-{% block content %}<div class="container"><div class="page-head"><div class="crumbs"><a href="/me">Tài khoản</a> / Thành viên</div><h1>Thẻ thành viên</h1></div>
-<div class="member-card"><div><small>HubPass Member</small><div class="tier">{{ tier.name if tier else 'Member' }}</div><div>{{ me.full_name }}</div><small>Mã {{ me.member_code }} · {{ me.points }} điểm</small></div><div class="qr" aria-label="Mã QR thẻ thành viên">{{ card }}</div></div>
-<div class="split mt"><div class="stack"><div class="panel"><h2>Tiến độ lên hạng</h2><p>Tổng chi tiêu: <strong>{{ me.total_spent|vnd }}</strong>{% if nxt %} · cần thêm <strong>{{ need|vnd }}</strong> để lên <strong>{{ nxt.name }}</strong>{% endif %}</p>
-<div class="table-wrap"><table class="table"><thead><tr><th>Hạng</th><th class="num">Chi tiêu từ</th><th class="num">Giảm giá</th><th class="num">Nhân điểm</th></tr></thead><tbody>{% for t in tiers %}<tr><td><strong>{{ t.name }}</strong></td><td class="num">{{ t.min_spent|vnd }}</td><td class="num">{{ t.discount_percent }}%</td><td class="num">×{{ t.points_multiplier }}</td></tr>{% endfor %}</tbody></table></div></div>
-<div class="panel"><h2>Lịch sử điểm</h2>{% for t in txs %}<div class="row between small" style="border-bottom:1px solid var(--line);padding:.4rem 0"><span>{{ t.created_at|dt }} · {{ t.note }}</span><strong class="money" style="color:{{ 'var(--ok)' if t.points > 0 else 'var(--bad)' }}">{{ '+' if t.points > 0 }}{{ t.points }}</strong></div>{% else %}<p class="muted">Chưa có giao dịch điểm.</p>{% endfor %}</div></div>
-<div class="stack"><form class="panel" method="post" action="/me/membership/redeem">{{ csrf() }}<h3>Đổi điểm lấy voucher</h3><p class="small">{{ redeem_points }} điểm = voucher {{ redeem_value|vnd }}. Bạn đang có <strong>{{ me.points }}</strong> điểm.</p><button class="btn btn-hl btn-sm" type="submit" {{ 'disabled' if me.points < redeem_points else '' }}>Đổi ngay</button></form>
-<div class="panel"><h3>Voucher của tôi</h3>{% for v in mine %}<div class="mt-s"><span class="codebox" style="font-size:1rem;letter-spacing:.08em">{{ v.code }}</span><div class="small muted">{{ v.description }} · hạn {{ v.ends_at|dd }}</div></div>{% else %}<p class="muted small">Chưa có voucher riêng.</p>{% endfor %}</div>
-<div class="panel"><h3>Voucher đang mở</h3>{% for v in pub %}<p class="small" style="margin-bottom:.5rem"><strong>{{ v.code }}</strong> – {{ v.description }}</p>{% endfor %}</div>
-{% if used %}<div class="panel"><h3>Đã dùng</h3>{% for u in used %}<p class="small" style="margin-bottom:.3rem">{{ u.code }} · -{{ u.amount|vnd }}</p>{% endfor %}</div>{% endif %}</div></div></div>{% endblock %}
+{% block title %}Thẻ thành viên & Voucher{% endblock %}
+{% block content %}
+<div class="hp-m-wrap">
+  <div class="container">
+    <div class="page-head">
+      <div class="crumbs"><a href="/me">Tài khoản</a> / Thành viên</div>
+      <h1>Thẻ thành viên &amp; Voucher</h1>
+      <p class="muted small">Theo dõi điểm và hạng thành viên, đổi ưu đãi và dùng voucher cho lần đặt tiếp theo.</p>
+    </div>
+
+    <div class="hp-m-grid">
+      <div class="stack">
+        <div class="hp-hero-row">
+          <section class="member-card hp-card-gold" aria-label="Thẻ thành viên HubPass">
+            <div class="hp-card-top">
+              <div>
+                <small class="hp-eyebrow">HubPass · Thẻ thành viên</small>
+                <div class="tier">{{ tier.name if tier else 'Member' }}</div>
+              </div>
+              <span class="hp-chip">{{ me.member_code }}</span>
+            </div>
+            <div class="hp-card-mid">
+              <div class="hp-holder">{{ me.full_name }}</div>
+              <small>Mã thành viên: {{ me.member_code }}</small>
+              <strong class="hp-points">{{ me.points }} <span>điểm thưởng</span></strong>
+            </div>
+            <div class="qr" aria-label="Mã QR thẻ thành viên">{{ card }}</div>
+          </section>
+
+          <section class="panel hp-progress-panel">
+            <h2>Tiến độ hạng thành viên</h2>
+            {% if nxt %}
+              <p class="small">Còn <strong>{{ need }} điểm</strong> để đạt hạng <strong>{{ nxt.name }}</strong>.</p>
+              {% set pct = ((me.points * 100) / nxt.min_spent) | round(0, 'floor') %}
+              <div class="hp-progress" role="progressbar" aria-label="Tiến độ lên hạng {{ nxt.name }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ pct if pct <= 100 else 100 }}"><span style="width: {{ pct if pct <= 100 else 100 }}%"></span></div>
+            {% else %}
+              <p class="small">Bạn đã đạt hạng thành viên cao nhất.</p>
+              <div class="hp-progress" role="progressbar" aria-label="Đã đạt hạng cao nhất" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span style="width: 100%"></span></div>
+            {% endif %}
+            <div class="hp-perks">
+              <span>✓ Hạng hiện tại: <strong>{{ tier.name if tier else 'Member' }}</strong></span>
+              <span>✓ Điểm cộng sau khi hoàn tất đơn</span>
+              <span>✓ Áp dụng ưu đãi theo hạng</span>
+              <span>✓ Dùng mã voucher khi đặt chỗ</span>
+            </div>
+          </section>
+        </div>
+
+        <section class="panel">
+          <div class="hp-section-heading">
+            <div>
+              <h2>Đặc quyền thành viên</h2>
+              <p class="muted small">Mốc hạng được tính theo tổng điểm tích lũy.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr><th>Hạng</th><th class="num">Điểm yêu cầu</th><th class="num">Ưu đãi</th></tr>
+              </thead>
+              <tbody>
+                {% for t in tiers %}
+                <tr class="{{ 'is-current' if tier and t.name == tier.name else '' }}">
+                  <td><strong>{{ t.name }}</strong>{% if tier and t.name == tier.name %} <span class="badge b-hl">Hạng hiện tại</span>{% endif %}</td>
+                  <td class="num">{{ t.min_spent }} điểm</td>
+                  <td class="num">{{ t.discount_percent }}% giá phòng</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel hp-voucher-panel">
+          <div class="hp-section-heading">
+            <div>
+              <h2>Kho voucher &amp; ưu đãi</h2>
+              <p class="muted small">Chọn voucher phù hợp, sau đó nhập mã ở bước đặt chỗ.</p>
+            </div>
+          </div>
+          <div class="hp-tabs" role="tablist" aria-label="Các loại voucher">
+            <button type="button" class="hp-tab is-active" id="tab-mine" role="tab" aria-selected="true" aria-controls="pane-mine" data-tab="mine">Voucher của tôi ({{ mine|length }})</button>
+            <button type="button" class="hp-tab" id="tab-pub" role="tab" aria-selected="false" aria-controls="pane-pub" data-tab="pub">Ưu đãi công khai ({{ pub|length }})</button>
+            <button type="button" class="hp-tab" id="tab-used" role="tab" aria-selected="false" aria-controls="pane-used" data-tab="used">Đã sử dụng ({{ used|length if used else 0 }})</button>
+            <button type="button" class="hp-tab" id="tab-txs" role="tab" aria-selected="false" aria-controls="pane-txs" data-tab="txs">Lịch sử điểm ({{ txs|length }})</button>
+          </div>
+
+          <div class="hp-tab-pane is-active" id="pane-mine" role="tabpanel" aria-labelledby="tab-mine" data-pane="mine">
+            <div class="hp-voucher-list">
+              {% for v in mine %}
+              <article class="hp-ticket">
+                <div class="hp-ticket-code">{{ v.code }}</div>
+                <div class="hp-ticket-body">
+                  <strong>{{ v.description }}</strong>
+                  <small class="muted">Hạn sử dụng: {{ v.ends_at|dd }}</small>
+                </div>
+                <a class="btn btn-hl btn-sm hp-ticket-action" href="/rooms">Dùng voucher</a>
+              </article>
+              {% else %}
+              <p class="muted small">Bạn chưa có voucher riêng. Có thể đổi điểm để nhận ưu đãi.</p>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div class="hp-tab-pane" id="pane-pub" role="tabpanel" aria-labelledby="tab-pub" data-pane="pub" hidden>
+            <div class="hp-voucher-list">
+              {% for v in pub %}
+              <article class="hp-ticket">
+                <div class="hp-ticket-code">{{ v.code }}</div>
+                <div class="hp-ticket-body">
+                  <strong>{{ v.description }}</strong>
+                  <small class="muted">Hạn sử dụng: {{ v.ends_at|dd }}</small>
+                </div>
+                <a class="btn btn-hl btn-sm hp-ticket-action" href="/rooms">Dùng voucher</a>
+              </article>
+              {% else %}
+              <p class="muted small">Hiện chưa có ưu đãi công khai.</p>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div class="hp-tab-pane" id="pane-used" role="tabpanel" aria-labelledby="tab-used" data-pane="used" hidden>
+            {% if used %}
+              {% for u in used %}
+              <div class="row between small hp-row-line">
+                <span>{{ u.code }} <span class="muted">· Đã sử dụng</span></span>
+                <strong class="money">-{{ u.amount|vnd }}</strong>
+              </div>
+              {% endfor %}
+            {% else %}
+              <p class="muted small">Chưa có voucher đã sử dụng.</p>
+            {% endif %}
+          </div>
+
+          <div class="hp-tab-pane" id="pane-txs" role="tabpanel" aria-labelledby="tab-txs" data-pane="txs" hidden>
+            {% for t in txs %}
+            <div class="row between small hp-row-line">
+              <span>{{ t.created_at|dt }} · {{ t.note }}</span>
+              <strong class="{{ 'hp-earned' if t.points > 0 else 'hp-spent' }}">{{ '+' if t.points > 0 }}{{ t.points }} điểm</strong>
+            </div>
+            {% else %}
+            <p class="muted small">Chưa có giao dịch điểm.</p>
+            {% endfor %}
+          </div>
+        </section>
+      </div>
+
+      <aside class="stack">
+        <form class="panel hp-redeem-box" method="post" action="/me/membership/redeem">
+          {{ csrf() }}
+          <span class="hp-eyebrow">Đổi điểm</span>
+          <h2>Nhận voucher của bạn</h2>
+          <p class="small"><strong>{{ redeem_points }} điểm</strong> đổi lấy voucher <strong>{{ redeem_value|vnd }}</strong>.</p>
+          <p class="small muted">Số dư hiện tại: {{ me.points }} điểm</p>
+          <button class="btn btn-hl btn-block" type="submit" {{ 'disabled' if me.points < redeem_points else '' }}>Đổi voucher</button>
+        </form>
+
+        <section class="panel">
+          <h2>Cách tích điểm</h2>
+          <div class="hp-earn-callout"><strong>10.000đ = 1 điểm</strong><span>Điểm được cộng một lần khi đơn hoàn tất.</span></div>
+          <p class="small muted">Số điểm dùng để xét hạng và đổi voucher. Giao dịch bị hủy không được tính là hoàn tất.</p>
+        </section>
+
+        <section class="panel">
+          <h2>Điều kiện sử dụng</h2>
+          <details class="hp-acc" open>
+            <summary>Điểm thưởng &amp; voucher</summary>
+            <ul class="hp-policy-list">
+              <li>Điểm chỉ được cộng khi hoàn tất dịch vụ; mỗi đơn chỉ ghi nhận một lần.</li>
+              <li>Voucher cần còn hạn và đủ điều kiện đơn hàng; nhập mã ở bước đặt chỗ.</li>
+              <li>Voucher đổi bằng điểm không hoàn điểm sau khi đã sử dụng.</li>
+            </ul>
+          </details>
+          <details class="hp-acc">
+            <summary>Đặt &amp; hủy chỗ</summary>
+            <ul class="hp-policy-list">
+              <li>Khấu trừ 20% tổng giá trị đặt chỗ khi hủy.</li>
+              <li>&gt; 6h: hoàn PT gốc · 2–6h: ví Point · &lt; 2h: không hoàn.</li>
+            </ul>
+          </details>
+          <details class="hp-acc">
+            <summary>Giờ hoạt động &amp; không gian</summary>
+            <ul class="hp-policy-list">
+              <li>T2–T6: 07:30–18:00 · Ngoài giờ/cuối tuần: 18:00–22:00.</li>
+              <li>Open Area/Pantry không cần đặt; POD/phòng họp bắt buộc.</li>
+            </ul>
+          </details>
+        </section>
+      </aside>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll('.hp-tab').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const key = btn.dataset.tab;
+    document.querySelectorAll('.hp-tab').forEach((tab) => {
+      const active = tab === btn;
+      tab.classList.toggle('is-active', active);
+      tab.setAttribute('aria-selected', String(active));
+    });
+    document.querySelectorAll('.hp-tab-pane').forEach((pane) => {
+      const active = pane.dataset.pane === key;
+      pane.classList.toggle('is-active', active);
+      pane.hidden = !active;
+    });
+  });
+});
+</script>
+{% endblock %}

@@ -4,8 +4,10 @@ const assert = require('node:assert/strict');
 const clock = require('../src/clock');
 const config = require('../src/config');
 const db = require('../src/db');
+const loyalty = require('../src/services/loyalty');
 const py = require('../src/py');
 const qr = require('../src/qr');
+const seed = require('../src/seed');
 const { hashPassword, checkPassword } = require('../src/security');
 const { Client, form, freshDb, goTo, paidBooking, start } = require('./helper');
 
@@ -32,6 +34,38 @@ describe('Hàm nền', () => {
   it('mã QR có kích thước đúng và từ chối nội dung quá dài', () => {
     assert.equal(qr.makeMatrix('HUBPASS:ABCD2345').length, 25);
     assert.throws(() => qr.makeMatrix('x'.repeat(300)));
+  });
+});
+
+describe('Thành viên & điểm thưởng', () => {
+  it('cộng 1 điểm mỗi 10.000đ thực trả và xét hạng theo số điểm', () => {
+    const user = db.q1("SELECT * FROM users WHERE email='khach2@hubpass.local'");
+    assert.equal(loyalty.award(user.id, 9999), 0);
+    assert.equal(loyalty.award(user.id, 10000), 1);
+    assert.equal(db.q1('SELECT points FROM users WHERE id=?', [user.id]).points, 1);
+
+    db.x('UPDATE users SET points=49 WHERE id=?', [user.id]);
+    assert.equal(loyalty.tierFor(db.q1('SELECT * FROM users WHERE id=?', [user.id])).name, 'Member');
+    db.x('UPDATE users SET points=50 WHERE id=?', [user.id]);
+    assert.equal(loyalty.tierFor(db.q1('SELECT * FROM users WHERE id=?', [user.id])).name, 'Silver');
+    db.x('UPDATE users SET points=100 WHERE id=?', [user.id]);
+    assert.equal(loyalty.tierFor(db.q1('SELECT * FROM users WHERE id=?', [user.id])).name, 'Gold');
+  });
+
+  it('nâng ngưỡng hạng mặc định cũ sang mốc điểm mới', () => {
+    db.x("UPDATE membership_tiers SET min_spent=2000000 WHERE name='Silver'");
+    db.x("UPDATE membership_tiers SET min_spent=6000000 WHERE name='Gold'");
+    assert.equal(seed.run(), false);
+    assert.deepEqual(db.q('SELECT name, min_spent FROM membership_tiers ORDER BY sort').map((t) => [t.name, t.min_spent]),
+      [['Member', 0], ['Silver', 50], ['Gold', 100]]);
+  });
+
+  it('hiển thị thẻ, quy tắc tích điểm và voucher trên trang thành viên', async () => {
+    const html = (await (await Client.as('khach')).get('/me/membership')).text;
+    assert.match(html, /Thẻ thành viên HubPass/);
+    assert.match(html, /10\.000đ = 1 điểm/);
+    assert.match(html, /HUBPASS20K/);
+    assert.match(html, /Dùng voucher/);
   });
 });
 
