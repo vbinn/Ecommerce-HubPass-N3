@@ -983,4 +983,55 @@ describe('F18 - Theo dõi thời gian sử dụng và nhật ký ra vào', () =>
       assert.ok(!page.text.includes('Nhật ký ra vào'));
     }
   });
+
+  it('SA34 - Hai trang tính thời lượng từ giờ thực tế, bỏ phần giây lẻ', async (t) => {
+    const visit = await completedVisit(t);
+    // Lịch đặt 2 giờ, thực tế từ 10:03:17 đến 11:52:37.
+    for (const page of [await visit.owner.get(visit.customerPath), await visit.staff.get(visit.staffPath)]) {
+      assert.equal(page.status, 200);
+      assert.ok(page.text.includes('<strong>1 giờ 49 phút</strong>'));
+      assert.ok(!page.text.includes('Tính đến lúc tải trang'));
+      for (const kind of ['CHECKIN', 'CHECKOUT', 'denied']) assert.ok(page.text.includes('access-event-' + kind));
+    }
+  });
+
+  it('SA35 - Đang sử dụng tính đến lúc tải trang theo đồng hồ HubPass', async (t) => {
+    const owner = await Client.as('khach');
+    const booking = await paidBooking(owner);
+    const access = require('../src/services/access');
+    const frozen = Date.now();
+    t.mock.method(Date, 'now', () => frozen);
+    const start = clock.fromDb(booking.start_at).plus(4 * clock.MIN);
+    clock.setOffset(start - frozen);
+    access.checkIn(access.activeCode('booking', booking.id).code);
+    for (const minutes of [5, 65]) {
+      clock.setOffset(start.plus(minutes * clock.MIN) - frozen);
+      const page = await owner.get('/me/bookings/' + booking.code);
+      assert.equal(page.status, 200);
+      assert.ok(page.text.includes(minutes === 5 ? '0 giờ 05 phút' : '1 giờ 05 phút'));
+      assert.ok(page.text.includes('Tính đến lúc tải trang'));
+    }
+  });
+
+  it('SA36 - Chưa check-in không hiển thị thời lượng giả', async () => {
+    const owner = await Client.as('khach');
+    const booking = await paidBooking(owner);
+    const staff = await Client.as('letan');
+    for (const page of [await owner.get('/me/bookings/' + booking.code), await staff.get('/staff/booking/' + booking.code)]) {
+      assert.equal(page.status, 200);
+      assert.ok(!page.text.includes('access-summary'));
+    }
+  });
+
+  it('SA37 - Thiếu, sai ngày hoặc đảo thứ tự mốc giờ không tạo thời lượng sai', () => {
+    const { env } = require('../src/templates');
+    const start = '2026-12-28 03:00:00';
+    for (const [checkin_at, checkout_at] of [[null, start], [start, null], ['sai', start],
+      [start, '2026-12-32 04:00:00'], [start, '2026-12-28 02:59:59']]) {
+      const html = env.renderString('{% from "booking_history.html" import booking_history %}{{ booking_history(b, [], true) }}',
+        { b: { status: 'COMPLETED', checkin_at, checkout_at } });
+      assert.ok(html.includes('Chưa đủ dữ liệu'));
+      assert.ok(!html.includes('NaN'));
+    }
+  });
 });
