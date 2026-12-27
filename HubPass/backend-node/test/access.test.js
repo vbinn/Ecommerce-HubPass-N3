@@ -525,4 +525,36 @@ describe('F16 - Check-in', () => {
     assert.equal(logs[0].result, 'DENIED');
     assert.equal(logs[0].reason, 'Mã đã bị thu hồi hoặc không còn hiệu lực.');
   });
+
+  it('SA18 - Từ chối check-in sau valid_until đúng 1 giây', async (t) => {
+    const access = require('../src/services/access');
+    const booking = await paidBooking(await Client.as('khach'));
+    assert.equal(booking.payment_status, 'PAID');
+    const active = access.activeCode('booking', booking.id);
+    assert.equal(active.status, 'ACTIVE');
+
+    const frozen = Date.now();
+    t.mock.method(Date, 'now', () => frozen);
+    const target = clock.fromDb(active.valid_until).plus(1000);
+    clock.setOffset(target - frozen);
+    assert.equal(clock.nowDb(), clock.toDb(target));
+
+    // Gọi trực tiếp service để tránh xử lý NO_SHOW trước khi kiểm tra hạn mã.
+    const readBooking = () => db.q1('SELECT status, checkin_at FROM bookings WHERE id = ?', [booking.id]);
+    assert.equal(readBooking().status, 'CONFIRMED');
+    const reason = 'Mã đã hết hiệu lực (quá giờ sử dụng).';
+    assert.throws(() => access.checkIn(active.code), { message: reason });
+    const updated = readBooking();
+    assert.equal(updated.status, 'CONFIRMED');
+    assert.equal(updated.checkin_at, null);
+
+    const logs = db.q(
+      "SELECT result, reason, at FROM checkin_logs WHERE booking_id = ? AND access_code_id = ? AND action = 'CHECKIN'",
+      [booking.id, active.id]
+    );
+    assert.equal(logs.length, 1);
+    assert.equal(logs[0].result, 'DENIED');
+    assert.equal(logs[0].reason, reason);
+    assert.equal(logs[0].at, clock.toDb(target));
+  });
 });
