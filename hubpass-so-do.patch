@@ -1,0 +1,219 @@
+diff --git a/HubPass/backend-node/src/services/floorplan.js b/HubPass/backend-node/src/services/floorplan.js
+new file mode 100644
+index 0000000..a0c4bd8
+--- /dev/null
++++ b/HubPass/backend-node/src/services/floorplan.js
+@@ -0,0 +1,76 @@
++'use strict';
++/** Sơ đồ mặt bằng 2 tầng (SVG 900×520). Phòng được xếp theo tên; phòng mới thêm chưa có vị trí sẽ không vẽ. */
++const db = require('../db');
++
++const row = (names, x, step, y, w, h, door) => names.map((n, i) => [n, [x + i * step, y, w, h, door]]);
++// [x, y, rộng, cao, cạnh có cửa: t = trên, b = dưới, l = trái]
++const ROOMS = Object.fromEntries([
++  ['Khu học chung', [20, 20, 520, 360, 'b']],
++  ['Phòng họp A (30)', [640, 20, 240, 150, 'l']],
++  ['Phòng họp B (20)', [640, 180, 240, 130, 'l']],
++  ...row(['Phòng nhóm 10-A', 'Phòng nhóm 10-B'], 140, 165, 20, 160, 130, 'b'),
++  ...row(['Phòng nhóm 6-1', 'Phòng nhóm 6-2', 'Phòng nhóm 6-3'], 470, 105, 20, 100, 130, 'b'),
++  ...row([1, 2, 3, 4].map((i) => `Phòng đôi ${i}`), 140, 130, 220, 122, 90, 't'),
++  ...row([1, 2, 3, 4, 5, 6, 7, 8].map((i) => `Phòng đơn ${i}`), 140, 93, 380, 87, 110, 't'),
++]);
++
++// Khu tiện ích: [loại, x, y, rộng, cao, nhãn]
++const AREAS = {
++  1: [['wc', 640, 320, 118, 60, 'WC Nam'], ['wc', 762, 320, 118, 60, 'WC Nữ'], ['stair', 20, 440, 150, 60, 'Cầu thang lên tầng 2'],
++    ['area', 185, 450, 190, 50, 'Máy in · Nước uống'], ['desk', 640, 450, 240, 50, 'Quầy lễ tân']],
++  2: [['wc', 785, 20, 95, 63, 'WC Nam'], ['wc', 785, 87, 95, 63, 'WC Nữ'], ['area', 670, 220, 210, 90, 'Khu nghỉ · Pantry'],
++    ['stair', 20, 410, 100, 90, 'Cầu thang']],
++};
++
++const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
++const text = (x, y, s, cls = '') => `<text class="${cls}" x="${x}" y="${y}">${esc(s)}</text>`;
++const doorPoint = ([x, y, w, h, d]) => (d === 'l' ? [x, y + h / 2] : [x + w / 2, d === 't' ? y : y + h]);
++const door = (pos) => {
++  const [x, y] = doorPoint(pos), d = pos[4];
++  if (d === 'l') return `<path class="gap" d="M${x} ${y - 17}v34"/><path class="leaf" d="M${x} ${y - 17}h30a34 34 0 0 1-30 34"/>`;
++  const s = d === 't' ? 1 : -1;
++  return `<path class="gap" d="M${x - 17} ${y}h34"/><path class="leaf" d="M${x - 17} ${y}v${30 * s}a34 34 0 0 ${d === 't' ? 0 : 1} 34 ${-30 * s}"/>`;
++};
++
++function area([kind, x, y, w, h, label]) {
++  let deco = '';
++  if (kind === 'stair') for (let i = 12; i < w; i += 12) deco += `<path class="step" d="M${x + i} ${y}v${h}"/>`;
++  return `<g class="${kind}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8"/>${deco}${text(x + w / 2, y + h / 2, label)}</g>`;
++}
++
++/** Bàn ghế trang trí cho khu học chung (10 bàn A–J). */
++const tables = () => 'ABCDEFGHIJ'.split('').map((t, i) => {
++  const x = 60 + (i % 2) * 250, y = 75 + Math.floor(i / 2) * 58;
++  const seats = [0, 1, 2, 3, 4].map((k) => `<circle cx="${x + 20 + k * 40}" cy="${y - 8}" r="6"/><circle cx="${x + 20 + k * 40}" cy="${y + 30}" r="6"/>`).join('');
++  return `<g class="table">${seats}<rect x="${x}" y="${y}" width="200" height="22" rx="5"/>${text(x + 100, y + 11, `Bàn ${t}`)}</g>`;
++}).join('');
++
++/** Đường đi: tầng 1 bắt đầu từ cửa chính, tầng 2 bắt đầu từ cầu thang. */
++function route(floor, pos) {
++  const [dx, dy] = doorPoint(pos);
++  let pts;
++  if (floor === 1) pts = pos[4] === 'l' ? [[500, 505], [500, 415], [590, 415], [590, dy], [dx, dy]] : [[500, 505], [500, 415], [dx, 415], [dx, dy]];
++  else {
++    const corridor = pos[1] > 300 ? 345 : 185;
++    pts = [[70, 410], [70, corridor], [dx, corridor], [dx, dy]];
++  }
++  const [sx, sy] = pts[0];
++  return `<polyline class="route" points="${pts.map((p) => p.join(',')).join(' ')}"/><circle class="start" cx="${sx}" cy="${sy}" r="9"/>${text(sx + (floor === 1 ? -62 : 0), floor === 1 ? sy - 14 : sy - 16, 'Đi từ đây', 'from')}`;
++}
++
++/** Vẽ một tầng. hl: mã phòng cần tô và chỉ đường; states: {mã phòng: free|busy|maint}. */
++exports.svg = ({ floor = 1, hl = null, states = {} } = {}) => {
++  const rooms = db.q("SELECT id, name, capacity FROM rooms WHERE floor=? AND status!='HIDDEN' ORDER BY id", [floor]).filter((r) => ROOMS[r.name]);
++  const shapes = rooms.map((r) => {
++    const pos = ROOMS[r.name], [x, y, w, h] = pos, hall = r.name === 'Khu học chung';
++    const label = r.name.replace('Phòng ', ''), cx = x + w / 2, cy = hall ? y + 22 : y + h / 2;
++    return `<a href="/rooms/${r.id}" class="rm ${r.id === hl ? 'hl' : states[r.id] || 'free'}"><title>${esc(r.name)}</title><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6"/>`
++      + `${hall ? tables() : ''}${text(cx, cy, hall ? `Khu học chung · ${r.capacity} chỗ` : label, 'name')}${door(pos)}</a>`;
++  }).join('');
++  const target = rooms.find((r) => r.id === hl);
++  const entry = floor === 1
++    ? `<path class="gap" d="M455 505h90"/><path class="leaf" d="M455 505v-35a45 35 0 0 1 45 35M545 505v-35a45 35 0 0 0-45 35"/>${text(500, 516, 'CỬA CHÍNH', 'entry')}`
++    : '';
++  return `<svg class="fp" viewBox="0 0 900 524" role="img" aria-label="Sơ đồ tầng ${floor}"><rect class="hallway" x="6" y="6" width="888" height="500" rx="14"/>`
++    + `${AREAS[floor] ? AREAS[floor].map(area).join('') : ''}${shapes}${entry}${target ? route(floor, ROOMS[target.name]) : ''}</svg>`;
++};
+diff --git a/HubPass/backend-node/src/templates.js b/HubPass/backend-node/src/templates.js
+index 6aa583e..4df50ad 100644
+--- a/HubPass/backend-node/src/templates.js
++++ b/HubPass/backend-node/src/templates.js
+@@ -181,6 +181,7 @@ function render(name, vars = {}) {
+     unread: u ? db.val('SELECT COUNT(*) FROM notifications WHERE user_id=? AND read_at IS NULL', [u.id], 0) : 0,
+     biz: Object.fromEntries(BIZ.map((k) => [k, settings.get(k)])),
+     dev_mode: config.DEV_SIMULATOR,
++    floor_map: (floor, hl = null, states = {}) => new nunjucks.runtime.SafeString(require('./services/floorplan').svg({ floor, hl, states })),
+     seat_codes: (id) => require('./services/seats').of(id).join(', '),
+     nav_types: db.q('SELECT id, name FROM room_types ORDER BY capacity'),
+     ...vars,
+diff --git a/HubPass/backend-node/test/floorplan.test.js b/HubPass/backend-node/test/floorplan.test.js
+new file mode 100644
+index 0000000..5b3c4b4
+--- /dev/null
++++ b/HubPass/backend-node/test/floorplan.test.js
+@@ -0,0 +1,21 @@
++'use strict';
++const test = require('node:test');
++const assert = require('node:assert');
++const h = require('./helper');
++const db = require('../src/db');
++
++test('sơ đồ: đủ phòng 2 tầng, trang phòng và đơn đã trả tiền có đường đi', async () => {
++  const stop = await h.start();
++  try {
++    const c = await h.Client.as('khach');
++    for (const f of [1, 2]) {
++      const t = (await c.get(`/floor?floor=${f}`)).text;
++      assert.strictEqual(t.split('class="rm ').length - 1, db.val('SELECT COUNT(*) FROM rooms WHERE floor=?', [f]));
++    }
++    const room = h.room();
++    assert.ok((await c.get(`/rooms/${room.id}`)).text.includes('class="route"'));
++    const b = await h.paidBooking(c);
++    const t = (await c.get(`/me/bookings/${b.code}`)).text;
++    assert.ok(t.includes('Hướng dẫn tự check-in') && t.includes('class="route"'));
++  } finally { stop(); }
++});
+diff --git a/HubPass/hubpass/static/css/floorplan.css b/HubPass/hubpass/static/css/floorplan.css
+new file mode 100644
+index 0000000..4c84c6a
+--- /dev/null
++++ b/HubPass/hubpass/static/css/floorplan.css
+@@ -0,0 +1,24 @@
++.fp { display: block; width: 100%; height: auto; font-family: var(--font); }
++.fp text { font-size: 13px; text-anchor: middle; dominant-baseline: middle; fill: #2b2724; pointer-events: none; }
++.fp .hallway { fill: #f1ece2; stroke: #3a342f; stroke-width: 6; }
++.fp .rm rect { fill: #fff; stroke: #3a342f; stroke-width: 3; }
++.fp .rm:hover > rect { fill: #fff6c2; }
++.fp .rm.busy > rect { fill: #cbc7bf; } .fp .rm.maint > rect { fill: #fde0e0; stroke: #b42318; stroke-dasharray: 8 5; }
++.fp .rm.hl > rect { fill: #ffdd22; stroke: #111; stroke-width: 5; }
++.fp .name { font-weight: 700; }
++.fp .table circle { fill: #b9ad9a; } .fp .rm .table rect { fill: #e7dccb; stroke: none; } .fp .table text { font-size: 11px; }
++.fp .gap { stroke: #f1ece2; stroke-width: 7; fill: none; } .fp .leaf { fill: none; stroke: #8a8178; stroke-width: 1.5; }
++.fp .wc rect { fill: #d9ecf7; stroke: #3a342f; stroke-width: 2; }
++.fp .stair rect { fill: #e2ddd3; stroke: #3a342f; stroke-width: 2; } .fp .stair .step { stroke: #9d958a; }
++.fp .stair text { font-weight: 700; paint-order: stroke; stroke: #e2ddd3; stroke-width: 5px; }
++.fp .area rect { fill: #e3efdc; stroke: #6f8a5f; stroke-width: 1.5; stroke-dasharray: 6 4; }
++.fp .desk rect { fill: #3a342f; } .fp .desk text { fill: #fff; font-weight: 700; }
++.fp .entry { font-weight: 800; font-size: 12px; }
++.fp .route { fill: none; stroke: #e4572e; stroke-width: 5; stroke-dasharray: 10 8; stroke-linecap: round; stroke-linejoin: round; }
++.fp .start { fill: #e4572e; stroke: #fff; stroke-width: 3; }
++.fp .from { font-weight: 700; fill: #b23b17; paint-order: stroke; stroke: #fff; stroke-width: 4px; }
++.fp-wrap { overflow-x: auto; } .fp-wrap .fp { min-width: 620px; }
++.fp-legend { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin-top: .75rem; font-size: .85rem; }
++.fp-legend i { display: inline-block; width: 14px; height: 14px; margin-right: .35rem; vertical-align: -2px; border: 1px solid #3a342f; border-radius: 3px; background: #fff; }
++.fp-legend i.busy { background: #cbc7bf; } .fp-legend i.maint { background: #fde0e0; } .fp-legend i.hl { background: #ffdd22; }
++.checkin-steps { padding-left: 1.2rem; } .checkin-steps li { margin-bottom: .5rem; }
+diff --git a/HubPass/hubpass/templates/_checkin.html b/HubPass/hubpass/templates/_checkin.html
+new file mode 100644
+index 0000000..bb72354
+--- /dev/null
++++ b/HubPass/hubpass/templates/_checkin.html
+@@ -0,0 +1,10 @@
++<div class="panel mt"><h2>Hướng dẫn tự check-in</h2>
++<ol class="checkin-steps">
++<li>Đến trong khung giờ mã có hiệu lực: <strong>{{ d.code.valid_from|tm }} – {{ d.code.valid_until|tm }}</strong>. Mở trang đơn này trên điện thoại và tăng độ sáng màn hình.</li>
++<li>Vào bằng <strong>cửa chính</strong> ở tầng 1{% if d.room.floor > 1 %}, đi theo hành lang đến <strong>cầu thang</strong> bên trái và lên tầng {{ d.room.floor }}{% endif %}.</li>
++<li>Đi theo đường màu cam trên sơ đồ đến <strong>{{ d.room.name }}</strong>.</li>
++<li>Đưa mã QR vào đầu đọc ở cửa phòng để check-in. Cửa không mở thì đến <strong>quầy lễ tân</strong> (tầng 1) và đọc mã <strong>{{ d.code.code }}</strong>.</li>
++<li>Dùng xong nhớ check-out để được tích điểm.</li>
++</ol>
++{% if d.room.floor > 1 %}<h3>Tầng 1: từ cửa chính đến cầu thang</h3>{{ floor_map(1) }}<h3 class="mt">Tầng {{ d.room.floor }}: từ cầu thang đến phòng</h3>{% endif %}
++<div class="fp-wrap">{{ floor_map(d.room.floor, d.room.id) }}</div></div>
+diff --git a/HubPass/hubpass/templates/customer/booking_detail.html b/HubPass/hubpass/templates/customer/booking_detail.html
+index d73d02e..fc6ae85 100644
+--- a/HubPass/hubpass/templates/customer/booking_detail.html
++++ b/HubPass/hubpass/templates/customer/booking_detail.html
+@@ -1,12 +1,13 @@
+ {% extends "base.html" %}{% from "macros.html" import badge, csrf, stars, agree %}
+ {% block title %}Đơn {{ b.code }}{% endblock %}
+-{% block content %}<div class="container"><div class="page-head"><div class="crumbs"><a href="/me/bookings">Đơn của tôi</a> / {{ b.code }}</div><h1>Đơn {{ b.code }}</h1><div class="row">{{ badge(b.status) }}{{ badge(b.payment_status) }}</div></div>
++{% block content %}<link rel="stylesheet" href="{{ url_for('static', filename='css/floorplan.css') }}"><div class="container"><div class="page-head"><div class="crumbs"><a href="/me/bookings">Đơn của tôi</a> / {{ b.code }}</div><h1>Đơn {{ b.code }}</h1><div class="row">{{ badge(b.status) }}{{ badge(b.payment_status) }}</div></div>
+ {% if pend %}<div class="flash warn row between"><span>Đơn đang chờ thanh toán{% if pend.expires_at %} (giữ chỗ đến {{ pend.expires_at|tm }}){% endif %}.</span><a class="btn btn-sm" href="/pay/{{ pend.code }}">Thanh toán ngay</a></div>{% endif %}
+ <div class="ticket"><div class="main"><div class="muted small">{{ d.room.type_name }} · Tầng {{ d.room.floor }}</div><div class="big">{{ d.room.name }}</div>
+ <dl class="kv mt-s"><dt>Ngày</dt><dd>{{ b.start_at|dlong }}</dd><dt>Giờ</dt><dd><strong>{{ b.start_at|tm }} – {{ b.end_at|tm }}</strong></dd><dt>{{ 'Số ghế' if b.scope == 'SEATS' else 'Số người' }}</dt><dd>{{ b.people }}</dd>{% if seat_codes(b.id) %}<dt>Ghế</dt><dd>{{ seat_codes(b.id) }}</dd>{% endif %}<dt>Khách</dt><dd>{{ b.customer_name }}</dd>{% if b.notes %}<dt>Ghi chú</dt><dd>{{ b.notes }}</dd>{% endif %}</dl>
+ <p class="small mt-s" style="margin-bottom:0"><a href="/floor?room={{ d.room.id }}">Xem sơ đồ đường đến phòng →</a><br><span class="muted">{{ d.room.route_hint }}</span></p></div>
+ <div class="stub">{% if qr_svg %}<div class="qr">{{ qr_svg }}</div><div class="small muted">Quét tại quầy hoặc cửa phòng</div><div class="codebox">{{ d.code.code }}</div><div class="small muted">Hiệu lực {{ d.code.valid_from|tm }}–{{ d.code.valid_until|tm }}</div>
+ {% else %}<div class="big" style="font-size:1.1rem">{{ 'Chưa có mã vào phòng' if b.status in ('PENDING_PAYMENT',) else 'Vé không còn hiệu lực' }}</div><p class="small muted">Mã QR chỉ được cấp sau khi thanh toán và chỉ có hiệu lực với đơn đang hoạt động.</p>{% endif %}</div></div>
++{% if qr_svg %}{% include "_checkin.html" %}{% endif %}
+ <div class="split mt"><div class="stack">
+ <div class="panel"><h2>Thanh toán</h2><dl class="kv"><dt>Tiền phòng (đã gồm gia hạn)</dt><dd class="money">{{ (b.base_amount)|vnd }}</dd>{% if b.promo_discount %}<dt>Ưu đãi {{ b.discount_label or '' }}</dt><dd class="money">-{{ b.promo_discount|vnd }}</dd>{% endif %}{% if b.voucher_discount %}<dt>Voucher</dt><dd class="money">-{{ b.voucher_discount|vnd }}</dd>{% endif %}{% if b.addons_amount %}<dt>Đồ ăn, nước + phí</dt><dd class="money">{{ b.addons_amount|vnd }}</dd>{% endif %}<dt><strong>Tổng</strong></dt><dd class="money">{{ b.total_amount|vnd }}</dd>{% if b.refunded_amount %}<dt>Đã hoàn</dt><dd class="money">{{ b.refunded_amount|vnd }}</dd>{% endif %}{% if b.surcharge_amount %}<dt>Phụ phí quá giờ</dt><dd class="money">{{ b.surcharge_amount|vnd }} {{ '(đã thu)' if b.surcharge_paid else '(thu tại quầy)' }}</dd>{% endif %}</dl>
+ {% if d.refunds %}<h3 class="mt">Hoàn tiền</h3>{% for r in d.refunds %}<p class="small">{{ r.amount|vnd }} – {{ r.reason }} {{ badge(r.status) }}{% if r.bank_ref %} · mã GD {{ r.bank_ref }}{% endif %}</p>{% endfor %}{% endif %}</div>
+diff --git a/HubPass/hubpass/templates/public/floor.html b/HubPass/hubpass/templates/public/floor.html
+index c4ed4b2..512aeda 100644
+--- a/HubPass/hubpass/templates/public/floor.html
++++ b/HubPass/hubpass/templates/public/floor.html
+@@ -1,10 +1,8 @@
+ {% extends "base.html" %}
+ {% block title %}Sơ đồ tầng {{ floor_no }}{% endblock %}
+-{% block content %}<div class="container"><div class="page-head"><h1>Sơ đồ cơ sở</h1><p class="muted">Màu thể hiện tình trạng trong 1 giờ tới. {% if sel %}Phòng bạn chọn được tô vàng: <strong>{{ sel.name }}</strong>.{% endif %}</p></div>
++{% block content %}<link rel="stylesheet" href="{{ url_for('static', filename='css/floorplan.css') }}">
++<div class="container"><div class="page-head"><h1>Sơ đồ cơ sở</h1><p class="muted">Màu thể hiện tình trạng trong 1 giờ tới. Bấm vào phòng để xem chi tiết.</p></div>
+ <div class="tabs" role="tablist">{% for f in floors %}<a href="/floor?floor={{ f }}" {{ 'aria-current=true' if f == floor_no else '' }}>Tầng {{ f }}</a>{% endfor %}</div>
+-<div class="split"><svg class="floor" viewBox="0 0 600 300" role="img" aria-label="Sơ đồ tầng {{ floor_no }}"><rect class="corr" x="0" y="0" width="600" height="300"/>
+-{% for r in rooms %}<g><rect class="room-r {{ 'hl' if r.id == hl else states[r.id] }}" x="{{ r.map_x }}" y="{{ r.map_y }}" width="{{ r.map_w }}" height="{{ r.map_h }}" rx="6"><title>{{ r.name }} – {{ r.type_name }}</title></rect>
+-<text x="{{ r.map_x + r.map_w/2 }}" y="{{ r.map_y + r.map_h/2 }}" text-anchor="middle">{{ r.name.replace('Phòng ','')[:14] }}</text></g>{% endfor %}
+-<text x="300" y="292" text-anchor="middle" style="fill:#5a6876">{% if floor_no == 1 %}▲ Lối vào chính · Quầy lễ tân{% else %}▲ Cầu thang từ tầng 1{% endif %}</text></svg>
+-<div class="panel"><h3>Chú thích</h3><div class="legend" style="color:var(--ink-2)"><span><i style="background:#e6ebff;border:1px solid #aab8f5"></i>Trống</span><span><i style="background:#e2e6e8"></i>Đang có người</span><span><i style="background:#fde4e4"></i>Bảo trì</span><span><i style="background:var(--hl)"></i>Phòng của bạn</span></div>
+-{% if sel %}<h3 class="mt">Cách đến {{ sel.name }}</h3><p>{{ sel.route_hint }}</p><a class="btn btn-sm" href="/rooms/{{ sel.id }}">Xem phòng</a>{% endif %}</div></div></div>{% endblock %}
++<div class="panel"><div class="fp-wrap">{{ floor_map(floor_no, hl, states) }}</div>
++<div class="fp-legend"><span><i></i>Trống</span><span><i class="busy"></i>Đang có người</span><span><i class="maint"></i>Bảo trì</span><span><i class="hl"></i>Phòng của bạn</span></div>
++{% if sel %}<h3 class="mt">Cách đến {{ sel.name }}</h3><p>{{ sel.route_hint }}</p><a class="btn btn-sm" href="/rooms/{{ sel.id }}">Xem phòng</a>{% endif %}</div></div>{% endblock %}
+diff --git a/HubPass/hubpass/templates/public/room_detail.html b/HubPass/hubpass/templates/public/room_detail.html
+index fda49be..ee67dff 100644
+--- a/HubPass/hubpass/templates/public/room_detail.html
++++ b/HubPass/hubpass/templates/public/room_detail.html
+@@ -9,7 +9,7 @@
+   {% else %}{{ thumb({'capacity': room.capacity, 'booking_mode': room.booking_mode, 'theme': rt.theme}, true) }}{% endif %}
+   <div class="panel"><h2>Giới thiệu</h2><p>{{ room.description or rt.description }}</p>
+     <h3>Tiện ích</h3><div class="chips">{% for am in (room.amenities or '').split(',') %}{% if am %}<span class="chip">{{ am }}</span>{% endif %}{% endfor %}</div>
+-    <h3 class="mt">Cách đến phòng</h3><p>{{ room.route_hint or 'Hỏi lễ tân tại quầy tầng 1.' }} <a href="/floor?room={{ room.id }}">Xem sơ đồ tầng →</a></p></div>
++    <h3 class="mt">Cách đến phòng</h3><p>{{ room.route_hint or 'Hỏi lễ tân tại quầy tầng 1.' }} <a href="/floor?room={{ room.id }}">Xem sơ đồ tầng →</a></p><link rel="stylesheet" href="{{ url_for('static', filename='css/floorplan.css') }}"><div class="fp-wrap">{{ floor_map(room.floor, room.id) }}</div></div>
+   <div class="panel"><h2>Đánh giá ({{ avg.n }})</h2>{% for v in reviews %}<div class="review">{{ stars(v.rating) }} <span class="small muted">{{ v.full_name.split(' ')[-1] }} · {{ v.created_at|dd }}</span><p style="margin:.3rem 0 0">{{ v.comment }}</p></div>{% else %}<p class="muted">Chưa có đánh giá. Hãy là người đầu tiên sau khi sử dụng phòng.</p>{% endfor %}</div>
+   {% if related %}<div><h2>Phòng liên quan</h2><div class="grid g3">{% for r in related %}<a class="panel" href="/rooms/{{ r.id }}" style="text-decoration:none;color:inherit">{% if r.image %}<img src="{{ r.image }}" alt="" class="card-img" loading="lazy">{% endif %}<strong>{{ r.name }}</strong><p class="muted small" style="margin:.2rem 0">{{ r.capacity }} {{ 'chỗ' if r.booking_mode == 'SEAT' else 'người' }} · Tầng {{ r.floor }}</p><span class="price">{{ r.price_per_hour|vnd }}</span><small class="muted">/{{ 'ghế/giờ' if r.booking_mode == 'SEAT' else 'giờ' }}</small></a>{% endfor %}</div></div>{% endif %}
+ </div>
