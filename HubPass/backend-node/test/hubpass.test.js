@@ -35,6 +35,46 @@ describe('Hàm nền', () => {
   });
 });
 
+describe('F04 - Ngày giờ đặt phòng mặc định', () => {
+  const cases = [
+    ['05:00', 0, '07:00'],
+    ['08:10', 0, '09:00'],
+    ['20:29', 0, '21:00'],
+    ['20:31', 1, '07:00'],
+    ['23:56', 1, '07:00']
+  ];
+
+  for (const [time, days, expected] of cases) {
+    it(`Truy cập lúc ${time} → ${
+      days ? 'ngày mai' : 'hôm nay'
+    } ${expected}`, async () => {
+      const today = clock.localToday();
+      goTo(clock.parseLocal(today, time));
+
+      const date = clock.parseDay(today)
+        .plus(days * clock.DAY)
+        .strftime('%Y-%m-%d');
+
+      const c = new Client();
+      const res = await c.get('/');
+
+      assert.equal(res.status, 200);
+
+      function inputValue(id) {
+        const tag = res.text.match(
+          new RegExp(`<input\\b[^>]*id="${id}"[^>]*>`)
+        );
+
+        assert.ok(tag);
+        return tag[0].match(/\bvalue="([^"]*)"/)?.[1];
+      }
+
+      assert.equal(inputValue('s-date'), date);
+      assert.equal(inputValue('s-start'), expected);
+    });
+  }
+});
+
 describe('Đặt phòng', () => {
   it('đặt → webhook SePay → vé QR → check-in → check-out → đánh giá', async () => {
     const c = await Client.as('khach'), r = await c.post('/book', form());

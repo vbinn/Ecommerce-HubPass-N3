@@ -18,9 +18,54 @@ function boardDay() {
   return clock.localToday();
 }
 function defaultStart() {
-  const step = settings.getInt('slot_minutes') * clock.MIN;
-  const t = clock.localNow().plus(settings.getInt('min_notice_minutes') * clock.MIN), h = Math.floor(t / clock.HOUR) * clock.HOUR;
-  return new clock.Dt(h + Math.ceil(Math.floor((t - h) / clock.MIN) * clock.MIN / step) * step);
+  const now = clock.now();
+  const step = settings.getInt('slot_minutes');
+  const duration = settings.getInt('min_hours') * clock.HOUR;
+  const earliest = now.plus(
+    settings.getInt('min_notice_minutes') * clock.MIN
+  );
+  const limit = now.plus(
+    settings.getInt('advance_days') * clock.DAY
+  );
+
+  if (step <= 0 || duration <= 0) return null;
+
+  for (
+    let day = clock.toLocal(earliest).startOfDay();
+    day <= clock.toLocal(limit).startOfDay();
+    day = day.plus(clock.DAY)
+  ) {
+    const w = availability.dayWindow(
+      day.strftime('%Y-%m-%d')
+    );
+
+    if (!w) continue;
+
+    let start = new clock.Dt(
+      Math.ceil(
+        Math.max(+earliest, +w[0]) / clock.MIN
+      ) * clock.MIN
+    );
+
+    for (
+      ;
+      start <= limit && start.plus(duration) <= w[1];
+      start = start.plus(clock.MIN)
+    ) {
+      if (clock.toLocal(start).minute % step !== 0) continue;
+
+      try {
+        availability.validateWindow(
+          start, start.plus(duration)
+        );
+        return clock.toLocal(start);
+      } catch (e) {
+        if (!(e instanceof BusinessError)) throw e;
+      }
+    }
+  }
+
+  return null;
 }
 const maxDate = () => clock.localNow().plus(settings.getInt('advance_days') * clock.DAY).strftime('%Y-%m-%d');
 /** ?date= hợp lệ, nếu không thì hôm nay */
@@ -34,7 +79,9 @@ function home() {
   const day = boardDay(), now = clock.nowDb(), [labels, rows] = availability.dayBoard(day);
   return render('public/home.html', {
     labels, rows, board_day: day, today: clock.localToday(), now_hour: clock.localNow().hour, hall: access.hallStatus(), combos: combos.activeCombos(),
-    cancel_hours: settings.getInt('cancel_full_hours'), default_start: defaultStart(),
+    cancel_hours: settings.getInt('cancel_full_hours'),
+    default_start: defaultStart(),
+    max_date: maxDate(),
     promos: db.q('SELECT p.*, t.name AS type_name FROM promotions p LEFT JOIN room_types t ON t.id=p.room_type_id '
       + 'WHERE p.active=1 AND p.starts_at<=? AND p.ends_at>=? ORDER BY p.discount_percent DESC', [now, now]),
     vouchers: db.q('SELECT * FROM vouchers WHERE active=1 AND is_public=1 AND starts_at<=? AND ends_at>=? ORDER BY id LIMIT 4', [now, now]),
@@ -127,8 +174,10 @@ function floor(c) {
   return render('public/floor.html', { rooms: list, states, floor_no: no, hl, sel, floors: db.q("SELECT DISTINCT floor FROM rooms WHERE status!='HIDDEN' ORDER BY floor").map((x) => x.floor) });
 }
 
-const PAGES = { terms: 'Điều khoản sử dụng', 'refund-policy': 'Chính sách hủy và hoàn tiền', privacy: 'Chính sách bảo mật', rules: 'Nội quy khu học tập',
-  faq: 'Câu hỏi thường gặp', contact: 'Liên hệ' };
+const PAGES = {
+  terms: 'Điều khoản sử dụng', 'refund-policy': 'Chính sách hủy và hoàn tiền', privacy: 'Chính sách bảo mật', rules: 'Nội quy khu học tập',
+  faq: 'Câu hỏi thường gặp', contact: 'Liên hệ'
+};
 function page(c) {
   const slug = c.params.slug;
   if (!Object.hasOwn(PAGES, slug)) abort(404);
