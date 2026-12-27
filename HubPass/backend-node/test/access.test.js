@@ -217,4 +217,28 @@ describe('F15 - Mã QR xác thực', () => {
     assert.doesNotMatch(stub[1], /class="(?:qr|codebox)"|<svg\b|<img\b/i);
     assert.doesNotMatch(page.text, /HUBPASS:/i);
   });
+
+  it('SA07 - Chủ đơn đã thanh toán thấy đúng mã chữ và QR truy cập trên vé', async () => {
+    const owner = await Client.as('khach');
+    const booking = await paidBooking(owner);
+    assert.equal(booking.status, 'CONFIRMED');
+    assert.equal(booking.payment_status, 'PAID');
+
+    const code = db.val("SELECT code FROM access_codes WHERE booking_id = ? AND status = 'ACTIVE'", [booking.id]);
+    assert.ok(code, 'Booking phải có mã ACTIVE');
+
+    const page = await owner.get('/me/bookings/' + booking.code);
+    assert.equal(page.status, 200);
+
+    // Chỉ lấy mã trong phần vé vào phòng, tránh chọn QR thanh toán.
+    const stub = page.text.match(/<div class="stub">([\s\S]*?)<\/div>\s*<\/div>\s*<div class="split/);
+    assert.ok(stub, 'Không tìm thấy vùng mã trên vé');
+    const printed = stub[1].match(/<div class="codebox">([^<]+)<\/div>/);
+    assert.ok(printed, 'Vé phải hiển thị mã xác thực dạng chữ');
+    assert.equal(printed[1].trim(), code);
+
+    const qr = stub[1].match(/<div class="qr">\s*(<svg\b[\s\S]*?<\/svg>)/);
+    assert.ok(qr, 'Vé phải hiển thị QR truy cập');
+    assert.equal(decodeTicketSvg(qr[1]), 'HUBPASS:' + code);
+  });
 });
