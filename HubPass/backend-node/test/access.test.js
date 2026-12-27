@@ -557,4 +557,35 @@ describe('F16 - Check-in', () => {
     assert.equal(logs[0].reason, reason);
     assert.equal(logs[0].at, clock.toDb(target));
   });
+
+  it('SA19 - Từ chối check-in khi phòng bảo trì và giữ nguyên mã ACTIVE', async () => {
+    const access = require('../src/services/access');
+    const booking = await paidBooking(await Client.as('khach'));
+    assert.equal(booking.status, 'CONFIRMED');
+    assert.equal(booking.payment_status, 'PAID');
+    const active = access.activeCode('booking', booking.id);
+    assert.equal(active.status, 'ACTIVE');
+
+    assert.equal(require('../src/config').TESTING, true);
+    db.x("UPDATE rooms SET status = 'MAINTENANCE' WHERE id = ?", [booking.room_id]);
+    assert.equal(db.val('SELECT status FROM rooms WHERE id = ?', [booking.room_id]), 'MAINTENANCE');
+    goTo(clock.fromDb(booking.start_at));
+    const now = clock.nowDb();
+    assert.ok(active.valid_from <= now && now <= active.valid_until);
+
+    const reason = 'Phòng đang bảo trì, vui lòng gặp lễ tân để đổi phòng.';
+    assert.throws(() => access.checkIn(active.code), { message: reason });
+    const updated = db.q1('SELECT status, checkin_at FROM bookings WHERE id = ?', [booking.id]);
+    assert.equal(updated.status, 'CONFIRMED');
+    assert.equal(updated.checkin_at, null);
+    assert.deepEqual(access.activeCode('booking', booking.id), active);
+
+    const logs = db.q(
+      "SELECT result, reason FROM checkin_logs WHERE booking_id = ? AND access_code_id = ? AND action = 'CHECKIN'",
+      [booking.id, active.id]
+    );
+    assert.equal(logs.length, 1);
+    assert.equal(logs[0].result, 'DENIED');
+    assert.equal(logs[0].reason, reason);
+  });
 });
