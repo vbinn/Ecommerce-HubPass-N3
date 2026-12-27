@@ -37,7 +37,7 @@ function fill() {
   addUser('letan@hubpass.local', 'Lễ tân Minh Anh', 'RECEPTION', '0900000002');
   addUser('fnb@hubpass.local', 'Nhân viên pha chế Hải', 'FNB_STAFF', '0900000003');
   const customers = [
-    addUser('khach@hubpass.local', 'Nguyễn Văn An', 'CUSTOMER', '0912345678', 2_300_000, 60),
+    addUser('khach@hubpass.local', 'Nguyễn Văn An', 'CUSTOMER', '0912345678', 2_300_000, 420),
     addUser('khach2@hubpass.local', 'Trần Thị Bích', 'CUSTOMER', '0987654321'),
     addUser('vip@hubpass.local', 'Lê Quốc Cường', 'CUSTOMER', '0977000111', 6_400_000, 1500),
   ];

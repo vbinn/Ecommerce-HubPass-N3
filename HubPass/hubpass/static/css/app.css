@@ -235,9 +235,10 @@ table.table { border-collapse: collapse; width: 100%; font-size: .9375rem; lette
 .hp-points { display: block; margin-top: .25rem; color: #f5cf48; font-size: 1.2rem; }
 .hp-points span { color: #eee5c8; font-size: .75rem; font-weight: 400; }
 .member-card.hp-card-gold .qr { grid-area: qr; width: 78px; height: 78px; align-self: center; padding: 5px; border: 1px solid #ddd; }
-.hp-tier-track { display: flex; justify-content: space-between; gap: .3rem; margin: .9rem 0 .4rem; }
+.hp-tier-track { position: relative; display: flex; justify-content: space-between; gap: .3rem; margin: .9rem 0 .4rem; }
+.hp-tier-track::before { content: ""; position: absolute; top: 4px; left: 3%; right: 3%; height: 1px; background: var(--line); }
 .hp-tier-step { position: relative; display: grid; gap: .1rem; min-width: 0; color: var(--ink-3); font-size: .75rem; }
-.hp-tier-step::before { content: ""; width: 10px; height: 10px; border: 2px solid #d5d3ca; border-radius: 50%; background: #fff; order: 0; margin-bottom: .15rem; }
+.hp-tier-step::before { content: ""; position: relative; z-index: 1; width: 10px; height: 10px; border: 2px solid #d5d3ca; border-radius: 50%; background: #fff; order: 0; margin-bottom: .15rem; }
 .hp-tier-step.is-reached::before, .hp-tier-step.is-current::before { background: #d3ac28; border-color: #d3ac28; box-shadow: 0 0 0 3px #fff3bf; }
 .hp-tier-step small { color: var(--ink-3); font-size: .7rem; }
 .hp-tier-step b { color: #775c00; font-size: .65rem; white-space: nowrap; }
