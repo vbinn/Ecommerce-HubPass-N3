@@ -31,6 +31,8 @@
 | 27/12/2026 | Cao Thị Kim Mẫn | Codex | F16 · [Issue #9](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/9) | Phân tích, test, sửa lỗi | Kiểm tra mã, thanh toán và hai biên vào sớm | Viết SA11–SA15, tái hiện lỗi 15 phút và sửa giới hạn booking trong access.js · `f5c1d0c`, `9da1e84` | Mẫn chốt 10 phút và phê duyệt sửa, giữ nguyên combo | Chưa xác nhận |
 | 27/12/2026 | Cao Thị Kim Mẫn | Codex | F16 · #9 | Kiểm thử | Kiểm tra quét trùng, thu hồi, hết hạn, bảo trì, khóa và nhật ký | Viết SA16–SA21, phát hiện khóa có thể kéo dài. [Lịch sử commit](docs/TEST_CASES.md#f16) | Mẫn xác định tình huống, quản lý commit đến `ca1281c`, hoãn thay đổi khóa nâng cao | Chưa xác nhận |
 | 27/12/2026 | Cao Thị Kim Mẫn | Codex | F16 · #9 | Hồi quy và tài liệu | Kiểm tra mã cũ ở quầy và IoT, đối chiếu nghiệm thu | Viết SA22, chạy 22/22 Smart Access và 46/46 toàn bộ, cập nhật bốn tài liệu | Mẫn giao phạm vi. Chưa xác nhận Mẫn tự chạy lại hoặc kiểm tra thiết bị thật | Chưa xác nhận |
+| 28/12/2026 | Cao Thị Kim Mẫn | Codex | F17 · [Issue #11](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/11) | Viết và chạy test | Kiểm tra hoàn tất đơn, thu hồi mã và check-out lặp | SA23–SA25 · `6e66e1e`, toàn bộ 49/49 | Mẫn xác định tình huống và kỳ vọng. Chưa xác nhận tự chạy lại | Chưa xác nhận |
+| 28/12/2026 | Cao Thị Kim Mẫn | Codex | F17 · #11 | Kiểm thử và tài liệu | Kiểm tra đơn chưa vào phòng, hai phiên HTTP, ân hạn và đối chiếu nghiệm thu | SA26–SA28 · `082bd03`, chạy lại 52/52, cập nhật bốn tài liệu | Mẫn giới hạn kiểm thử phí đến phút 10. Chưa xác nhận tự chạy lại | Chưa xác nhận |
 | | | | | | | | | |
 
 ## Quy tắc ghi

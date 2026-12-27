@@ -99,3 +99,24 @@ Ngày 27/12/2026, Codex chạy trên `feature/smart-access` tại `ca1281c` cùn
 - Trước sửa, SA13 cho vào sớm 10 phút 1 giây, SA14 đạt (37/38 toàn bộ khi có SA14). Sau sửa cả hai đạt. Theo REQUIREMENTS.md F16 và #9, `services/access.js` lấy giá trị nhỏ hơn giữa cấu hình và 10 phút cho booking. Khi đọc mã cũ, lấy mốc muộn hơn giữa giới hạn này và valid_from. Không đổi ân hạn đến trễ, thời gian sau kết thúc hay cấu hình combo. BUSINESS_RULES.md §5.1 còn ghi 15 phút trước giờ vào.
 - Đạt các trường hợp đã thử của F16, #9 và §5.2 về mã, thời gian, thanh toán, trạng thái và bảo trì. Chưa phát hiện hồi quy trong bộ test. API IoT mô phỏng hỗ trợ khách tự vào. Chưa kiểm tra phần cứng, chưa thấy nút tự check-in riêng trên web khách hàng.
 - §5.1 còn thiếu. Bộ đếm cộng mọi DENIED cùng mã trong 10 phút, kể cả lý do nghiệp vụ và lượt đang khóa, nên có thể kéo dài khóa. Chưa xác định chuỗi sai liên tiếp. Lễ tân thấy lỗi khi quét và có nhật ký, chưa thấy cảnh báo chủ động khi đạt ngưỡng. Chờ nhóm thống nhất.
+
+## F17
+
+**Check-out · [Issue #11](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/11) · Cao Thị Kim Mẫn · Chờ review**
+
+Ngày 28/12/2026, Codex chạy lại `npm test` trong `backend-node/` tại `082bd03`. Toàn bộ 52/52 đạt, gồm 6/6 test F17 trong `test/access.test.js` trên SQLite tạm.
+
+| Test | Commit | Tình huống | Kết quả thực tế |
+|---|---|---|---|
+| SA23 | `6e66e1e` | Trả phòng đúng giờ | Đạt. IN_USE chuyển COMPLETED, checkout_at và một log CHECKOUT OK cùng thời điểm end_at. |
+| SA24 | `6e66e1e` | Dùng lại mã sau check-out | Đạt. Mã chuyển REVOKED, revoked_at bằng giờ trả phòng, lý do “Đã check-out”. Không còn mã ACTIVE, quét lại bị từ chối, đơn vẫn COMPLETED. |
+| SA25 | `6e66e1e` | Thử trả phòng lần hai sau một giờ | Đạt. Từ chối, giữ giờ trả phòng, số dư điểm, tổng chi tiêu, một giao dịch EARN và một log thành công. Không tạo khoản thu phụ phí. |
+| SA26 | `082bd03` | Đơn PAID chưa check-in | Đạt. Từ chối, giữ CONFIRMED và mã ACTIVE, checkout_at vẫn NULL. Không cộng điểm hoặc tính phụ phí. |
+| SA27 | `082bd03` | Hai phiên lễ tân gửi POST tới `/staff/booking/:code/checkout` gần đồng thời | Đạt. Hai phản hồi 302, hai trang đích 200. Một thông báo thành công, một từ chối. Một log CHECKOUT OK, một giao dịch EARN, số dư tăng đúng một lần, không phát sinh phụ phí. |
+| SA28 | `082bd03` | Hai đơn trả đúng giờ và muộn đúng 10 phút theo đồng hồ mô phỏng | Đạt. Cả hai hoàn tất đúng thời điểm mô phỏng, phí bằng 0, không tạo thanh toán SURCHARGE. |
+
+**Nghiệm thu.** SA23 và SA24 xác nhận hai tiêu chí chính của REQUIREMENTS.md F17 về hoàn tất đơn và vô hiệu hóa mã. Bộ test kiểm tra service và luồng lễ tân, chưa xác minh khách tự quét QR để trả phòng.
+
+**Giới hạn SA27.** Hai phiên có CSRF riêng gửi yêu cầu bằng `Promise.all()` tới cùng một tiến trình Node.js. Các thao tác SQLite có thể chạy tuần tự. Kết quả chưa chứng minh khả năng chống xử lý trùng giữa nhiều tiến trình hoặc khi có khoản phụ phí thực tế.
+
+**Phụ phí.** BUSINESS_RULES.md miễn phí 10 phút đầu. Công thức sau mốc này còn chờ nhóm thống nhất về đơn giá và cách đếm block 15 phút. SA28 chỉ kiểm tra hai mốc miễn phí. SA25 thử lại trên đơn đã hoàn tất nên không kiểm chứng cách tính phí quá giờ.

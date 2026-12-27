@@ -34,7 +34,7 @@ Trạng thái: `Chưa làm` / `Đang làm` / `Chờ review` / `Xong (đã test)`
 | F14 | Sinh mã | Chờ review | 27/12/2026 · [Issue #7](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/7) · [SA01–SA04](docs/TEST_CASES.md#f14) đạt 4/4 trên SQLite tạm. Đơn chưa trả hoặc trả thiếu không có mã. Đơn trả đủ có đúng một mã, gửi lại webhook không tạo thêm mã. |
 | F15 | Mã QR xác thực | Chờ review | 27/12/2026 · [Issue #8](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/8) · [SA05–SA10 và kiểm tra giao diện](docs/TEST_CASES.md#f15). QR trên vé chứa đúng mã của đơn. Codex chạy `npm test` tại `acc3b56`, đạt 34/34, gồm 6/6 ca F15. |
 | F16 | Check-in | Chờ review | 27/12/2026 · [Issue #9](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/9) · [SA11–SA22](docs/TEST_CASES.md#f16) đạt 12/12. Smart Access 22/22, toàn bộ 46/46. Chờ Bình review. Cơ chế khóa liên tiếp và cảnh báo chủ động còn mở. |
-| F17 | Check-out | Chưa làm | |
+| F17 | Check-out | Chờ review | 28/12/2026 · [Issue #11](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/11) · [SA23–SA28](docs/TEST_CASES.md#f17) đạt 6/6, toàn bộ 52/52. Đơn hoàn tất, mã bị thu hồi. SA27 chỉ thử một tiến trình. Chờ thống nhất công thức phụ phí sau 10 phút. |
 | F18 | Theo dõi thời gian | Chưa làm | |
 | F33 | IoT (mô phỏng) | Chưa làm | |
 
@@ -82,6 +82,7 @@ Trạng thái: `Chưa làm` / `Đang làm` / `Chờ review` / `Xong (đã test)`
 | | | | | |
 
 ## Vướng mắc cần nhóm quyết định
+- F17 · Nhóm cần chốt đơn giá và cách tính số block 15 phút sau ân hạn 10 phút theo BUSINESS_RULES.md. Chưa thay đổi công thức.
 - F16 · Mẫn và nhóm cần thống nhất cách đếm lỗi liên tiếp, đối tượng bị khóa khi mã không tồn tại và cảnh báo Staff. SA20 ghi nhận lượt quét trong lúc khóa có thể kéo dài khóa. Chưa thay đổi cơ chế này.
 - (ghi tại đây, kèm người cần hỏi)
 
@@ -104,6 +105,7 @@ Thiếu hoặc sơ sài thì điểm tối đa của nhóm là 6. Mỗi người
 
 | Thành viên | Việc đã làm (cụ thể) | Issue / PR / commit | % đóng góp |
 |-----------|----------------------|---------------------|-----------|
+| Cao Thị Kim Mẫn | F17 · Xác định tình huống và phạm vi kiểm tra check-out, thu hồi mã, xử lý trùng và ân hạn. Codex hỗ trợ viết và chạy test trên nghiệp vụ có sẵn. | [Issue #11](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/11) · `6e66e1e`, `082bd03` | Chưa đánh giá |
 | Cao Thị Kim Mẫn | F16 · Xác định tình huống kiểm thử, chốt giới hạn 10 phút, phê duyệt sửa lỗi và quản lý commit. Codex hỗ trợ viết test, sửa giới hạn, chạy kiểm thử và soạn tài liệu. | [Issue #9](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/9) · [Commit từng test](docs/TEST_CASES.md#f16) · SA22 chưa commit khi kiểm thử | Chưa đánh giá |
 | Trí | | | |
 | Cao Thị Kim Mẫn | F14 · Tạo Issue, xác định các tình huống kiểm thử, commit và push 4 test do Codex hỗ trợ viết và chạy. Logic cấp mã đã có sẵn. | [Issue #7](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/7) · SA01 `cfeb309`, SA02 `57c5784`, SA03 `62bdf3b`, SA04 `1890a39` | |
@@ -116,6 +118,7 @@ Thiếu hoặc sơ sài thì điểm tối đa của nhóm là 6. Mỗi người
 ## Bảo mật và kiểm thử (theo từng người)
 | Người | Test case đã viết | Đã chạy | Lỗi đã sửa | Bảo mật đã kiểm tra (SQLi/XSS/CSRF/IDOR…) |
 |-------|------------------|---------|-----------|-------------------------------------------|
+| Cao Thị Kim Mẫn | F17 · SA23–SA28 | Codex chạy npm test tại `082bd03`, đạt 52/52 | Không sửa nghiệp vụ | SA24 từ chối dùng lại mã. SA27 kiểm tra hai phiên lễ tân gửi yêu cầu gần đồng thời. |
 | Cao Thị Kim Mẫn | F16 · SA11–SA22 | Codex chạy 12/12 đạt trên SQLite tạm | SA13 từ thất bại sang đạt sau `9da1e84`. SA14 đạt cả trước và sau. | Kiểm tra mã sai, thu hồi, hết hạn, quét trùng và khóa tạm. |
 | Trí | | | | |
 | Cao Thị Kim Mẫn | F14 · SA01–SA04 trong `backend-node/test/access.test.js` | Codex chạy `npm test` tại `1890a39`, đạt 28/28, gồm 4/4 test F14 | Không sửa code nghiệp vụ | |
