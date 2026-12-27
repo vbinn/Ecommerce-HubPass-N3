@@ -8,6 +8,11 @@ const { BusinessError, genCode } = require('./common');
 exports.tiers = () => db.q('SELECT * FROM membership_tiers ORDER BY min_spent');
 exports.tierFor = (user) => exports.tiers().filter((t) => (user?.total_spent ?? 0) >= t.min_spent).at(-1) ?? null;
 exports.tierRank = (name) => Math.max(0, exports.tiers().findIndex((t) => t.name.toLowerCase() === name.toLowerCase()));
+exports.tierProgress = (user, tier, nextTier) => {
+  if (!nextTier) return 100;
+  const minCurrent = tier?.min_spent ?? 0;
+  return Math.max(4, Math.min(100, Math.round(((user.total_spent - minCurrent) / Math.max(1, nextTier.min_spent - minCurrent)) * 100)));
+};
 /** [hạng kế tiếp, số tiền còn thiếu] */
 exports.nextTier = (user) => {
   const t = exports.tiers().find((x) => x.min_spent > user.total_spent);

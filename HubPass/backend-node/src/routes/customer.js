@@ -42,8 +42,7 @@ function ownBooking(c) {
 function me(c) {
   const u = c.user, now = clock.nowDb();
   const tier = loyalty.tierFor(u), [nxt, need] = loyalty.nextTier(u);
-  const minCur = tier?.min_spent || 0;
-  const tier_pct = nxt ? Math.max(4, Math.min(100, Math.round(((u.total_spent - minCur) / Math.max(1, nxt.min_spent - minCur)) * 100))) : 100;
+  const tier_pct = loyalty.tierProgress(u, tier, nxt);
   return render('customer/me.html', {
     tier, nxt, need, tier_pct,
     redeem_points: settings.getInt('redeem_points'),
@@ -206,8 +205,11 @@ function cancelCombo(c) {
 // ---------- thành viên ----------
 function membership(c) {
   const u = c.user, [nxt, need] = loyalty.nextTier(u), now = clock.nowDb();
+  const tier = loyalty.tierFor(u);
+  const tier_pct = nxt ? Math.max(0, Math.min(100, Math.round((u.total_spent / Math.max(1, nxt.min_spent)) * 100))) : 100;
   return render('customer/membership.html', {
-    tier: loyalty.tierFor(u), tiers: loyalty.tiers(), nxt, need, redeem_points: settings.getInt('redeem_points'), redeem_value: settings.getInt('redeem_value'),
+    tier, tiers: loyalty.tiers(), nxt, need, tier_pct,
+    redeem_points: settings.getInt('redeem_points'), redeem_value: settings.getInt('redeem_value'),
     card: safe(qr.toSvg(`MEMBER:${u.member_code ?? 'None'}`, { scale: 4, border: 2 })),
     txs: db.q('SELECT * FROM loyalty_transactions WHERE user_id=? ORDER BY id DESC LIMIT 30', [u.id]),
     mine: db.q('SELECT * FROM vouchers WHERE owner_user_id=? AND active=1 AND ends_at>=? ORDER BY ends_at', [u.id, now]),
