@@ -32,7 +32,7 @@ Một cơ sở duy nhất. Giờ mở cửa mặc định: `07:00–22:00` mỗi
 Phòng 100 chỗ là **khu vực chung** của combo (đồ uống + chỗ ngồi trong ngày) *(đề xuất)*. Để không bán lố chỗ, chỉ dùng **một sổ sức chứa**:
 - Chia hạn mức theo ngày, mặc định **60% (60 chỗ) cho đặt theo giờ**, **40% (40 chỗ) cho combo/khách vãng lai**; Admin chỉnh được.
 - **Combo** (cả ngày hoặc theo số giờ, xem 7.3) **bán có giới hạn số lượng/ngày bằng hạn mức combo**, nên người mua luôn có chỗ. Check-in/out ghi nhận số người đang ngồi thực tế.
-- **Chọn ghế trên sơ đồ:** 100 ghế, 10 hàng A–J. Đặt theo giờ chọn một hoặc nhiều ghế, giữ trong khung giờ đó; combo chọn một ghế, giữ cả ngày. Mọi ghế đều chọn được, hạn mức 60/40 chỉ giới hạn số lượng. Không chọn thì hệ thống tự xếp, ưu tiên ghế liền nhau. Gia hạn phải ngồi tiếp ghế cũ; đổi lịch giữ ghế cũ nếu còn trống, nếu không thì xếp ghế khác và báo khách.
+- **Chọn ghế trên sơ đồ:** 100 ghế gồm 20 ghế bar cạnh cửa kính (W1–W20), 4 bàn dài 10 chỗ (L1–L4) và 10 bàn cafe 4 chỗ (T1–T10, khu Combo / Vãng lai). Đặt theo giờ chọn một hoặc nhiều ghế, giữ trong khung giờ đó; combo chọn một ghế, giữ cả ngày. Mọi ghế đều chọn được, hạn mức 60/40 chỉ giới hạn số lượng. Không chọn thì hệ thống tự xếp ghế liền nhau: combo ưu tiên bàn cafe, đặt theo giờ ưu tiên bàn dài rồi bàn bar. Gia hạn phải ngồi tiếp ghế cũ; đổi lịch giữ ghế cũ nếu còn trống, nếu không thì xếp ghế khác và báo khách.
 - **Thuê nguyên phòng 100 chỗ** (sự kiện) chặn toàn bộ ghế và combo trong khung giờ đó; phải đặt trước tối thiểu 24 giờ và thanh toán trước.
 
 ## 2. Thời gian và giá

@@ -25,23 +25,54 @@
       else sel.push(code);
       say(''); changed();
     }
+    function el(cls, text, parent) {
+      var n = document.createElement('div'); n.className = cls;
+      if (text) n.textContent = text;
+      if (parent) parent.appendChild(n);
+      return n;
+    }
+    var KIND = { bar: 'bàn bar cạnh cửa kính', long: 'bàn dài ', cafe: 'bàn cafe ' };
+    function seat(s, t, taken) {
+      var b = document.createElement('button'), busy = taken.indexOf(s) >= 0, place = KIND[t.kind] + (t.kind === 'bar' ? '' : t.name + (t.kind === 'cafe' ? ', khu combo' : ''));
+      b.type = 'button'; b.className = 'seat' + (busy ? ' busy' : ''); b.dataset.seat = s; b.disabled = busy;
+      b.textContent = busy ? '×' : s.replace(/^.*-/, ''); b.title = 'Ghế ' + s;
+      b.setAttribute('aria-label', 'Ghế ' + s + ', ' + place + (busy ? ', đã đặt' : ', còn trống'));
+      b.addEventListener('click', function () { pick(s); });
+      return b;
+    }
+    /** Một bàn: nửa số ghế phía trên, nửa phía dưới, mặt bàn ở giữa */
+    function table(t, taken, parent) {
+      var box = el('tb tb-' + t.kind, '', parent), half = Math.ceil(t.seats.length / 2);
+      box.setAttribute('role', 'group'); box.setAttribute('aria-label', (t.kind === 'long' ? 'Bàn dài ' : 'Bàn cafe ') + t.name);
+      [t.seats.slice(0, half), t.seats.slice(half)].forEach(function (list, i) {
+        var side = el('tb-side', '', box);
+        list.forEach(function (s) { side.appendChild(seat(s, t, taken)); });
+        if (!i) el('tb-top', t.name, box);
+      });
+    }
+    function bar(t, taken, parent) {
+      var box = el('bar', '', parent), col;
+      box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'Bàn bar cạnh cửa kính, có ổ cắm');
+      el('bar-glass', 'Cửa kính · Ổ cắm', box);
+      col = el('bar-seats', '', box);
+      if (t) t.seats.forEach(function (s) { col.appendChild(seat(s, t, taken)); });
+    }
     function draw(d) {
       var focus = grid.contains(document.activeElement) ? document.activeElement.dataset.seat : null;
+      var wrap = grid.parentNode, x = wrap.scrollLeft, of = function (k) { return d.tables.filter(function (t) { return t.kind === k; }); }, bars = of('bar');
       grid.textContent = '';
-      d.rows.forEach(function (r) {
-        var row = document.createElement('div'), name = document.createElement('span');
-        row.className = 'seat-row'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Hàng ' + r.name);
-        name.className = 'seat-name'; name.textContent = r.name; name.setAttribute('aria-hidden', 'true'); row.appendChild(name);
-        r.seats.forEach(function (s, i) {
-          var b = document.createElement('button'), busy = d.taken.indexOf(s) >= 0;
-          b.type = 'button'; b.className = 'seat' + (busy ? ' busy' : '') + (i === 5 ? ' aisle' : ''); b.dataset.seat = s;
-          b.textContent = busy ? '×' : i + 1; b.disabled = busy; b.title = 'Ghế ' + s;
-          b.setAttribute('aria-label', 'Ghế ' + s + (busy ? ', đã có người' : ', còn trống'));
-          b.addEventListener('click', function () { pick(s); });
-          row.appendChild(b);
-        });
-        grid.appendChild(row);
-      });
+      var plan = el('plan', '', grid), mid, zone;
+      el('seat-front', 'Lối vào · Quầy lễ tân & nước', plan);
+      bar(bars[0], d.taken, plan);
+      mid = el('mid', '', plan);
+      zone = el('zone-long', '', mid);
+      of('long').forEach(function (t) { table(t, d.taken, zone); });
+      el('walk', 'Lối đi', mid);
+      zone = el('zone-cafe', '', mid);
+      el('zone-name', 'Khu Combo / Vãng lai', zone);
+      of('cafe').forEach(function (t) { table(t, d.taken, zone); });
+      bar(bars[1], d.taken, plan);
+      wrap.scrollLeft = x;
       var f = focus && H.$('[data-seat="' + focus + '"]', grid);
       if (f && !f.disabled) f.focus({ preventScroll: true });
     }
@@ -54,10 +85,11 @@
         if (mine !== seq) return;                           // bỏ kết quả cũ về trễ
         if (!d.ok) { grid.textContent = ''; sel = []; changed(); say(d.error); return; }
         left = d.left; draw(d);
-        var lost = sel.filter(function (s) { return d.taken.indexOf(s) >= 0; });
+        // ghế vừa bị người khác giữ, hoặc mã ghế không có trên sơ đồ này
+        var lost = sel.filter(function (s) { return d.taken.indexOf(s) >= 0 || !H.$('[data-seat="' + s + '"]', grid); });
         if (lost.length) {
           sel = sel.filter(function (s) { return lost.indexOf(s) < 0; }); changed();
-          say('Ghế ' + lost.join(', ') + ' đã có người chọn. Bạn chọn ghế khác nhé.');
+          say('Ghế ' + lost.join(', ') + ' không còn trống. Bạn chọn ghế khác nhé.');
         } else { paint(); if (!quiet) say(left <= 0 ? 'Khung giờ này đã hết suất.' : ''); }
       }).catch(function () { if (mine === seq && !quiet) say('Không tải được sơ đồ ghế. Hãy tải lại trang.'); });
     }

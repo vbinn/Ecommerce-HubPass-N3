@@ -49,7 +49,7 @@ exports.createOrder = (comboId, day, { user = null, voucherCode = null, channel 
     if (st.left <= 0) throw new ConflictError('Combo ngày này đã bán hết.');
     if (user && db.val("SELECT COUNT(*) FROM combo_orders WHERE user_id=? AND status='PENDING_PAYMENT' AND expires_at>?", [user.id, clock.nowDb()], 0)
       >= settings.getInt('max_pending_per_user')) throw new BusinessError('Bạn đang có quá nhiều đơn combo chờ thanh toán.');
-    const hall = access.hallRoom(), seat = hall ? seatMap.assign(hall, ...seatMap.comboWindow(day), 1, seatCodes) : null;
+    const hall = access.hallRoom(), seat = hall ? seatMap.assign(hall, ...seatMap.comboWindow(day), 1, seatCodes, { combo: true }) : null;
     const base = combo.price, [v, vdisc] = voucherCode ? vouchers.validate(voucherCode, user, 'COMBO', base) : [null, 0];
     const total = Math.max(0, base - vdisc), exp = holdUntil();
     const id = db.insert('combo_orders', {
@@ -117,7 +117,7 @@ exports.restoreForPayment = (p) => {
   const c = byId(p.ref_id);
   if (c.status !== 'EXPIRED') throw new BusinessError('Đơn combo không ở trạng thái hết hạn.');
   if (exports.dayStatus(c.use_date).left <= 0) throw new ConflictError('Combo ngày này đã hết chỗ, không thể khôi phục. Hãy hoàn tiền.');
-  const hall = access.hallRoom(), seat = hall ? seatMap.keepOrAssign(hall, ...seatMap.comboWindow(c.use_date), 1, c.seat_codes, { comboId: c.id }) : null;
+  const hall = access.hallRoom(), seat = hall ? seatMap.keepOrAssign(hall, ...seatMap.comboWindow(c.use_date), 1, c.seat_codes, { comboId: c.id, combo: true }) : null;
   db.x("UPDATE combo_orders SET status='PENDING_PAYMENT', expires_at=?, seat_codes=? WHERE id=?", [holdUntil(), seat, c.id]);
   vouchers.reclaim('combo_order', c.id);
 };

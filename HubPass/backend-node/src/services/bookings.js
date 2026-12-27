@@ -182,7 +182,7 @@ exports.extend = (b0, minutes, staff = null, payCash = false) => {
     if (!w || newEnd > w[1]) throw new BusinessError(`Không thể gia hạn quá giờ đóng cửa (${settings.get('close_time')}).`);
     const room = db.q1('SELECT * FROM rooms WHERE id=?', [b.room_id]);
     availability.checkAvailable(room, oldEnd, newEnd, b.scope, b.seats, b.id);
-    if (b.scope === 'SEATS') seatMap.assign(room, oldEnd, newEnd, b.seats, seatMap.parse(b.seat_codes), { bookingId: b.id });   // phải ngồi tiếp đúng ghế cũ
+    if (b.scope === 'SEATS') seatMap.assign(room, oldEnd, newEnd, b.seats, seatMap.saved(room, b.seat_codes), { bookingId: b.id });   // phải ngồi tiếp đúng ghế cũ
     const rt = db.q1('SELECT * FROM room_types WHERE id=?', [room.type_id]), raw = pricing.rangePrice(rt, oldEnd, newEnd, b.scope, b.seats);
     const amount = raw - roundK((raw * b.discount_percent) / 100, settings.getInt('round_to')), exp = holdUntil();
     db.x('UPDATE bookings SET pending_end_at=?, pending_expires_at=? WHERE id=?', [clock.toDb(newEnd), exp, b.id]);

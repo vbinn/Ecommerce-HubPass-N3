@@ -1,6 +1,6 @@
 # Danh sách test tự động
 
-Tổng cộng **30** test trong `backend-node/test/hubpass.test.js`. Chạy: `npm test` trong thư mục `backend-node`. Kết quả đã chạy: `docs/TEST_RESULTS.txt`.
+Tổng cộng **31** test trong `backend-node/test/hubpass.test.js`. Chạy: `npm test` trong thư mục `backend-node`. Kết quả đã chạy: `docs/TEST_RESULTS.txt`.
 
 Bản Python trước đây có 136 test nhỏ hơn, phủ nhiều trường hợp hơn (hạn mức phòng 100 chỗ, phụ phí quá giờ, đối soát…). Khi sửa các phần này, hãy viết thêm test.
 
@@ -23,6 +23,7 @@ Bản Python trước đây có 136 test nhỏ hơn, phủ nhiều trường h�
 | 28 | Chọn ghế | tự xếp ghế liền nhau, từ chối ghế sai |
 | 29 | Chọn ghế | hủy thì nhả ghế, đổi lịch và gia hạn xử lý ghế bận |
 | 30 | Chọn ghế | sơ đồ không lộ thông tin khách, nhân viên chọn ghế tại quầy |
+| 31 | Chọn ghế | mặt bằng đủ 100 ghế, đơn mang mã ghế sơ đồ cũ vẫn được chừa chỗ |
 | 11 | Bảo mật | POST thiếu hoặc sai CSRF bị chặn |
 | 12 | Bảo mật | webhook và cửa IoT cần khóa riêng |
 | 13 | Bảo mật | phân quyền theo vai trò |

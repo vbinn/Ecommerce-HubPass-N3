@@ -141,7 +141,7 @@ CREATE TABLE IF NOT EXISTS bookings (
   end_at TEXT NOT NULL,
   scope TEXT NOT NULL DEFAULT 'ROOM' CHECK (scope IN ('ROOM','SEATS','WHOLE')),
   seats INTEGER NOT NULL DEFAULT 0,
-  seat_codes TEXT,                           -- ghế trên sơ đồ khu học chung, ví dụ 'A1,A2'
+  seat_codes TEXT,                           -- ghế trên sơ đồ khu học chung, ví dụ 'L1-1,L1-2'
   people INTEGER NOT NULL DEFAULT 1,
   status TEXT NOT NULL DEFAULT 'PENDING_PAYMENT' CHECK (status IN
     ('PENDING_PAYMENT','CONFIRMED','IN_USE','COMPLETED','EXPIRED','NO_SHOW','CANCELLED_BY_CUSTOMER','CANCELLED_BY_FACILITY')),
