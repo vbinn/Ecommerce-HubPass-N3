@@ -2,14 +2,14 @@
 const { after, before, beforeEach, describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const db = require('../src/db');
-const { Client, form, freshDb, start } = require('./helper');
+const { Client, form, freshDb, paidBooking, start } = require('./helper');
+
+let stop;
+before(async () => { stop = await start(); });
+after(() => stop?.());
+beforeEach(freshDb);
 
 describe('F14 - Sinh mã xác thực cho booking', () => {
-  let stop;
-  before(async () => { stop = await start(); });
-  after(() => stop?.());
-  beforeEach(freshDb);
-
   it('SA01 - Booking chưa thanh toán không có mã truy cập', async () => {
     const client = await Client.as('khach');
     const response = await client.post('/book', form());
@@ -127,5 +127,66 @@ describe('F14 - Sinh mã xác thực cho booking', () => {
     assert.equal(currentCodes.length, 1);
     assert.deepEqual(currentCodes, originalCodes, 'ID, nội dung và trạng thái mã phải giữ nguyên');
     assertPaidOnce();
+  });
+});
+
+// QR vé hiện tại dùng phiên bản 2 (25 × 25 ô), mức M, chế độ byte.
+function decodeTicketSvg(svg) {
+  const grid = Array.from({ length: 25 }, () => Array(25).fill(0));
+  // Mỗi đoạn path là một dải ô đen. Bỏ viền trắng rộng 4 ô.
+  for (const [, x, y, width, scale] of svg.matchAll(/M(\d+),(\d+)h(\d+)v(\d+)h-\3z/g)) {
+    const col = x / scale - 4;
+    grid[y / scale - 4].fill(1, col, col + width / scale);
+  }
+
+  // Đọc 15 bit định dạng để chọn đúng một trong 8 mặt nạ QR mức M.
+  const vertical = grid.slice(18).reverse().map(row => row[8]);
+  const format = parseInt(vertical.concat(grid[8].slice(17)).join(''), 2);
+  const mask = [0x5412, 0x5125, 0x5e7c, 0x5b4b, 0x45f9, 0x40ce, 0x4f97, 0x4aa0].indexOf(format);
+  assert.notEqual(mask, -1, 'Không đọc được định dạng QR mức M');
+
+  // Đọc từ góc phải dưới theo từng cặp cột. Nửa phải đã đủ chứa 16 byte của vé.
+  let bits = '';
+  let up = true;
+  for (let right = 24; right >= 10; right -= 2) {
+    for (let i = 0; i < 25; i++) {
+      const r = up ? 24 - i : i;
+      for (const c of [right, right - 1]) {
+        // Bỏ hàng đồng bộ, vùng định vị và vùng căn chỉnh.
+        if (r === 6 || (r < 9 && c >= 17)) continue;
+        if (r >= 16 && r <= 20 && c >= 16 && c <= 20) continue;
+        const product = r * c;
+        const sum = product % 2 + product % 3;
+        const flip = [
+          (r + c) % 2 === 0, r % 2 === 0, c % 3 === 0, (r + c) % 3 === 0,
+          (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0,
+          sum === 0, sum % 2 === 0, (sum + r + c) % 2 === 0
+        ];
+        bits += grid[r][c] ^ Number(flip[mask]);
+      }
+    }
+    up = !up;
+  }
+
+  assert.equal(bits.slice(0, 4), '0100', 'QR phải dùng chế độ byte');
+  const length = parseInt(bits.slice(4, 12), 2);
+  assert.equal(length, 16, 'Vé gồm tiền tố HUBPASS: và mã 8 ký tự');
+  const bytes = bits.slice(12, 12 + length * 8).match(/.{8}/g);
+  return Buffer.from(bytes.map(byte => parseInt(byte, 2))).toString('utf8');
+}
+
+describe('F15 - Mã QR xác thực', () => {
+  it('SA05 - QR trên vé chứa đúng mã ACTIVE của booking đã thanh toán', async () => {
+    const client = await Client.as('khach');
+    const booking = await paidBooking(client);
+    assert.equal(booking.payment_status, 'PAID');
+    const code = db.val("SELECT code FROM access_codes WHERE booking_id = ? AND status = 'ACTIVE'", [booking.id]);
+    assert.ok(code, 'Booking phải có mã ACTIVE');
+
+    const page = await client.get(`/me/bookings/${booking.code}`);
+    assert.equal(page.status, 200);
+    const ticket = page.text.match(/<div class="qr">\s*(<svg\b[\s\S]*?<\/svg>)/);
+    assert.ok(ticket, 'Không tìm thấy SVG trong vùng QR của vé');
+    assert.equal(decodeTicketSvg(ticket[1]), `HUBPASS:${code}`);
   });
 });
