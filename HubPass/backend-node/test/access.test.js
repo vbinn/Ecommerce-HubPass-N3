@@ -674,4 +674,60 @@ describe('F16 - Check-in', () => {
     assert.equal(logs[1].at, booking.start_at);
     assert.equal(db.val('SELECT checkin_at FROM bookings WHERE id = ?', [booking.id]), logs[1].at);
   });
+
+  it('SA22 - Mã cũ mở sớm 15 phút vẫn chịu giới hạn 10 phút tại quầy và cửa IoT', async (t) => {
+    const owner = await Client.as('khach');
+    const staff = await Client.as('letan');
+    const door = new Client();
+    const counterBooking = await paidBooking(owner, { start: '10:00' });
+    const doorBooking = await paidBooking(owner, { start: '14:00' });
+    assert.equal(require('../src/config').TESTING, true);
+    const frozen = Date.now();
+    t.mock.method(Date, 'now', () => frozen);
+
+    for (const booking of [counterBooking, doorBooking]) {
+      const startAt = clock.fromDb(booking.start_at);
+      const opens = startAt.minus(10 * clock.MIN);
+      const active = db.q1("SELECT * FROM access_codes WHERE booking_id=? AND status='ACTIVE'", [booking.id]);
+      // Mô phỏng dữ liệu đã cấp trước bản sửa, không đổi cấu hình dùng chung với combo.
+      const legacyFrom = clock.toDb(startAt.minus(15 * clock.MIN));
+      db.x('UPDATE access_codes SET valid_from=? WHERE id=?', [legacyFrom, active.id]);
+      assert.equal(require('../src/services/access').activeCode('booking', booking.id).valid_from, clock.toDb(opens));
+      const device = db.q1('SELECT * FROM iot_devices WHERE room_id=?', [booking.room_id]);
+      const scan = async () => {
+        const response = await door.req('POST', '/api/iot/open', {
+          body: JSON.stringify({ device_key: device.device_key, code: active.code }),
+          headers: { 'content-type': 'application/json' }
+        });
+        assert.equal(response.status, 200);
+        return response.json();
+      };
+      const atCounter = () => staff.post('/staff/checkin', { code: active.code });
+      const readBooking = () => db.q1('SELECT status, checkin_at FROM bookings WHERE id=?', [booking.id]);
+      const events = () => db.q('SELECT action, result, reason, device_id FROM checkin_logs WHERE booking_id=? ORDER BY id', [booking.id]);
+
+      clock.setOffset(opens.minus(1000) - frozen);
+      if (booking === counterBooking) assert.equal((await atCounter()).location, '/staff');
+      else assert.equal((await scan()).ok, false);
+      assert.match(events()[0].reason, /Chưa đến giờ/);
+      assert.deepEqual({ ...readBooking() }, { status: 'CONFIRMED', checkin_at: null });
+
+      clock.setOffset(opens - frozen);
+      if (booking === counterBooking) assert.equal((await atCounter()).location, '/staff/booking/' + booking.code);
+      else assert.equal((await scan()).ok, true);
+      const initial = readBooking();
+      assert.equal(initial.status, 'IN_USE');
+      assert.equal(initial.checkin_at, clock.toDb(opens));
+
+      clock.setOffset(opens.plus(clock.MIN) - frozen);
+      assert.equal((await scan()).ok, true);
+      assert.deepEqual(readBooking(), initial);
+      const logs = events();
+      assert.deepEqual(logs.filter(l => l.action === 'CHECKIN').map(l => l.result), ['DENIED', 'OK']);
+      const opened = logs.filter(l => l.action === 'DOOR_OPEN');
+      assert.equal(opened.length, booking === counterBooking ? 1 : 2);
+      assert.ok(opened.every(l => l.result === 'OK' && l.device_id === device.id));
+      assert.equal(db.val('SELECT valid_from FROM access_codes WHERE id=?', [active.id]), legacyFrom);
+    }
+  });
 });
