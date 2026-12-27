@@ -106,7 +106,7 @@ function walkin(c) {
     const done = guard(() => {
       const room = getRoom(intArg(f, 'room')), [start, end] = parseRange(f.get('date'), f.get('start'), f.get('hours')), [scope, seats] = scopeFor(room, f);
       const people = scope === 'SEATS' ? seats : intArg(f, 'people', 1, 1, room.capacity), cash = f.get('method', 'cash') === 'cash';
-      const b = bookings.createHold(room, start, end, { scope, seats, people, voucherCode: f.get('voucher', '').trim() || null, channel: 'WALK_IN', staff: c.user,
+      const b = bookings.createHold(room, start, end, { scope, seats, people, voucherCode: f.get('voucher', '').trim() || null, channel: 'WALK_IN', staff: c.user, seatList: (f.get('seat_codes', '').toUpperCase().match(/[A-Z]\d+/g) || []),
         customerName: f.get('name', '').trim(), customerPhone: f.get('phone', '').trim() || null, payCash: cash });
       if (!cash) return redirect(`/pay/${payments.activeFor('booking', b.id).code}`);
       if (f.get('checkin_now')) {

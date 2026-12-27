@@ -21,6 +21,7 @@ const pricing = require('../services/pricing');
 const settings = require('../services/settings');
 const { BusinessError } = require('../services/common');
 const { getRoom, guard, intArg, isLocal, parseRange, PHONE_RE, qtyLines, safeNext, scopeFor } = require('./helpers');
+const seatMap = require('../services/seats');
 const { newPasswordError } = require('./auth');
 
 const text = (f, k, n) => cut(f.get(k, '').trim(), n);
@@ -74,12 +75,22 @@ function changePassword(c) {
 function book(c) {
   const src = c.method === 'POST' ? c.form : c.args;
   return guard(() => {
-    const room = getRoom(intArg(src, 'room')), [start, end] = parseRange(src.get('date'), src.get('start'), src.get('hours')), [scope, seats] = scopeFor(room, src);
+    const room = getRoom(intArg(src, 'room')), [start, end] = parseRange(src.get('date'), src.get('start'), src.get('hours'));
+    let [scope, seats] = scopeFor(room, src);
+    const picks = scope === 'SEATS' ? seatMap.ALL.filter((s) => src.get(`s_${s}`)) : [];
+    if (scope === 'SEATS') {
+      if (!picks.length || picks.length > seatMap.MAX_PER_BOOKING) {
+        availability.validateWindow(start, end);
+        return render('customer/seats.html', { room, start, end, src, tables: seatMap.TABLES, max: seatMap.MAX_PER_BOOKING,
+          busy: [...seatMap.taken(room.id, start, end)], err: src.get('chosen') ? `Hãy chọn từ 1 đến ${seatMap.MAX_PER_BOOKING} ghế.` : null });
+      }
+      seats = picks.length;
+    }
     const people = scope === 'SEATS' ? seats : intArg(src, 'people', 1, 1, room.capacity);
     if (c.method === 'POST') {
       const done = guard(() => {
         checkVerified(c);
-        const b = bookings.createHold(room, start, end, { user: c.user, scope, seats, people, voucherCode: src.get('voucher', '').trim() || null, addons: qtyLines(src),
+        const b = bookings.createHold(room, start, end, { user: c.user, scope, seats, seatList: picks, people, voucherCode: src.get('voucher', '').trim() || null, addons: qtyLines(src),
           notes: text(src, 'notes', 300) || null });
         if (b.status === 'CONFIRMED') {
           flash('Đặt phòng thành công!', 'success');
@@ -90,10 +101,13 @@ function book(c) {
       if (done) return done;
     }
     let err = null;
-    try { availability.validateWindow(start, end); availability.checkAvailable(room, start, end, scope, seats); }
+    try {
+      availability.validateWindow(start, end); availability.checkAvailable(room, start, end, scope, seats);
+      if (picks.length) seatMap.ensureFree(room.id, start, end, picks);
+    }
     catch (e) { if (!(e instanceof BusinessError)) throw e; err = e.message; }
     return render('customer/book.html', {
-      room, start, end, scope, seats, people, err, q: pricing.quote(room, start, end, scope, seats, c.user), items: fnb.menu(), fee: settings.getInt('delivery_fee'),
+      room, start, end, scope, seats, people, err, picks, q: pricing.quote(room, start, end, scope, seats, c.user), items: fnb.menu(), fee: settings.getInt('delivery_fee'),
       src, hours: src.get('hours') || '1', need_verify: needVerify(c), hold: settings.getInt('hold_minutes'), cancel_hours: settings.getInt('cancel_full_hours'),
       pend: db.val("SELECT COUNT(*) FROM bookings WHERE user_id=? AND status='PENDING_PAYMENT' AND expires_at>?", [c.user.id, clock.nowDb()], 0),
     });

@@ -5,6 +5,7 @@ const db = require('../db');
 const access = require('./access');
 const audit = require('./audit');
 const availability = require('./availability');
+const seatMap = require('./seats');
 const combos = require('./combos');
 const fnb = require('./fnb');
 const jobs = require('./jobs');
@@ -41,10 +42,11 @@ exports.refundPreview = (b, facility = false) => {
 
 // ---------- tạo đơn giữ chỗ ----------
 exports.createHold = (room, start, end, { user = null, scope = 'ROOM', seats = 0, people = 1, voucherCode = null, addons = [], channel = 'ONLINE',
-  staff = null, customerName = null, customerPhone = null, notes = null, payCash = false } = {}) => {
+  staff = null, customerName = null, customerPhone = null, notes = null, payCash = false, seatList = [] } = {}) => {
   const rt = db.q1('SELECT * FROM room_types WHERE id=?', [room.type_id]);
   if (rt.booking_mode === 'SEAT') scope = scope === 'WHOLE' ? 'WHOLE' : 'SEATS';
   else { scope = 'ROOM'; seats = 0; }
+  if (scope === 'SEATS' && seatList.length) seats = new Set(seatList).size;
   if (scope === 'SEATS') people = seats;
   else if (scope === 'WHOLE') { seats = room.capacity; people = Math.max(1, Math.min(people, room.capacity)); }
   if (people < 1 || people > room.capacity) throw new BusinessError(`Số người phải từ 1 đến ${room.capacity}.`);
@@ -68,6 +70,7 @@ exports.createHold = (room, start, end, { user = null, scope = 'ROOM', seats = 0
       base_amount: q.base_amount, discount_percent: q.discount_percent, discount_label: q.discount_label, promo_discount: q.promo_discount,
       voucher_id: voucher?.id, voucher_discount: q.voucher_discount, total_amount: q.room_total, expires_at: exp, notes, price_json: dumps(q), created_at: clock.nowDb(),
     });
+    if (scope === 'SEATS') seatMap.assign(id, room.id, start, end, seatList, seats);
     if (voucher) vouchers.reserve(voucher.id, user?.id, 'booking', id, q.voucher_discount);
     const addonsTotal = lines.length ? fnb.attachToBooking(id, user?.id, name, lines, subtotal, `${room.name} (tầng ${room.floor})`, exp) : 0;
     const total = q.room_total + addonsTotal;
