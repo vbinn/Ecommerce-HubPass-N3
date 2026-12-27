@@ -1,0 +1,27 @@
+diff --git a/HubPass/hubpass/static/css/app.css b/HubPass/hubpass/static/css/app.css
+index 41f24b9..a4dff43 100644
+--- a/HubPass/hubpass/static/css/app.css
++++ b/HubPass/hubpass/static/css/app.css
+@@ -271,3 +271,10 @@ body:has(.role-bar) .footer { margin-top: 2.5rem; padding: 2rem 0; }
+ .nav .drop { display: none; position: absolute; top: 100%; left: 0; flex-direction: column; min-width: 250px; padding: .5rem; background: var(--ink); border: 1px solid var(--line-dark); border-radius: 14px; box-shadow: 0 18px 40px rgba(0, 0, 0, .35); }
+ .nav-drop:hover .drop, .nav-drop:focus-within .drop { display: flex; }
+ @media (max-width: 900px) { .nav-drop > a { width: 100%; } .nav .drop, .nav-drop:hover .drop, .nav-drop:focus-within .drop { display: none; } }
++
++/* Bộ lọc phòng: 8 ô trên một hàng ở màn hình máy tính */
++@media (min-width: 1100px) {
++  .filters .form-grid { grid-template-columns: 1.4fr 1.2fr .9fr .75fr 1.2fr .9fr .9fr 1.35fr; gap: .5rem; }
++  .filters .form-grid input, .filters .form-grid select { min-width: 0; width: 100%; padding-inline: .5rem; font-size: .875rem; }
++  .filters .form-grid label { white-space: nowrap; font-size: .8125rem; }
++}
+diff --git a/HubPass/hubpass/templates/public/rooms.html b/HubPass/hubpass/templates/public/rooms.html
+index 74182a5..e95b96c 100644
+--- a/HubPass/hubpass/templates/public/rooms.html
++++ b/HubPass/hubpass/templates/public/rooms.html
+@@ -10,7 +10,6 @@
+     <div class="field"><label for="f-people">Số người</label><input id="f-people" type="number" min="0" max="100" name="people" value="{{ a.get('people','') }}"></div>
+     <div class="field"><label for="f-type">Loại phòng</label><select id="f-type" name="type"><option value="">Tất cả</option>{% for t in types %}<option value="{{ t.id }}" {{ 'selected' if a.get('type')|string == t.id|string else '' }}>{{ t.name }}</option>{% endfor %}</select></div>
+     <div class="field"><label for="f-floor">Tầng</label><select id="f-floor" name="floor"><option value="">Tất cả</option>{% for f in floors %}<option value="{{ f }}" {{ 'selected' if a.get('floor')|string == f|string else '' }}>Tầng {{ f }}</option>{% endfor %}</select></div>
+-    <div class="field"><label for="f-price">Giá tối đa/giờ (đ)</label><input id="f-price" type="number" step="1000" min="0" name="max_price" value="{{ a.get('max_price','') }}"></div>
+     <div class="field"><label for="f-rating">Đánh giá từ</label><select id="f-rating" name="min_rating"><option value="">Bất kỳ</option>{% for r in [3,4,5] %}<option value="{{ r }}" {{ 'selected' if a.get('min_rating')|string == r|string else '' }}>{{ r }} sao</option>{% endfor %}</select></div>
+     <div class="field"><label for="f-sort">Sắp xếp</label><select id="f-sort" name="sort">{% for k, l in [('cap','Sức chứa tăng dần'),('cap_desc','Sức chứa giảm dần'),('price_asc','Giá thấp đến cao'),('price_desc','Giá cao đến thấp'),('rating','Đánh giá cao nhất')] %}<option value="{{ k }}" {{ 'selected' if a.get('sort','cap') == k else '' }}>{{ l }}</option>{% endfor %}</select></div>
+   </div>
