@@ -40,12 +40,22 @@ function ownBooking(c) {
 
 // ---------- tổng quan, hồ sơ ----------
 function me(c) {
-  const [nxt, need] = loyalty.nextTier(c.user);
+  const u = c.user, now = clock.nowDb();
+  const tier = loyalty.tierFor(u), [nxt, need] = loyalty.nextTier(u);
+  const minCur = tier?.min_spent || 0;
+  const tier_pct = nxt ? Math.max(4, Math.min(100, Math.round(((u.total_spent - minCur) / Math.max(1, nxt.min_spent - minCur)) * 100))) : 100;
   return render('customer/me.html', {
-    tier: loyalty.tierFor(c.user), nxt, need,
-    upcoming: db.q("SELECT b.*, r.name AS room_name FROM bookings b JOIN rooms r ON r.id=b.room_id WHERE b.user_id=? AND b.status IN ('CONFIRMED','IN_USE','PENDING_PAYMENT') "
-      + "AND (b.status!='PENDING_PAYMENT' OR b.expires_at>?) ORDER BY b.start_at LIMIT 5", [c.user.id, clock.nowDb()]),
-    combos: db.q("SELECT o.*, c.name AS combo_name FROM combo_orders o JOIN combos c ON c.id=o.combo_id WHERE o.user_id=? AND o.status IN ('CONFIRMED','IN_USE') ORDER BY o.use_date LIMIT 3", [c.user.id]),
+    tier, nxt, need, tier_pct,
+    redeem_points: settings.getInt('redeem_points'),
+    redeem_value: settings.getInt('redeem_value'),
+    card: safe(qr.toSvg(`MEMBER:${u.member_code ?? 'None'}`, { scale: 4, border: 2 })),
+    done_count: db.val("SELECT COUNT(*) FROM bookings WHERE user_id=? AND status='COMPLETED'", [u.id], 0),
+    wish_count: db.val('SELECT COUNT(*) FROM wishlist WHERE user_id=?', [u.id], 0),
+    upcoming: db.q("SELECT b.*, r.name AS room_name, r.floor AS room_floor, t.name AS type_name FROM bookings b JOIN rooms r ON r.id=b.room_id JOIN room_types t ON t.id=r.type_id WHERE b.user_id=? AND b.status IN ('CONFIRMED','IN_USE','PENDING_PAYMENT') "
+      + "AND (b.status!='PENDING_PAYMENT' OR b.expires_at>?) ORDER BY b.start_at LIMIT 5", [u.id, now]),
+    combos: db.q("SELECT o.*, c.name AS combo_name FROM combo_orders o JOIN combos c ON c.id=o.combo_id WHERE o.user_id=? AND o.status IN ('CONFIRMED','IN_USE') ORDER BY o.use_date LIMIT 3", [u.id]),
+    vouchers: db.q("SELECT code, description, ends_at FROM vouchers WHERE active=1 AND starts_at<=? AND ends_at>=? AND (owner_user_id=? OR (owner_user_id IS NULL AND is_public=1)) ORDER BY CASE WHEN owner_user_id=? THEN 0 ELSE 1 END, ends_at LIMIT 3", [now, now, u.id, u.id]),
+    notifs: db.q('SELECT id, title, body, created_at, read_at FROM notifications WHERE user_id=? ORDER BY id DESC LIMIT 3', [u.id]),
   });
 }
 
