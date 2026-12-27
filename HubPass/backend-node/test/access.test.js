@@ -336,3 +336,65 @@ describe('F15 - Mã QR xác thực', () => {
     await checkTicket(afternoon, afternoonCode, morningCode);
   });
 });
+
+describe('F16 - Check-in', () => {
+  it('SA11 - Check-in hợp lệ đúng giờ bắt đầu booking', async (t) => {
+    const booking = await paidBooking(await Client.as('khach'));
+    assert.equal(booking.status, 'CONFIRMED');
+    assert.equal(booking.payment_status, 'PAID');
+    assert.equal(booking.checkin_at, null);
+
+    const access = db.q1("SELECT id, code FROM access_codes WHERE booking_id = ? AND status = 'ACTIVE'", [booking.id]);
+    assert.ok(access, 'Booking phải có mã ACTIVE');
+    const staff = await Client.as('letan');
+
+    // Giữ nguyên giây mô phỏng trong lúc lấy CSRF và gửi yêu cầu check-in.
+    const now = Date.now();
+    t.mock.method(Date, 'now', () => now);
+    goTo(clock.fromDb(booking.start_at));
+    await staff.post('/staff/checkin', { code: access.code });
+
+    const updated = db.q1('SELECT status, checkin_at FROM bookings WHERE id = ?', [booking.id]);
+    assert.equal(updated.status, 'IN_USE');
+    assert.equal(updated.checkin_at, booking.start_at);
+
+    const log = db.q1('SELECT booking_id, action, result FROM checkin_logs WHERE access_code_id = ?', [access.id]);
+    assert.ok(log, 'Phải ghi nhật ký check-in cho mã vừa sử dụng');
+    assert.equal(log.booking_id, booking.id);
+    assert.equal(log.action, 'CHECKIN');
+    assert.equal(log.result, 'OK');
+  });
+
+  it('SA12 - Từ chối check-in bằng mã không tồn tại và giữ nguyên mã ACTIVE', async () => {
+    const booking = await paidBooking(await Client.as('khach'));
+    assert.equal(booking.status, 'CONFIRMED');
+    assert.equal(booking.payment_status, 'PAID');
+    const activeCodes = () => db.q("SELECT * FROM access_codes WHERE booking_id = ? AND status = 'ACTIVE'", [booking.id]);
+    const original = activeCodes();
+    assert.equal(original.length, 1);
+    const invalidCode = original[0].code === 'ABCD2345' ? 'WXYZ6789' : 'ABCD2345';
+    assert.equal(db.val('SELECT COUNT(*) FROM access_codes WHERE code = ?', [invalidCode]), 0);
+
+    const staff = await Client.as('letan');
+    goTo(clock.fromDb(booking.start_at));
+    const lastId = db.val('SELECT COALESCE(MAX(id), 0) FROM checkin_logs');
+    const response = await staff.post('/staff/checkin', { code: invalidCode });
+    assert.equal(response.status, 302);
+    assert.equal(response.location, '/staff');
+    const page = await staff.get(response.location);
+    assert.equal(page.status, 200);
+    assert.match(page.text, /Mã không tồn tại/);
+
+    const updated = db.q1('SELECT status, checkin_at FROM bookings WHERE id = ?', [booking.id]);
+    assert.equal(updated.status, 'CONFIRMED');
+    assert.equal(updated.checkin_at, null);
+    assert.deepEqual(activeCodes(), original);
+
+    // Mã không tồn tại nên nhật ký không gắn với booking hay mã hợp lệ.
+    const logs = db.q('SELECT action, result, reason FROM checkin_logs WHERE id > ?', [lastId]);
+    assert.equal(logs.length, 1);
+    assert.equal(logs[0].action, 'CHECKIN');
+    assert.equal(logs[0].result, 'DENIED');
+    assert.ok(logs[0].reason.includes(invalidCode));
+  });
+});
