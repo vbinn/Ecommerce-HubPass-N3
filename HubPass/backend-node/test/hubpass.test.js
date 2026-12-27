@@ -99,7 +99,7 @@ describe('Đặt phòng', () => {
     assert.deepEqual([p.method, p.status, !!p.shift_id], ['CASH', 'PAID', true]);
   });
   it('mua combo, nhận nước một lần, check-in/out', async () => {
-    const c = await Client.as('khach'), r = await c.post('/combos/buy', { combo: '1', date: clock.localToday(), voucher: 'COMBO5K' });
+    const c = await Client.as('khach'), r = await c.post('/combos/buy', { agree: '1', combo: '1', date: clock.localToday(), voucher: 'COMBO5K' });
     await c.post(`${r.location}/simulate`, { mode: 'exact' });
     const o = () => db.q1('SELECT * FROM combo_orders'), s = await Client.as('letan');
     assert.deepEqual([o().status, o().total_amount], ['CONFIRMED', 64000]);

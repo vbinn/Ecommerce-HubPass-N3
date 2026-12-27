@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% from "macros.html" import csrf %}
+{% extends "base.html" %}{% from "macros.html" import csrf, agree %}
 {% block title %}Xác nhận đặt phòng{% endblock %}
 {% block content %}<div class="container"><div class="page-head"><div class="crumbs"><a href="/rooms/{{ room.id }}">{{ room.name }}</a> / Xác nhận</div><h1>Xác nhận đặt phòng</h1></div>
 {% if err %}<div class="flash error">{{ err }} <a href="/rooms/{{ room.id }}">Chọn giờ khác</a></div>{% endif %}
@@ -19,6 +19,6 @@
   <p id="sum-err" class="errtxt" role="alert" hidden></p>
   <p class="small muted mt-s">Bạn có {{ hold }} phút để thanh toán sau khi bấm nút bên dưới; quá hạn chỗ sẽ được nhả. Hủy trước {{ cancel_hours }} giờ hoàn 100% – xem <a href="/p/refund-policy">chính sách</a>.</p>
   {% if pend >= 2 %}<div class="flash warn">Bạn đang có {{ pend }} đơn chờ thanh toán. <a href="/me/bookings">Xử lý trước</a>.</div>{% endif %}
-  <button class="btn btn-block" type="submit" {{ 'disabled' if err or need_verify else '' }}>Tiếp tục thanh toán</button></aside>
+  {{ agree() }}<button class="btn btn-block" type="submit" {{ 'disabled' if err or need_verify else '' }}>Tiếp tục thanh toán</button></aside>
 </div></form></div>{% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='js/booking.js') }}"></script>{% endblock %}

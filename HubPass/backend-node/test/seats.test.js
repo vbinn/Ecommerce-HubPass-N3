@@ -17,7 +17,7 @@ test('đặt ghế: không trùng ghế, tự xếp ghế, chọn trên web', as
     const map = (await c.get(`/book?${q}`)).text;
     assert.ok(map.includes('name="s_A1"') && map.includes('name="s_J10"'));
     assert.ok((await c.get(`/book?${q}&s_A1=on&s_A2=on`)).text.includes('A1, A2'));
-    const res = await c.post('/book', { room: hall.id, date: day, start: '10:00', hours: 1, scope: 'SEATS', s_A1: '1', s_A2: '1' });
+    const res = await c.post('/book', { room: hall.id, date: day, start: '10:00', hours: 1, scope: 'SEATS', agree: '1', s_A1: '1', s_A2: '1' });
     assert.strictEqual(res.status, 302);
     const b = db.q1('SELECT * FROM bookings ORDER BY id DESC LIMIT 1');
     assert.deepStrictEqual(seats.of(b.id), ['A1', 'A2']);
