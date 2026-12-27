@@ -873,3 +873,101 @@ describe('F17 - Check-out', () => {
     }
   });
 });
+
+describe('F18 - Theo dõi thời gian sử dụng và nhật ký ra vào', () => {
+  async function completedVisit(t) {
+    const owner = await Client.as('khach');
+    const booking = await paidBooking(owner);
+    const staff = await Client.as('letan');
+    const active = require('../src/services/access').activeCode('booking', booking.id);
+    const frozen = Date.now();
+    t.mock.method(Date, 'now', () => frozen);
+    // Giờ thực tế khác giờ đặt để phát hiện việc hiển thị nhầm lịch đặt phòng.
+    const denied = clock.fromDb(active.valid_from).minus(1000);
+    const entered = clock.fromDb(booking.start_at).plus(3 * clock.MIN + 17000);
+    const left = clock.fromDb(booking.end_at).minus(7 * clock.MIN + 23000);
+    const staffPath = '/staff/booking/' + booking.code;
+    clock.setOffset(denied - frozen);
+    assert.equal((await staff.post('/staff/checkin', { code: active.code })).location, '/staff');
+    clock.setOffset(entered - frozen);
+    assert.equal((await staff.post('/staff/checkin', { code: active.code })).location, staffPath);
+    clock.setOffset(left - frozen);
+    assert.equal((await staff.post(staffPath + '/checkout')).status, 302);
+    assert.equal(db.val('SELECT status FROM bookings WHERE id=?', [booking.id]), 'COMPLETED');
+    return {
+      owner, staff, booking, staffPath, customerPath: '/me/bookings/' + booking.code,
+      denied: clock.toDb(denied), entered: clock.toDb(entered), left: clock.toDb(left)
+    };
+  }
+
+  it('SA29 - Giờ sử dụng thực tế khớp cả booking và nhật ký đến từng giây', async (t) => {
+    const { booking, entered, left } = await completedVisit(t);
+    const row = db.q1('SELECT checkin_at, checkout_at FROM bookings WHERE id=?', [booking.id]);
+    assert.equal(row.checkin_at, entered);
+    assert.equal(row.checkout_at, left);
+    assert.ok(clock.fromDb(row.checkout_at) > clock.fromDb(row.checkin_at));
+    const logs = db.q("SELECT action, at FROM checkin_logs WHERE booking_id=? AND result='OK' ORDER BY id", [booking.id]);
+    assert.deepEqual(logs.map(l => [l.action, l.at]), [['CHECKIN', row.checkin_at], ['CHECKOUT', row.checkout_at]]);
+  });
+
+  it('SA30 - Ghi đúng thứ tự, kết quả và nhân viên cho toàn bộ lượt sử dụng', async (t) => {
+    const { booking, denied, entered, left } = await completedVisit(t);
+    const staffId = db.val('SELECT id FROM users WHERE email=?', ['letan@hubpass.local']);
+    assert.ok(staffId);
+    const logs = db.q('SELECT action, result, at, staff_id FROM checkin_logs WHERE booking_id=? ORDER BY id', [booking.id]);
+    assert.deepEqual(logs.map(l => [l.action, l.result, l.at, l.staff_id]), [
+      ['CHECKIN', 'DENIED', denied, staffId],
+      ['CHECKIN', 'OK', entered, staffId],
+      ['CHECKOUT', 'OK', left, staffId]
+    ]);
+  });
+
+  function assertHistory(page, visit, atDesk = false) {
+    assert.equal(page.status, 200);
+    const heading = atDesk ? 'Nhật ký ra vào' : 'Lịch sử ra vào';
+    const list = page.text.match(new RegExp('<h3>' + heading + '</h3>\\s*<ul class="timeline">([\\s\\S]*?)</ul>'));
+    assert.ok(list, 'Thiếu bảng lịch sử ' + heading);
+    // Chỉ lấy dòng đầu mỗi sự kiện, bỏ phần giải thích bên dưới hoặc sau dấu gạch.
+    const rows = [...list[1].matchAll(/<li>([^<]*)/g)].map(m => m[1].split(' – ')[0].trim());
+    const ok = atDesk ? 'OK' : 'Thành công';
+    const denied = atDesk ? 'TỪ CHỐI' : 'Từ chối';
+    assert.deepEqual(rows, [
+      clock.fmtDt(visit.left) + ' · CHECKOUT · ' + ok,
+      clock.fmtDt(visit.entered) + ' · CHECKIN · ' + ok,
+      clock.fmtDt(visit.denied) + ' · CHECKIN · ' + denied
+    ]);
+  }
+
+  it('SA31 - Chủ đơn thấy đúng giờ và kết quả từng lượt trên trang đã hoàn tất', async (t) => {
+    const visit = await completedVisit(t);
+    assertHistory(await visit.owner.get(visit.customerPath), visit);
+  });
+
+  it('SA32 - Khách khác không xem được lịch sử ra vào của chủ đơn', async (t) => {
+    const visit = await completedVisit(t);
+    const other = await Client.as('khach2');
+    assert.equal((await other.get('/me')).status, 200);
+    assertHistory(await visit.owner.get(visit.customerPath), visit);
+    const denied = await other.get(visit.customerPath);
+    assert.equal(denied.status, 404);
+    for (const value of [visit.booking.code, visit.booking.customer_name, 'Lịch sử ra vào',
+      clock.fmtDt(visit.denied), clock.fmtDt(visit.entered), clock.fmtDt(visit.left)]) {
+      assert.ok(!denied.text.includes(value), 'Phản hồi 404 không được lộ dữ liệu lượt sử dụng');
+    }
+  });
+
+  it('SA33 - Lễ tân và Admin xem được giờ vào, ra tại quầy, khách và F&B bị từ chối', async (t) => {
+    const visit = await completedVisit(t);
+    for (const client of [visit.staff, await Client.as('admin')]) {
+      const page = await client.get(visit.staffPath);
+      assertHistory(page, visit, true);
+      assert.ok(page.text.includes('<dt>Check-in</dt><dd>' + clock.fmtDt(visit.entered) + '</dd>'));
+      assert.ok(page.text.includes('<dt>Check-out</dt><dd>' + clock.fmtDt(visit.left) + '</dd>'));
+    }
+    for (const client of [visit.owner, await Client.as('fnb')]) {
+      const page = await client.get(visit.staffPath);
+      assert.equal(page.status, 403);
+      assert.ok(!page.text.includes('Nhật ký ra vào'));
+    }
+  });
+});
