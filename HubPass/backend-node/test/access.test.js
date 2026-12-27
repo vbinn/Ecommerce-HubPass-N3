@@ -635,4 +635,43 @@ describe('F16 - Check-in', () => {
     assert.deepEqual({ ...readBooking() }, { status: 'IN_USE', checkin_at: clock.nowDb() });
     assert.equal(logs()[7].result, 'OK');
   });
+
+  it('SA21 - Nhật ký ghi đúng lượt quét quá sớm và lượt check-in thành công tại quầy', async (t) => {
+    const booking = await paidBooking(await Client.as('khach'));
+    assert.equal(booking.payment_status, 'PAID');
+    const active = require('../src/services/access').activeCode('booking', booking.id);
+    const staff = await Client.as('letan');
+    const staffId = db.val('SELECT id FROM users WHERE email = ?', ['letan@hubpass.local']);
+    assert.ok(staffId);
+
+    // Cố định đồng hồ trong mỗi yêu cầu để đối chiếu nhật ký chính xác đến giây.
+    const frozen = Date.now();
+    t.mock.method(Date, 'now', () => frozen);
+    const early = clock.fromDb(active.valid_from).minus(1000);
+    clock.setOffset(early - frozen);
+    const denied = await staff.post('/staff/checkin', { code: active.code });
+    assert.equal(denied.location, '/staff');
+    clock.setOffset(clock.fromDb(booking.start_at) - frozen);
+    const accepted = await staff.post('/staff/checkin', { code: active.code });
+    assert.equal(accepted.location, '/staff/booking/' + booking.code);
+
+    const logs = db.q(
+      `SELECT booking_id, access_code_id, action, result, reason, at, staff_id, device_id
+       FROM checkin_logs WHERE booking_id = ? ORDER BY id`, [booking.id]
+    );
+    assert.equal(logs.length, 2);
+    for (const log of logs) {
+      assert.equal(log.booking_id, booking.id);
+      assert.equal(log.access_code_id, active.id);
+      assert.equal(log.action, 'CHECKIN');
+      assert.equal(log.staff_id, staffId);
+      assert.equal(log.device_id, null);
+    }
+    assert.equal(logs[0].result, 'DENIED');
+    assert.equal(logs[0].reason, `Chưa đến giờ. Check-in mở từ ${clock.fmtTime(active.valid_from)}.`);
+    assert.equal(logs[0].at, clock.toDb(early));
+    assert.equal(logs[1].result, 'OK');
+    assert.equal(logs[1].at, booking.start_at);
+    assert.equal(db.val('SELECT checkin_at FROM bookings WHERE id = ?', [booking.id]), logs[1].at);
+  });
 });
