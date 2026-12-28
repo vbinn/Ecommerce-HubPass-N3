@@ -7,7 +7,7 @@ const qr = require('../qr');
 const { flash, takeFlashes } = require('../context');
 const { abort, redirect, render } = require('../http');
 const { cut } = require('../py');
-const { checkPassword, hashPassword, loginRequired } = require('../security');
+const { checkPassword, hashPassword, loginRequired, requireRoles } = require('../security');
 const { safe } = require('../templates');
 const access = require('../services/access');
 const audit = require('../services/audit');
@@ -241,7 +241,8 @@ module.exports = (r) => {
   get('/me', me);
   both('/me/profile', profile);
   post('/me/password', changePassword);
-  both('/book', book);
+  const online = requireRoles('CUSTOMER', 'ADMIN');
+  r.both('/book', online(book));
   get('/me/bookings', myBookings);
   get('/me/bookings/:code', bookingDetail);
   post('/me/bookings/:code/cancel', cancelBooking);
@@ -249,7 +250,7 @@ module.exports = (r) => {
   post('/me/bookings/:code/reschedule', rescheduleBooking);
   post('/me/bookings/:code/review', review);
   post('/me/bookings/:code/order', orderFood);
-  post('/combos/buy', buyCombo);
+  r.post('/combos/buy', online(buyCombo));
   get('/me/combos', myCombos);
   get('/me/combos/:code', comboDetail);
   post('/me/combos/:code/cancel', cancelCombo);

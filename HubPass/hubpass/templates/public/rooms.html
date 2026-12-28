@@ -30,7 +30,7 @@
   <div class="room-act right">
     {% if r.total is not none %}<div class="price">{{ r.total|vnd }}</div><div class="small muted">tổng tạm tính</div>{% else %}<div class="price">{{ r.price_per_hour|vnd }}<small>/{{ 'ghế/giờ' if r.booking_mode == 'SEAT' else 'giờ' }}</small></div>{% endif %}
     <div class="row mt-s" style="justify-content:flex-end"><a class="btn btn-ghost btn-sm" href="/rooms/{{ r.id }}{% if window %}?{{ {'date': a.get('date'), 'start': a.get('start'), 'hours': a.get('hours','1')}|urlencode }}{% endif %}">Chi tiết</a>
-    {% if window %}<a class="btn btn-sm" href="/book?room={{ r.id }}&date={{ a.get('date') }}&start={{ a.get('start') }}&hours={{ a.get('hours','1') }}&people={{ a.get('people') or 1 }}">Đặt ngay</a>{% endif %}</div>
+    {% if window and (not me or me.role in ('CUSTOMER','ADMIN')) %}<a class="btn btn-sm" href="/book?room={{ r.id }}&date={{ a.get('date') }}&start={{ a.get('start') }}&hours={{ a.get('hours','1') }}&people={{ a.get('people') or 1 }}">Đặt ngay</a>{% endif %}</div>
   </div>
 </article>
 {% else %}<div class="empty mt">Không có phòng nào phù hợp. Hãy thử đổi giờ, giảm số người hoặc bỏ bớt bộ lọc.</div>{% endfor %}

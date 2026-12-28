@@ -221,7 +221,7 @@ module.exports = (r) => {
   r.both('/staff/walkin', front(walkin));
   r.get('/staff/board', front(board));
   r.get('/staff/fnb', kitchen(fnbQueue));
-  r.post('/staff/fnb/:id(\\d+)/:action', kitchen(fnbAction));
+  r.post('/staff/fnb/:id(\\d+)/:action', requireRoles('FNB_STAFF', 'ADMIN')(fnbAction));
   r.both('/staff/pos', kitchen(pos));
   r.get('/staff/combos', front(combosToday));
   r.post('/staff/combos/sell', front(comboSell));

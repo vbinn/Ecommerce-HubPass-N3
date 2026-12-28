@@ -29,7 +29,7 @@
       {% if me %}
         <a class="bell" href="/me/notifications" aria-label="Thông báo{% if unread %}, {{ unread }} chưa đọc{% endif %}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>{% if unread %}<b>{{ unread }}</b>{% endif %}</a>
         {% if me.role == 'CUSTOMER' %}<a class="btn btn-ghost btn-sm" href="/me/bookings">Đơn của tôi</a>{% endif %}
-        <a class="btn btn-ghost btn-sm" href="{{ '/me' if me.role == 'CUSTOMER' else ('/admin' if me.role == 'ADMIN' else '/staff') }}">{{ me.full_name.split(' ')[-1] }}</a>
+        <a class="btn btn-ghost btn-sm" href="{{ '/me' if me.role == 'CUSTOMER' else ('/admin' if me.role == 'ADMIN' else ('/staff/fnb' if me.role == 'FNB_STAFF' else '/staff')) }}">{{ me.full_name.split(' ')[-1] }}</a>
         <form method="post" action="/logout" class="inline">{{ csrf() }}<button class="btn btn-ghost btn-sm" type="submit">Đăng xuất</button></form>
       {% else %}
         <a class="btn btn-ghost btn-sm" href="/login">Đăng nhập</a><a class="btn btn-sm" href="/register">Đăng ký</a>
