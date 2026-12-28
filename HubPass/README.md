@@ -104,7 +104,7 @@ Trong các bảng dưới, `services/` và `routes/` nằm trong `backend-node/s
 | **Mẫn** – Truy cập | Mã, QR, check-in/out, nhật ký, IoT mô phỏng, audit log | `services/access.js`, `audit.js`, `qr.js`; `staff.js` (check-in), `api.js` (IoT) |
 | **Quỳnh** – Giao diện khách | Trang chủ, tìm/lọc, chi tiết, đánh giá, bản đồ, sơ đồ, trang chính sách | `routes/public.js`, `templates/public/`, `templates/pages/`, `static/js/booking.js` |
 | **Duyên** – Thành viên & thiết kế | Voucher, điểm, hạng, thẻ thành viên, Design System | `services/loyalty.js`, `vouchers.js`; `static/css/app.css`; `templates/customer/membership.html` |
-| **Tùng** – Tài khoản & thanh toán | Đăng ký/đăng nhập, phân quyền, SePay, webhook, đối soát, hoàn tiền | `routes/auth.js`, `pay.js`; `services/payments.js`, `notify.js`; `security.js` |
+| **Tùng** – Tài khoản & thanh toán | Đăng ký/đăng nhập, hồ sơ, phân quyền, SePay, webhook, đối soát, hoàn tiền, thông báo và nhắc lịch | `routes/auth.js`, `customer.js`, `pay.js`, `services/payments.js`, `notify.js`, `jobs.js`, `security.js` |
 | **Bình** – Combo, F&B, báo cáo | Combo, đồ ăn/nước, ca làm việc, dashboard, kiểm thử tích hợp | `services/combos.js`, `fnb.js`, `shifts.js`, `reports.js`, `jobs.js`; `charts.js`; `backend-node/test/` |
 
 ---

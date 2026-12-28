@@ -1,3 +1,10 @@
+# CHANGES – 28/12/2026: F32 – Thông báo và nhắc lịch
+
+- Sau khi backend xác nhận thanh toán, khách nhận thông báo kèm mã đơn và liên kết xem chi tiết. Chuông hiển thị số chưa đọc, khách có thể đánh dấu từng thông báo hoặc tất cả.
+- Nhắc trước giờ bắt đầu 2 giờ và 15 phút, trước giờ kết thúc 10 phút nếu khách đã check-in. Khi đổi lịch hoặc gia hạn thành công, hệ thống dùng giờ mới, tránh gửi trùng và bỏ qua đơn không đủ điều kiện.
+
+---
+
 # CHANGES – 28/12/2026: F03 – Phân quyền người dùng
 
 - Chỉ `CUSTOMER` và `ADMIN` được đặt phòng và mua combo trực tuyến.
@@ -12,6 +19,7 @@
 - VietQR dùng số tiền còn phải trả và mã thanh toán của từng đơn. Bổ sung cấu hình mẫu cho tài khoản ảo (VA) trong SePay Test Mode.
 - Backend xác thực Webhook/IPN, đối chiếu tài khoản nhận, mã và số tiền theo từng phương thức, ngăn ghi nhận trùng. Sau khi xác nhận thanh toán, hệ thống tự chuyển đến trang kết quả và hiển thị vé QR check-in cho đơn đặt phòng hợp lệ.
 - Rút gọn thông báo khi chuyển thiếu hoặc thừa, giữ nguyên quy tắc đối soát và hoàn tiền.
+- Bổ sung hai test Webhook cho cả hai trường hợp có và không cấu hình VA.
 
 ---
 

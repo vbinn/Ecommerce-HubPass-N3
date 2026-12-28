@@ -50,7 +50,7 @@
 - [x] F01 Đăng ký, đăng nhập, đăng xuất, quản lý phiên
 - [x] F03 Phân quyền CUSTOMER, RECEPTION, FNB_STAFF và ADMIN theo Business Rules
 - [x] F02 Cập nhật thông tin cá nhân
-- [ ] Băm mật khẩu, bảo vệ API key
+- [x] Băm mật khẩu, bảo vệ API key
 - [x] F13 Tích hợp VietQR động, VA và SePay Checkout Sandbox
 - [x] Xác minh giao dịch qua Webhook/IPN và chống ghi nhận trùng
 - [x] Tài liệu cấu hình SePay và test case F13
@@ -66,7 +66,7 @@
 - [ ] Duyên: F21 thẻ thành viên, F22 tích điểm, F23 xếp hạng, F24 voucher (kết nối với thanh toán của Tùng)
 - [ ] Bình: F25 quản lý combo, F26 mua combo, F27 sức chứa, F28 quản lý sử dụng combo
 - [ ] Trí: F31 gia hạn đặt phòng
-- [ ] Tùng: F32 thông báo và nhắc lịch
+- [x] Tùng: F32 thông báo và nhắc lịch trên web
 - [ ] Bình: F30 thống kê doanh thu và công suất
 - [ ] Mẫn: F33 IoT (mô phỏng giao diện) nếu còn thời gian
 
@@ -86,7 +86,7 @@ F33 → F20 → F30 → F23 → các P1 còn lại. **Không cắt P0.**
 **Mẫn:** [ ] Sinh mã và QR [ ] Check-in hợp lệ [ ] Check-out hợp lệ [ ] Nhật ký truy cập [ ] API hoặc mô phỏng IoT
 **Quỳnh:** [ ] Trang chủ, danh sách phòng [ ] Chi tiết, tìm kiếm, lọc [ ] Bản đồ cơ sở [ ] Sơ đồ đến phòng [ ] Responsive
 **Duyên:** [ ] Thẻ thành viên [ ] Tích điểm, xếp hạng [ ] Voucher và điều kiện [ ] Figma và Design System
-**Tùng:** [x] Đăng ký, đăng nhập [x] Phân quyền, hồ sơ [ ] QR thanh toán SePay [ ] Xác thực webhook [ ] Thông báo
+**Tùng:** [x] Đăng ký, đăng nhập [x] Phân quyền, hồ sơ [x] QR thanh toán SePay [x] Xác thực webhook [x] Thông báo trên web
 **Bình:** [ ] Quản lý và mua combo [ ] Kiểm soát sức chứa [ ] Quản lý sử dụng combo [ ] Admin Dashboard [ ] Thống kê [ ] Kiểm thử tích hợp
 
 ---
@@ -158,7 +158,7 @@ F33 → F20 → F30 → F23 → các P1 còn lại. **Không cắt P0.**
 - [ ] F49 Phân quyền 4 vai trò; tạo/khóa tài khoản nhân viên; xác minh email; đặt lại mật khẩu
 - [ ] F44 Đối soát: thiếu, thừa, sai nội dung, chuyển sau hết hạn, webhook lặp
 - [ ] F42 Hoàn tiền: danh sách `REFUND_DUE`, Admin đánh dấu `REFUNDED` kèm mã giao dịch
-- [ ] Thông báo theo bảng mục 10 của `BUSINESS_RULES.md`
+- [ ] Phần còn lại của mục 10 trong `BUSINESS_RULES.md` – thống nhất phạm vi email nhắc lịch và kiểm tra gửi nhận qua SMTP
 
 ### Mẫn (access, log)
 - [ ] F40 Màn hình lễ tân: check-in/out, no-show, cấp lại mã (thu hồi mã cũ)

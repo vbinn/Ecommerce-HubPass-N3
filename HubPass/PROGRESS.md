@@ -4,7 +4,7 @@
 >
 > Cách dùng với nhóm: mỗi người cập nhật phần của mình qua Pull Request (hoặc theo dõi trên GitHub Projects), để mọi người thấy cùng một bản.
 
-Cập nhật lần cuối: `[ngày]`
+Cập nhật lần cuối: `28/12/2026`
 
 ## Tổng quan nhóm
 | Mốc | Trạng thái | Ghi chú |
@@ -63,7 +63,7 @@ Trạng thái: `Chưa làm` / `Đang làm` / `Chờ review` / `Xong (đã test)`
 | F02 | Thông tin cá nhân | Đã triển khai và kiểm thử | Cập nhật hồ sơ, đổi mật khẩu và gửi lại email xác minh. Đã kiểm tra `email_outbox`, chưa xác minh việc nhận email thực tế qua SMTP. |
 | F03 | Phân quyền | Hoàn thành | Nghiệm thu độc lập **PASS** sau khi siết chặt kiểm tra đặt phòng và danh sách đơn. Xem [kết quả kiểm thử F03](docs/TEST_CASES.md#f03--kết-quả-kiểm-thử). |
 | F13 | Tích hợp thanh toán SePay | Đã triển khai và kiểm thử | Chờ nghiệm thu độc lập. Xem [kết quả kiểm thử F13](docs/TEST_CASES.md#f13--kết-quả-kiểm-thử). |
-| F32 | Thông báo | Chưa làm | |
+| F32 | Thông báo và nhắc lịch | Đã triển khai và kiểm thử trên web | Đã kiểm tra trên Chrome. Chờ nghiệm thu độc lập. |
 
 ### Bình
 | Mã | Chức năng | Trạng thái | Ghi chú |
@@ -82,7 +82,7 @@ Trạng thái: `Chưa làm` / `Đang làm` / `Chờ review` / `Xong (đã test)`
 | | | | | |
 
 ## Vướng mắc cần nhóm quyết định
-- F03 – Tùng cần thống nhất với thành viên phụ trách F&B về quyền quản lý thực đơn của `FNB_STAFF`. Hiện chỉ `ADMIN` có quyền này, F03 chưa thay đổi.
+- **QA-03 (F03)** – Nhóm đã thống nhất gộp F&B vào Admin nhưng chưa triển khai. Hệ thống vẫn phân quyền riêng cho `FNB_STAFF` và `ADMIN`.
 
 ## Change Log (bắt buộc theo GV: mọi thay đổi lớn sau khi chốt phạm vi)
 | Ngày | Người | Thay đổi | Lý do | Tác động (module/tiến độ) |
@@ -94,7 +94,7 @@ Trạng thái: `Chưa làm` / `Đang làm` / `Chờ review` / `Xong (đã test)`
 - Mẫn: 
 - Quỳnh: 
 - Duyên: 
-- Tùng: 
+- Tùng: Phối hợp nghiệm thu độc lập F13 và F32.
 - Bình: 
 
 ## Bảng đóng góp từng thành viên (GV dùng để chấm điểm từng người; ghi chi tiết)
@@ -106,8 +106,11 @@ Thiếu hoặc sơ sài thì điểm tối đa của nhóm là 6. Mỗi người
 | Mẫn | | | |
 | Quỳnh | | | |
 | Duyên | | | |
+| Võ Thị Minh Tùng | F01 – Kiểm tra email, số điện thoại, quản lý phiên và khóa đăng nhập tạm thời | `feature/auth-payment` · `bc3aa32`, `783e891` | |
+| Võ Thị Minh Tùng | F02 – Quản lý hồ sơ, đổi mật khẩu và ghi nhật ký thay đổi | `feature/auth-payment` · `0503e14` | |
 | Võ Thị Minh Tùng | F03 – Phân quyền theo vai trò, đồng bộ giao diện và kiểm thử truy cập | `feature/auth-payment` · `bc9c9c3` | |
-| Võ Thị Minh Tùng | F13 – VietQR động, VA, SePay Checkout Sandbox, xác minh giao dịch và hiển thị vé sau thanh toán | `feature/auth-payment` · `e2cf1af` | |
+| Võ Thị Minh Tùng | F13 – VietQR động, VA, SePay Checkout Sandbox, xác minh giao dịch và hiển thị vé sau thanh toán | `feature/auth-payment` · `e2cf1af`, `a495c1d` | |
+| Võ Thị Minh Tùng | F32 – Thông báo thanh toán, nhắc lịch và quản lý trạng thái đã đọc | `feature/auth-payment` · `fa72f2a` | |
 | Bình | | | |
 
 ## Bảo mật và kiểm thử (theo từng người)
@@ -119,6 +122,7 @@ Thiếu hoặc sơ sài thì điểm tối đa của nhóm là 6. Mỗi người
 | Duyên | | | | |
 | Tùng | F03 – Quyền truy cập và phiên đăng nhập | Tự động và Chrome | Giới hạn thao tác online và xử lý hàng đợi F&B theo vai trò | GET, POST, CSRF, IDOR, khóa tài khoản |
 | Tùng | F13 – Checkout, Webhook/IPN, trạng thái đơn và vé | Tự động và SePay Test Mode | Phân biệt tài khoản gốc và VA | Xác thực nguồn thông báo, quyền xem đơn, kiểm tra số tiền và chống ghi nhận trùng |
+| Tùng | F32 – Thông báo và nhắc lịch | Tự động và Chrome | Tránh nhắc trùng hoặc nhắc đơn không đủ điều kiện | Chỉ chủ tài khoản được xem và đánh dấu đã đọc |
 | Bình | | | | |
 
 ## Việc đã hỏi/đang chờ GV

@@ -1,6 +1,8 @@
 # Danh sách test tự động
 
-Chạy `npm test` trong thư mục `backend-node`. Các test 1–51 nằm trong `backend-node/test/hubpass.test.js`, các test 52–64 nằm trong `backend-node/test/authorization.test.js`. File `docs/TEST_RESULTS.txt` lưu kết quả cũ với 23 test.
+**Kết quả ngày 28/12/2026 tại `a495c1d`** – Chạy `npm.cmd test` trong `backend-node` đạt **75/75 PASS**, 8 nhóm, 0 lỗi, 0 bỏ qua.
+
+Trong `backend-node/test/`, các test 1–51 và 74–75 thuộc `hubpass.test.js`, 52–64 thuộc `authorization.test.js`, 65–73 thuộc `notifications.test.js`. File `docs/TEST_RESULTS.txt` lưu kết quả cũ với 23 test.
 
 Bản Python trước đây có 136 test nhỏ hơn, phủ nhiều trường hợp hơn (hạn mức phòng 100 chỗ, phụ phí quá giờ, đối soát…). Khi sửa các phần này, hãy viết thêm test.
 
@@ -61,15 +63,25 @@ Bản Python trước đây có 136 test nhỏ hơn, phủ nhiều trường h�
 | 62 | Phân quyền F03 | Chống IDOR trên danh sách, chi tiết đơn phòng và combo, vé và thanh toán của khách khác |
 | 63 | Phân quyền F03 | Khóa đăng nhập tạm thời hết hiệu lực sau 5 phút |
 | 64 | Phân quyền F03 | Khi Admin khóa tài khoản, phiên cũ mất quyền truy cập và tài khoản không tự mở sau 5 phút |
+| 65–66 | Thông báo F32 | VietQR chỉ xác nhận một lần khi đủ tiền, thông báo combo dẫn đến đúng đơn |
+| 67–71 | Nhắc lịch F32 | Nhắc đúng mốc, không gửi trùng khi chạy lại, bỏ qua đơn không hợp lệ và theo giờ mới sau đổi lịch hoặc gia hạn |
+| 72–73 | Thông báo F32 | Chỉ báo thanh toán phụ phí sau khi thu tiền, kiểm tra số chưa đọc và quyền xem, đánh dấu đã đọc |
+| 74 | SePay F13 | QR dùng VA, kiểm tra tài khoản gốc và VA, đọc mã từ nội dung khi trường mã trống, từ chối sai tài khoản và chống ghi nhận trùng |
+| 75 | SePay F13 | Khi không cấu hình VA, QR dùng tài khoản gốc, Webhook không cần tài khoản ảo và chỉ ghi nhận một lần |
 
 Test 27 kiểm tra số bản ghi trong `email_outbox` tăng thêm một sau khi gửi lại email xác minh. Chưa xác minh việc nhận email thực tế qua SMTP.
 
 ## F03 – Kết quả kiểm thử
 
-- **Tự động:** bổ sung 13 test. Toàn hệ thống đạt **64/64 PASS**, 7 nhóm, 0 lỗi. Đã kiểm tra đơn mới thuộc đúng người đặt, chuyển hướng đến đúng trang thanh toán và cả hai danh sách trả HTTP 200 nhưng chỉ chủ sở hữu thấy mã đơn.
+- **Tự động:** bổ sung 13 test. Đã kiểm tra đơn mới thuộc đúng người đặt, chuyển hướng đến đúng trang thanh toán và cả hai danh sách trả HTTP 200 nhưng chỉ chủ sở hữu thấy mã đơn.
 - **Chrome:** đã kiểm tra menu, nút thao tác và điều hướng tài khoản của cả 4 vai trò.
 
 ## F13 – Kết quả kiểm thử
 
-- **Tự động trên CSDL tạm:** lần chạy có hai test VA đạt **53/53 PASS**, 6 nhóm, 0 lỗi. Khi chạy lại commit `e2cf1af`, kết quả là **51/51 PASS**, 6 nhóm, 0 lỗi. Hai test Webhook còn thiếu (có và không cấu hình VA) sẽ được xử lý riêng trong F13. Các giao dịch trong bộ test được mô phỏng.
+- **Tự động trên CSDL tạm:** cả hai test Webhook có và không có VA đều đạt. Các giao dịch được mô phỏng, không gọi SePay thật.
 - **Tích hợp SePay Test Mode:** Võ Thị Minh Tùng xác nhận VietQR hiển thị với VA giả lập và Webhook trả HTTP 200 OK. Chưa có minh chứng giao dịch Checkout Sandbox từ đầu đến cuối hoặc nghiệm thu độc lập. Chưa ghi nhận kiểm thử Live hay chuyển tiền thật.
+
+## F32 – Kết quả kiểm thử
+
+- **Tự động:** 9/9 test đạt trên CSDL tạm với thời gian giả lập. Test IPN của F13 cũng xác nhận gửi lại cùng giao dịch chỉ tạo một thông báo cho chủ đơn.
+- **Chrome:** kiểm tra chuông, số chưa đọc, trạng thái và liên kết đến đơn ở chiều rộng 375 px và 1366 px. Chưa kiểm thử gửi email thật qua SMTP.
