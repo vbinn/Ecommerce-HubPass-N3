@@ -1035,3 +1035,219 @@ describe('F18 - Theo dõi thời gian sử dụng và nhật ký ra vào', () =>
     }
   });
 });
+
+describe('F40 - Màn hình lễ tân', () => {
+  const detail = b => '/staff/booking/' + b.code;
+  const read = b => db.q1('SELECT * FROM bookings WHERE id=?', [b.id]);
+  const codes = b => db.q('SELECT * FROM access_codes WHERE booking_id=? ORDER BY id', [b.id]);
+  const active = b => codes(b).filter(row => row.status === 'ACTIVE');
+
+  async function reception(t, role = 'letan') {
+    const owner = await Client.as('khach');
+    const b = await paidBooking(owner);
+    const staff = await Client.as(role);
+    assert.equal(b.status, 'CONFIRMED');
+    assert.equal(b.payment_status, 'PAID');
+    assert.equal(active(b).length, 1);
+    const frozen = Date.now();
+    t.mock.method(Date, 'now', () => frozen);
+    const start = clock.fromDb(b.start_at);
+    const at = offset => clock.setOffset(start.plus(offset) - frozen);
+    at(0);
+    return { b, staff, owner, at, code: active(b)[0].code };
+  }
+
+  async function action(staff, b, name, data = {}) {
+    const response = await staff.post(detail(b) + '/' + name, data);
+    assert.equal(response.status, 302);
+    assert.equal(response.location, detail(b));
+    const page = await staff.get(response.location);
+    assert.equal(page.status, 200);
+    return page.text;
+  }
+
+  it('SA38 - Dashboard lễ tân có form nhập mã và thao tác cho khách sắp đến', async (t) => {
+    const { b, staff, at } = await reception(t);
+    at(-30 * clock.MIN);
+    const page = await staff.get('/staff');
+    assert.equal(page.status, 200);
+    assert.ok(page.text.includes('Quầy lễ tân'));
+    assert.ok(page.text.includes('action="/staff/checkin"'));
+    assert.ok(page.text.includes('href="' + detail(b) + '"'));
+    assert.ok(page.text.includes('action="' + detail(b) + '/checkin"'));
+    assert.ok(!page.text.includes('action="' + detail(b) + '/checkout"'));
+  });
+
+  it('SA39 - Admin tra cứu đơn và thực hiện check-in tại quầy với đúng tài khoản', async (t) => {
+    const { b, staff, at } = await reception(t, 'admin');
+    at(-4 * clock.HOUR);
+    const page = await staff.get('/staff', { q: b.code });
+    assert.equal(page.status, 200);
+    assert.ok(page.text.includes('Quầy lễ tân'));
+    assert.ok(page.text.includes('action="/staff/checkin"'));
+    assert.ok(page.text.includes('href="' + detail(b) + '"'));
+    at(0);
+    assert.ok((await action(staff, b, 'checkin')).includes('Check-in thành công.'));
+    const adminId = db.val("SELECT id FROM users WHERE role='ADMIN' AND email='admin@hubpass.local'");
+    assert.ok(adminId);
+    assert.equal(db.val("SELECT staff_id FROM checkin_logs WHERE booking_id=? AND action='CHECKIN' AND result='OK'", [b.id]), adminId);
+  });
+
+  it('SA40 - Khách và F&B bị từ chối khi gửi trực tiếp các thao tác lễ tân', async (t) => {
+    const { b, owner, code, at } = await reception(t);
+    const original = codes(b);
+    for (const client of [owner, await Client.as('fnb')]) {
+      at(0);
+      assert.equal((await client.post('/staff/checkin', { code })).status, 403);
+      for (const name of ['checkin', 'checkout', 'reissue', 'noshow']) {
+        if (name === 'noshow') at(15 * clock.MIN);
+        assert.equal((await client.post(detail(b) + '/' + name)).status, 403, name);
+      }
+    }
+    assert.deepEqual(read(b), b);
+    assert.deepEqual(codes(b), original);
+    assert.equal(db.val('SELECT COUNT(*) FROM checkin_logs WHERE booking_id=?', [b.id]), 0);
+  });
+
+  it('SA41 - Check-in bằng nút theo đơn chuyển dashboard sang thao tác check-out', async (t) => {
+    const { b, staff } = await reception(t);
+    const html = await action(staff, b, 'checkin');
+    assert.ok(html.includes('Check-in thành công.'));
+    assert.equal(read(b).status, 'IN_USE');
+    assert.equal(read(b).checkin_at, b.start_at);
+    const page = await staff.get('/staff');
+    assert.ok(page.text.includes('action="' + detail(b) + '/checkout"'));
+    assert.ok(!page.text.includes('action="' + detail(b) + '/checkin"'));
+  });
+
+  it('SA42 - Check-out tại quầy thông báo thành công và bỏ đơn khỏi danh sách đang dùng', async (t) => {
+    const { b, staff, at } = await reception(t);
+    await action(staff, b, 'checkin');
+    assert.equal(read(b).status, 'IN_USE');
+    const original = active(b)[0];
+    at(clock.fromDb(b.end_at) - clock.fromDb(b.start_at));
+    const html = await action(staff, b, 'checkout');
+    assert.ok(html.includes('Check-out thành công.'));
+    assert.equal(read(b).status, 'COMPLETED');
+    assert.equal(read(b).checkout_at, b.end_at);
+    const revoked = codes(b).find(row => row.id === original.id);
+    assert.equal(revoked.status, 'REVOKED');
+    assert.equal(revoked.revoked_at, b.end_at);
+    assert.equal(active(b).length, 0);
+    const page = await staff.get('/staff');
+    assert.equal(page.status, 200);
+    assert.ok(!page.text.includes(detail(b)));
+  });
+
+  it('SA43 - Trước hạn no-show một giây, ẩn nút và từ chối cả POST trực tiếp', async (t) => {
+    const { b, staff, at } = await reception(t);
+    at(15 * clock.MIN - 1000);
+    const before = codes(b);
+    const page = await staff.get(detail(b));
+    assert.equal(page.status, 200);
+    assert.ok(!page.text.includes('action="' + detail(b) + '/noshow"'));
+    assert.match(await action(staff, b, 'noshow'), /Chỉ đánh dấu vắng mặt sau 15 phút/);
+    assert.equal(read(b).status, 'CONFIRMED');
+    assert.deepEqual(codes(b), before);
+  });
+
+  it('SA44 - Hết 15 phút ân hạn, lễ tân đánh dấu vắng mặt, thu hồi mã và không hoàn tiền', async (t) => {
+    const { b, staff, owner, at } = await reception(t);
+    const { autoNoShow } = require('../src/services/jobs');
+    const actors = row => db.q(
+      "SELECT actor_role FROM audit_logs WHERE action='booking.no_show' AND entity='booking' AND entity_id=? ORDER BY id",
+      [String(row.id)]
+    ).map(log => log.actor_role);
+    at(15 * clock.MIN);
+    autoNoShow();
+    assert.equal(read(b).status, 'CONFIRMED');
+    assert.equal(active(b).length, 1);
+    const page = await staff.get(detail(b));
+    assert.ok(page.text.includes('action="' + detail(b) + '/noshow"'));
+    const html = await action(staff, b, 'noshow');
+    assert.ok(html.includes('Đã đánh dấu vắng mặt.'));
+    assert.ok(!html.includes('action="' + detail(b) + '/noshow"'));
+    assert.equal(read(b).status, 'NO_SHOW');
+    assert.equal(read(b).checkin_at, null);
+    assert.equal(active(b).length, 0);
+    assert.equal(codes(b)[0].status, 'REVOKED');
+    assert.equal(db.val("SELECT COUNT(*) FROM refunds WHERE ref_type='booking' AND ref_id=?", [b.id]), 0);
+    assert.deepEqual(actors(b), ['RECEPTION']);
+
+    // Đơn thứ hai không có thao tác tại quầy. Tác vụ tự động chỉ xử lý từ end_at.
+    const unattended = await paidBooking(owner);
+    const endOffset = clock.fromDb(unattended.end_at) - clock.fromDb(b.start_at);
+    at(endOffset - 1000);
+    autoNoShow();
+    assert.equal(read(unattended).status, 'CONFIRMED');
+    at(endOffset);
+    autoNoShow();
+    assert.equal(read(unattended).status, 'NO_SHOW');
+    assert.equal(codes(unattended)[0].status, 'REVOKED');
+    assert.deepEqual(actors(unattended), ['SYSTEM']);
+    assert.deepEqual(actors(b), ['RECEPTION']);
+  });
+
+  it('SA45 - Cấp lại mã từ chi tiết đơn, hiển thị mã mới và ghi lý do vào audit', async (t) => {
+    const { b, staff, code } = await reception(t);
+    const page = await staff.get(detail(b));
+    assert.ok(page.text.includes('action="' + detail(b) + '/reissue"'));
+    const reason = 'Khách mất vé tại quầy';
+    const html = await action(staff, b, 'reissue', { reason });
+    const issued = active(b);
+    assert.equal(issued.length, 1);
+    assert.notEqual(issued[0].code, code);
+    assert.ok(html.includes('Đã cấp mã mới: ' + issued[0].code));
+    assert.equal(read(b).status, 'CONFIRMED');
+    const audit = db.q("SELECT actor_role, reason FROM audit_logs WHERE entity='booking' AND entity_id=? AND action='access.reissue'", [String(b.id)]);
+    assert.equal(audit.length, 1);
+    assert.equal(audit[0].actor_role, 'RECEPTION');
+    assert.equal(audit[0].reason, reason);
+  });
+
+  it('SA46 - Sau cấp lại, cùng một đơn chỉ nhận mã mới tại quầy', async (t) => {
+    const { b, staff, code, at } = await reception(t);
+    at(-10 * clock.MIN - 1000);
+    await action(staff, b, 'reissue', { reason: 'Khách mất mã' });
+    const old = codes(b).find(row => row.code === code);
+    assert.equal(old.status, 'REVOKED');
+    assert.equal(old.revoked_at, clock.nowDb());
+    const replacement = active(b)[0];
+    assert.notEqual(replacement.code, code);
+    const early = await staff.post('/staff/checkin', { code: replacement.code });
+    assert.equal(early.location, '/staff');
+    assert.match((await staff.get('/staff')).text, /Chưa đến giờ/);
+    assert.equal(read(b).status, 'CONFIRMED');
+    at(-10 * clock.MIN);
+    const denied = await staff.post('/staff/checkin', { code });
+    assert.equal(denied.location, '/staff');
+    assert.match((await staff.get('/staff')).text, /Mã đã bị thu hồi/);
+    assert.equal(read(b).status, 'CONFIRMED');
+    const accepted = await staff.post('/staff/checkin', { code: replacement.code });
+    assert.equal(accepted.location, detail(b));
+    assert.equal(read(b).status, 'IN_USE');
+    assert.equal(read(b).checkin_at, clock.nowDb());
+  });
+
+  it('SA47 - Không cấp lại mã cho đơn chưa thanh toán hoặc đã hoàn tất', async (t) => {
+    const { b, staff, owner, at } = await reception(t);
+    await action(staff, b, 'checkin');
+    at(clock.MIN);
+    await action(staff, b, 'checkout');
+    assert.equal(read(b).status, 'COMPLETED');
+    const hold = await owner.post('/book', form());
+    assert.match(hold.location, /^\/pay\//);
+    const pending = db.q1("SELECT b.* FROM bookings b JOIN payments p ON p.ref_id=b.id WHERE p.ref_type='booking' AND p.code=?",
+      [hold.location.split('/').at(-1)]);
+    assert.equal(pending.status, 'PENDING_PAYMENT');
+    assert.equal(pending.payment_status, 'UNPAID');
+    for (const row of [pending, b]) {
+      const before = codes(row);
+      const html = await action(staff, row, 'reissue', { reason: 'Khách mất mã' });
+      assert.match(html, /Chỉ cấp lại mã cho đơn đã thanh toán và còn hiệu lực/);
+      assert.ok(!html.includes('action="' + detail(row) + '/reissue"'));
+      assert.deepEqual(codes(row), before);
+      assert.equal(active(row).length, 0);
+    }
+  });
+});
