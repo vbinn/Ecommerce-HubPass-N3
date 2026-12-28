@@ -99,7 +99,7 @@ describe('Đặt phòng', () => {
     assert.deepEqual([p.method, p.status, !!p.shift_id], ['CASH', 'PAID', true]);
   });
   it('mua combo, nhận nước một lần, check-in/out', async () => {
-    const c = await Client.as('khach'), r = await c.post('/combos/buy', { combo: '1', date: clock.localToday(), voucher: 'COMBO5K' });
+    const c = await Client.as('khach'), r = await c.post('/combos/buy', { agree: '1', combo: '1', date: clock.localToday(), voucher: 'COMBO5K' });
     await c.post(`${r.location}/simulate`, { mode: 'exact' });
     const o = () => db.q1('SELECT * FROM combo_orders'), s = await Client.as('letan');
     assert.deepEqual([o().status, o().total_amount], ['CONFIRMED', 64000]);
@@ -110,7 +110,7 @@ describe('Đặt phòng', () => {
   it('combo theo giờ: đủ số ly, báo quá giờ, không bán khi sát giờ đóng cửa', async () => {
     const id = db.val("SELECT id FROM combos WHERE hours=3"), today = clock.localToday(), c = await Client.as('khach'), s = await Client.as('letan');
     db.x('UPDATE combos SET drink_qty=2 WHERE id=?', [id]);
-    const r = await c.post('/combos/buy', { combo: id, date: today });
+    const r = await c.post('/combos/buy', { agree: '1', combo: id, date: today });
     await c.post(`${r.location}/simulate`, { mode: 'exact' });
     db.x('UPDATE combos SET hours=1, drink_qty=1 WHERE id=?', [id]);      // đơn đã mua không đổi theo
     const o = () => db.q1('SELECT * FROM combo_orders');
@@ -122,9 +122,9 @@ describe('Đặt phòng', () => {
     assert.match((await s.get('/staff/combos')).text, /Quá giờ/);
     db.x('UPDATE combos SET hours=5 WHERE id=?', [id]);
     goTo(clock.parseLocal(today, '18:00'));
-    await c.post('/combos/buy', { combo: id, date: today });
+    await c.post('/combos/buy', { agree: '1', combo: id, date: today });
     assert.equal(db.val('SELECT COUNT(*) FROM combo_orders'), 1);
-    assert.equal((await c.post('/combos/buy', { combo: id, date: day(1) })).status, 302);
+    assert.equal((await c.post('/combos/buy', { agree: '1', combo: id, date: day(1) })).status, 302);
     assert.equal(db.val('SELECT COUNT(*) FROM combo_orders'), 2);
   });
   it('ưu đãi combo tăng theo số giờ và hiện trên trang bán', async () => {
@@ -157,7 +157,7 @@ describe('Chọn ghế', () => {
     const w = [clock.fromDb(x.start_at), clock.fromDb(x.end_at)], { codes: busy, loose } = seats.taken(hall(), ...w);
     assert.deepEqual([busy.size, loose], [0, 2]);
     assert.throws(() => seats.assign(hall(), ...w, 99), /Không còn đủ ghế/);
-    await a.post(`/me/bookings/${x.code}/extend`, { minutes: '30' });
+    await a.post(`/me/bookings/${x.code}/extend`, { agree: '1', minutes: '60' });
     assert.ok(booking(x.id).pending_end_at);
   });
   it('giữ đúng ghế đã chọn, không cho trùng giữa đặt giờ và combo', async () => {
@@ -167,9 +167,9 @@ describe('Chọn ghế', () => {
     assert.deepEqual((await map(b, { date, start: '11:00', hours: '1' })).taken, ['L2-4', 'L2-5']);
     assert.deepEqual((await map(b, { date, start: '12:00', hours: '1' })).taken, []);
     assert.match((await b.post('/book', seatForm({ seat_codes: 'L2-5' }))).text, /Ghế L2-5 đã có người chọn/);
-    await b.post('/combos/buy', { combo: '1', date, seat: 'L2-4' });
+    await b.post('/combos/buy', { agree: '1', combo: '1', date, seat: 'L2-4' });
     assert.equal(db.val('SELECT COUNT(*) FROM combo_orders'), 0);
-    await b.post('/combos/buy', { combo: '1', date, seat: 'T3-1' });
+    await b.post('/combos/buy', { agree: '1', combo: '1', date, seat: 'T3-1' });
     assert.equal(db.val('SELECT seat_codes FROM combo_orders'), 'T3-1');
     assert.equal((await a.get('/api/quote', seatForm({ start: '19:00', seat_codes: 'T3-1' }))).json().ok, false);
     assert.equal(db.val('SELECT COUNT(*) FROM bookings'), n + 1);
@@ -179,14 +179,14 @@ describe('Chọn ghế', () => {
     await a.post('/book', seatForm({ seat_codes: 'L1-3' }));
     await b.post('/book', seatForm({ people: '4' }));
     assert.equal(last().seat_codes, 'L1-6,L1-7,L1-8,L1-9');
-    await b.post('/combos/buy', { combo: '1', date: weekday() });
+    await b.post('/combos/buy', { agree: '1', combo: '1', date: weekday() });
     assert.equal(db.val('SELECT seat_codes FROM combo_orders'), 'L1-1');
     for (const s of ['Z9', 'W21', "W1' OR 1=1"]) assert.match((await b.post('/book', seatForm({ seat_codes: s }))).text, /Ghế không có trong sơ đồ/);
   });
   it('hủy thì nhả ghế, đổi lịch và gia hạn xử lý ghế bận', async () => {
     const a = await Client.as('khach'), b = await Client.as('khach2'), date = weekday();
     const x = await paidBooking(a, seatForm({ seat_codes: 'W1' })), y = await paidBooking(b, seatForm({ start: '12:00', seat_codes: 'W1' }));
-    await a.post(`/me/bookings/${x.code}/extend`, { minutes: '30' });
+    await a.post(`/me/bookings/${x.code}/extend`, { agree: '1', minutes: '60' });
     assert.equal(booking(x.id).pending_end_at, null);
     await a.post(`/me/bookings/${x.code}/reschedule`, { date, start: '12:00' });
     assert.deepEqual([booking(x.id).start_at, booking(x.id).seat_codes], [booking(y.id).start_at, 'L1-1']);
@@ -313,7 +313,7 @@ describe('Quản trị', () => {
       assert.match((await a.post('/admin/combos/new', { ...v, ...bad })).text, msg);
     }
     assert.equal(db.val('SELECT COUNT(*) FROM combos'), 6);
-    await k.post('/combos/buy', { combo: id, date: day(1) });
+    await k.post('/combos/buy', { agree: '1', combo: id, date: day(1) });
     await a.post(`/admin/combos/${id}/edit`, { ...v, name: 'Combo Thử 2', price: '60000', hours: '6' });
     const o = db.q1('SELECT * FROM combo_orders');
     assert.deepEqual([row().price, row().hours, o.total_amount, o.hours], [60000, 6, 55000, 4]);
@@ -322,7 +322,7 @@ describe('Quản trị', () => {
     assert.match(html, /1 đơn đã đặt vẫn dùng/);
     assert.match(html, /Đã ẩn<\/span>/);
     assert.ok(!(await sold()));
-    await k.post('/combos/buy', { combo: id, date: day(1) });
+    await k.post('/combos/buy', { agree: '1', combo: id, date: day(1) });
     assert.equal(db.val('SELECT COUNT(*) FROM combo_orders'), 1);
     assert.equal((await k.get(`/me/combos/${o.code}`)).status, 200);
     assert.equal((await k.post(`/admin/combos/${id}/restore`)).status, 403);
@@ -336,7 +336,7 @@ describe('Quản trị', () => {
     const reports = require('../src/services/reports'), k = await Client.as('khach'), a = await Client.as('admin');
     const before = [reports.bookingSummary(), reports.customerSummary(), reports.comboSummary(), reports.roomSummary()];
     const today = day(0), b = await paidBooking(k, { date: today, start: '14:00' });
-    const r = await k.post('/combos/buy', { combo: db.val('SELECT MIN(id) FROM combos'), date: today });
+    const r = await k.post('/combos/buy', { agree: '1', combo: db.val('SELECT MIN(id) FROM combos'), date: today });
     await k.post(`/pay/${r.location.split('/').at(-1)}/simulate`, { mode: 'exact' });
     const [b1, u1, c1, r1] = [reports.bookingSummary(), reports.customerSummary(), reports.comboSummary(), reports.roomSummary()];
     assert.deepEqual([b1.total, b1.today, b1.online.at(-1), b1.walk_in.at(-1)], [before[0].total + 1, before[0].today + 1, before[0].online.at(-1) + 1, before[0].walk_in.at(-1)]);

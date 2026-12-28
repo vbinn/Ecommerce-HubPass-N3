@@ -33,6 +33,7 @@ function migrate() {
   add('combo_orders', 'hours', 'INTEGER NOT NULL DEFAULT 0');
   add('combo_orders', 'drink_qty', 'INTEGER NOT NULL DEFAULT 1');
   if (add('combo_orders', 'drinks_claimed', 'INTEGER NOT NULL DEFAULT 0')) conn.exec('UPDATE combo_orders SET drinks_claimed=1 WHERE drink_claimed_at IS NOT NULL');
+  add('rooms', 'image', 'TEXT');
 }
 function close() {
   if (conn) conn.close();

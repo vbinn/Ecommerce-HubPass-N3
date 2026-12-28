@@ -1,0 +1,107 @@
+diff --git a/HubPass/backend-node/src/routes/customer.js b/HubPass/backend-node/src/routes/customer.js
+index b524351..fa04452 100644
+--- a/HubPass/backend-node/src/routes/customer.js
++++ b/HubPass/backend-node/src/routes/customer.js
+@@ -22,6 +22,7 @@ const settings = require('../services/settings');
+ const { BusinessError } = require('../services/common');
+ const { back, getRoom, guard, intArg, isLocal, parseRange, PHONE_RE, qtyLines, safeNext, scopeFor } = require('./helpers');
+ const seatMap = require('../services/seats');
++const vouchers = require('../services/vouchers');
+ const { newPasswordError } = require('./auth');
+ 
+ const text = (f, k, n) => cut(f.get(k, '').trim(), n);
+@@ -106,8 +107,10 @@ function book(c) {
+       if (picks.length) seatMap.ensureFree(room.id, start, end, picks);
+     }
+     catch (e) { if (!(e instanceof BusinessError)) throw e; err = e.message; }
++    const q = pricing.quote(room, start, end, scope, seats, c.user);
+     return render('customer/book.html', {
+-      room, start, end, scope, seats, people, err, picks, q: pricing.quote(room, start, end, scope, seats, c.user), items: fnb.menu(), fee: settings.getInt('delivery_fee'),
++      my_vouchers: vouchers.listFor(c.user, 'BOOKING', q.base_amount - q.promo_discount),
++      room, start, end, scope, seats, people, err, picks, q, items: fnb.menu(), fee: settings.getInt('delivery_fee'),
+       src, hours: src.get('hours') || '1', need_verify: needVerify(c), hold: settings.getInt('hold_minutes'), cancel_hours: settings.getInt('cancel_full_hours'),
+       pend: db.val("SELECT COUNT(*) FROM bookings WHERE user_id=? AND status='PENDING_PAYMENT' AND expires_at>?", [c.user.id, clock.nowDb()], 0),
+     });
+diff --git a/HubPass/backend-node/src/services/vouchers.js b/HubPass/backend-node/src/services/vouchers.js
+index 3f65f47..cd5f4e1 100644
+--- a/HubPass/backend-node/src/services/vouchers.js
++++ b/HubPass/backend-node/src/services/vouchers.js
+@@ -47,3 +47,18 @@ exports.commit = (refType, refId) => db.x("UPDATE voucher_usages SET status='USE
+ exports.reclaim = (refType, refId) => db.x("UPDATE voucher_usages SET status='RESERVED' WHERE ref_type=? AND ref_id=? AND status='RELEASED'", [refType, refId]);
+ exports.release = (refType, refId, includeUsed = false) => db.x(
+   `UPDATE voucher_usages SET status='RELEASED' WHERE ref_type=? AND ref_id=? AND status IN ${includeUsed ? "('RESERVED','USED')" : "('RESERVED')"}`, [refType, refId]);
++
++/** Các mã khách đang thấy được (mã riêng + mã công khai), kèm lý do nếu chưa dùng được. Mã dùng được đứng trước. */
++exports.listFor = (user, kind, basis) => {
++  const rows = db.q('SELECT * FROM vouchers WHERE active=1 AND ends_at>=? AND applies_to IN (\'ALL\',?) '
++    + 'AND (owner_user_id=? OR (owner_user_id IS NULL AND is_public=1)) ORDER BY ends_at', [clock.nowDb(), kind, user.id]);
++  return rows.map((v) => {
++    try {
++      const [, discount] = exports.validate(v.code, user, kind, basis);
++      return { code: v.code, description: v.description, ok: true, discount };
++    } catch (e) {
++      if (!(e instanceof VoucherError)) throw e;
++      return { code: v.code, description: v.description, ok: false, reason: e.message };
++    }
++  }).sort((a, b) => (b.ok - a.ok) || ((b.discount || 0) - (a.discount || 0)));
++};
+diff --git a/HubPass/hubpass/static/css/app.css b/HubPass/hubpass/static/css/app.css
+index f1ef1f3..2aacd99 100644
+--- a/HubPass/hubpass/static/css/app.css
++++ b/HubPass/hubpass/static/css/app.css
+@@ -292,3 +292,13 @@ body:has(.role-bar) .footer { margin-top: 2.5rem; padding: 2rem 0; }
+   .role-bar { position: fixed; top: 72px; bottom: 0; left: 0; width: 232px; overflow-y: auto; z-index: 40; border-right: 1px solid var(--line); border-bottom: 0; }
+   .role-bar .container { width: auto; padding-inline: .5rem; }
+ }
++
++/* Danh sách mã giảm giá xổ xuống */
++.voucher-list { max-height: 260px; overflow-y: auto; margin-top: .35rem; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: #111; }
++.voucher-list[hidden] { display: none; }
++.voucher-list button { display: block; width: 100%; text-align: left; padding: .65rem .8rem; background: none; border: 0; border-bottom: 1px solid var(--line); cursor: pointer; color: inherit; font: inherit; }
++.voucher-list button:hover:enabled, .voucher-list button:focus-visible { background: #fff6c2; }
++.voucher-list button span { display: block; font-size: .8rem; opacity: .75; }
++.voucher-list button em { float: right; font-style: normal; font-weight: 700; }
++.voucher-list button:disabled { opacity: .4; cursor: not-allowed; }
++.voucher-list p { padding: .65rem .8rem; margin: 0; }
+diff --git a/HubPass/hubpass/static/js/voucher-picker.js b/HubPass/hubpass/static/js/voucher-picker.js
+new file mode 100644
+index 0000000..79648a0
+--- /dev/null
++++ b/HubPass/hubpass/static/js/voucher-picker.js
+@@ -0,0 +1,17 @@
++/* Bấm vào ô mã giảm giá thì xổ danh sách; chọn một mã sẽ điền vào ô và tính lại tổng tiền. */
++(function () {
++  var input = document.querySelector('#voucher'), list = document.querySelector('#voucher-list');
++  if (!input || !list) return;
++  function open() { list.hidden = false; }
++  input.addEventListener('focus', open);
++  input.addEventListener('click', open);
++  list.addEventListener('click', function (e) {
++    var b = e.target.closest('button[data-code]');
++    if (!b || b.disabled) return;
++    input.value = b.dataset.code;
++    input.dispatchEvent(new Event('input'));
++    list.hidden = true;
++  });
++  document.addEventListener('click', function (e) { if (e.target !== input && !list.contains(e.target)) list.hidden = true; });
++  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') list.hidden = true; });
++})();
+diff --git a/HubPass/hubpass/templates/customer/book.html b/HubPass/hubpass/templates/customer/book.html
+index 2f4fb2b..bc4b11f 100644
+--- a/HubPass/hubpass/templates/customer/book.html
++++ b/HubPass/hubpass/templates/customer/book.html
+@@ -13,7 +13,7 @@
+   <div class="panel"><h2>Ghi chú</h2><div class="field" style="margin:0"><label for="notes" class="sr-only">Ghi chú</label><textarea id="notes" name="notes" maxlength="300" placeholder="Ví dụ: cần bàn xếp chữ U, cần ổ cắm thêm…"></textarea></div></div>
+ </div>
+ <aside class="panel" style="position:sticky;top:80px"><h2>Thanh toán</h2>
+-  <div class="field"><label for="voucher">Mã giảm giá</label><input id="voucher" name="voucher" autocomplete="off" placeholder="Nhập mã nếu có"><span id="vmsg" class="small muted" aria-live="polite"></span></div>
++  <div class="field"><label for="voucher">Mã giảm giá</label><input id="voucher" name="voucher" autocomplete="off" placeholder="Nhập mã nếu có"><div class="voucher-list" id="voucher-list" hidden>{% for v in my_vouchers %}<button type="button" data-code="{{ v.code }}" {{ '' if v.ok else 'disabled' }}><strong>{{ v.code }}</strong>{% if v.ok %} <em>-{{ v.discount|vnd }}</em>{% endif %}<span>{{ v.description or '' }}</span>{% if not v.ok %}<span>{{ v.reason }}</span>{% endif %}</button>{% else %}<p class="small muted">Bạn chưa có mã giảm giá nào.</p>{% endfor %}</div><span id="vmsg" class="small muted" aria-live="polite"></span></div>
+   <dl class="kv" id="sum"><dt>Tiền phòng</dt><dd id="s-base" class="money">{{ q.base_amount|vnd }}</dd><dt>Ưu đãi{{ ' (' ~ q.discount_label ~ ')' if q.discount_label else '' }}</dt><dd id="s-promo" class="money">-{{ q.promo_discount|vnd }}</dd><dt>Voucher</dt><dd id="s-voucher" class="money">-0đ</dd><dt>Đồ ăn, nước + phí</dt><dd id="s-addons" class="money">0đ</dd>
+   <dt><strong>Tổng cộng</strong></dt><dd><span id="s-total" class="price">{{ q.room_total|vnd }}</span></dd></dl>
+   <p id="sum-err" class="errtxt" role="alert" hidden></p>
+@@ -21,4 +21,4 @@
+   {% if pend >= 2 %}<div class="flash warn">Bạn đang có {{ pend }} đơn chờ thanh toán. <a href="/me/bookings">Xử lý trước</a>.</div>{% endif %}
+   {{ agree() }}<button class="btn btn-block" type="submit" {{ 'disabled' if err or need_verify else '' }}>Tiếp tục thanh toán</button></aside>
+ </div></form></div>{% endblock %}
+-{% block scripts %}<script src="{{ url_for('static', filename='js/booking.js') }}"></script>{% endblock %}
++{% block scripts %}<script src="{{ url_for('static', filename='js/booking.js') }}"></script><script src="{{ url_for('static', filename='js/voucher-picker.js') }}"></script>{% endblock %}

@@ -22,21 +22,12 @@
   100%     { transform: translate3d(0, 0, 0) rotateY(-10deg); z-index: 4; opacity: 1; }
 }
 
-/* Màn hình 2: khung ảnh tự chuyển */
-.cube-wrap { width: 100%; max-width: 360px; margin: 0 auto; }
-.cube { position: relative; width: 100%; aspect-ratio: 4 / 5; border-radius: 16px; box-shadow: 0 24px 50px rgba(0, 0, 0, .55); }
-.cube .face { opacity: 0; animation: fade 16s infinite; }
-.cube .face:nth-child(1) { animation-delay: -1s; }
-.cube .face:nth-child(2) { animation-delay: -13s; }
-.cube .face:nth-child(3) { animation-delay: -9s; }
-.cube .face:nth-child(4) { animation-delay: -5s; }
-.cube .face img { animation: zoom 8s ease-in-out infinite alternate; }
-@keyframes fade { 0% { opacity: 0; } 6%, 25% { opacity: 1; } 31%, 100% { opacity: 0; } }
-@keyframes zoom { from { transform: scale(1); } to { transform: scale(1.08); } }
-@media (prefers-reduced-motion: reduce) {
-  .cube .face, .cube .face img { animation: none; }
-  .cube .face:first-child { opacity: 1; }
-}
+/* Màn hình 2: ảnh đổi theo loại phòng đang rê chuột, cao bằng bảng giờ */
+.board-grid { align-items: stretch; align-content: center; }
+.cube { position: relative; height: 100%; min-height: 320px; border-radius: 16px; box-shadow: 0 24px 50px rgba(0, 0, 0, .55); }
+.cube .face { opacity: 0; transition: opacity .35s; }
+.cube .face.on { opacity: 1; }
+.board tbody tr:hover td.label { color: var(--hl); }
 
 @media (max-width: 1080px) {
   .screen { min-height: 0; }

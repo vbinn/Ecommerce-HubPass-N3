@@ -18,10 +18,11 @@ const fnb = require('../services/fnb');
 const loyalty = require('../services/loyalty');
 const payments = require('../services/payments');
 const pricing = require('../services/pricing');
-const seatMap = require('../services/seats');
 const settings = require('../services/settings');
 const { BusinessError } = require('../services/common');
-const { getRoom, guard, intArg, isLocal, parseRange, PHONE_RE, qtyLines, safeNext, scopeFor } = require('./helpers');
+const { back, getRoom, guard, intArg, isLocal, parseRange, PHONE_RE, qtyLines, safeNext, scopeFor } = require('./helpers');
+const seatMap = require('../services/seats');
+const vouchers = require('../services/vouchers');
 const { newPasswordError } = require('./auth');
 
 const text = (f, k, n) => cut(f.get(k, '').trim(), n);
@@ -94,8 +95,10 @@ function book(c) {
     let err = null;
     try { availability.validateWindow(start, end); availability.checkAvailable(room, start, end, scope, seats); if (scope === 'SEATS') seatMap.assign(room, start, end, seats, seatCodes); }
     catch (e) { if (!(e instanceof BusinessError)) throw e; err = e.message; }
+    const q = pricing.quote(room, start, end, scope, seats, c.user);
     return render('customer/book.html', {
-      room, start, end, scope, seats, people, seat_codes: seatCodes, err, q: pricing.quote(room, start, end, scope, seats, c.user), items: fnb.menu(), fee: settings.getInt('delivery_fee'),
+      my_vouchers: vouchers.listFor(c.user, 'BOOKING', q.base_amount - q.promo_discount),
+      room, start, end, scope, seats, people, seat_codes: seatCodes, err, q, items: fnb.menu(), fee: settings.getInt('delivery_fee'),
       src, hours: src.get('hours') || '1', need_verify: needVerify(c), hold: settings.getInt('hold_minutes'), cancel_hours: settings.getInt('cancel_full_hours'),
       pend: db.val("SELECT COUNT(*) FROM bookings WHERE user_id=? AND status='PENDING_PAYMENT' AND expires_at>?", [c.user.id, clock.nowDb()], 0),
     });
@@ -226,20 +229,29 @@ function toggleWish(c) {
 const wishlist = (c) => render('customer/wishlist.html', { rows: db.q('SELECT r.*, t.name AS type_name, t.price_per_hour, t.booking_mode FROM wishlist w JOIN rooms r ON r.id=w.room_id '
   + 'JOIN room_types t ON t.id=r.type_id WHERE w.user_id=? ORDER BY w.created_at DESC', [c.user.id]) });
 
+// Đặt mua phải tick đồng ý điều khoản (kiểm tra cả ở server, không chỉ trên trình duyệt)
+const agreed = (h) => (c) => {
+  if (c.method === 'POST' && !c.form.get('agree')) {
+    flash('Vui lòng đọc và đồng ý điều khoản, chính sách trước khi thanh toán.', 'error');
+    return back('/me/bookings');
+  }
+  return h(c);
+};
+
 module.exports = (r) => {
   const get = (p, h) => r.get(p, loginRequired(h)), post = (p, h) => r.post(p, loginRequired(h)), both = (p, h) => r.both(p, loginRequired(h));
   get('/me', me);
   both('/me/profile', profile);
   post('/me/password', changePassword);
-  both('/book', book);
+  both('/book', agreed(book));
   get('/me/bookings', myBookings);
   get('/me/bookings/:code', bookingDetail);
   post('/me/bookings/:code/cancel', cancelBooking);
-  post('/me/bookings/:code/extend', extendBooking);
+  post('/me/bookings/:code/extend', agreed(extendBooking));
   post('/me/bookings/:code/reschedule', rescheduleBooking);
   post('/me/bookings/:code/review', review);
-  post('/me/bookings/:code/order', orderFood);
-  post('/combos/buy', buyCombo);
+  post('/me/bookings/:code/order', agreed(orderFood));
+  post('/combos/buy', agreed(buyCombo));
   get('/me/combos', myCombos);
   get('/me/combos/:code', comboDetail);
   post('/me/combos/:code/cancel', cancelCombo);

@@ -13,7 +13,7 @@ const DEFAULTS = {
   contact_email: ['hotro@hubpass.local', 'Email liên hệ', 'Cơ sở'],
   open_time: ['07:00', 'Giờ mở cửa (HH:MM)', 'Giờ & đặt chỗ'],
   close_time: ['22:00', 'Giờ đóng cửa (HH:MM)', 'Giờ & đặt chỗ'],
-  slot_minutes: ['30', 'Bước thời gian (phút)', 'Giờ & đặt chỗ'],
+  slot_minutes: ['60', 'Bước thời gian (phút)', 'Giờ & đặt chỗ'],   // trước đây là '30'
   min_hours: ['1', 'Thời lượng tối thiểu (giờ)', 'Giờ & đặt chỗ'],
   max_hours: ['8', 'Thời lượng tối đa (giờ)', 'Giờ & đặt chỗ'],
   advance_days: ['30', 'Đặt trước tối đa (ngày)', 'Giờ & đặt chỗ'],

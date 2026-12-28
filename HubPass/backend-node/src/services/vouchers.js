@@ -47,3 +47,18 @@ exports.commit = (refType, refId) => db.x("UPDATE voucher_usages SET status='USE
 exports.reclaim = (refType, refId) => db.x("UPDATE voucher_usages SET status='RESERVED' WHERE ref_type=? AND ref_id=? AND status='RELEASED'", [refType, refId]);
 exports.release = (refType, refId, includeUsed = false) => db.x(
   `UPDATE voucher_usages SET status='RELEASED' WHERE ref_type=? AND ref_id=? AND status IN ${includeUsed ? "('RESERVED','USED')" : "('RESERVED')"}`, [refType, refId]);
+
+/** Các mã khách đang thấy được (mã riêng + mã công khai), kèm lý do nếu chưa dùng được. Mã dùng được đứng trước. */
+exports.listFor = (user, kind, basis) => {
+  const rows = db.q('SELECT * FROM vouchers WHERE active=1 AND ends_at>=? AND applies_to IN (\'ALL\',?) '
+    + 'AND (owner_user_id=? OR (owner_user_id IS NULL AND is_public=1)) ORDER BY ends_at', [clock.nowDb(), kind, user.id]);
+  return rows.map((v) => {
+    try {
+      const [, discount] = exports.validate(v.code, user, kind, basis);
+      return { code: v.code, description: v.description, ok: true, discount };
+    } catch (e) {
+      if (!(e instanceof VoucherError)) throw e;
+      return { code: v.code, description: v.description, ok: false, reason: e.message };
+    }
+  }).sort((a, b) => (b.ok - a.ok) || ((b.discount || 0) - (a.discount || 0)));
+};

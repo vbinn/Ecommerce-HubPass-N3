@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% from "macros.html" import csrf %}
+{% extends "base.html" %}{% from "macros.html" import csrf, agree %}
 {% block title %}Xác nhận đặt phòng{% endblock %}
 {% block content %}<div class="container"><div class="page-head"><div class="crumbs"><a href="/rooms/{{ room.id }}">{{ room.name }}</a> / Xác nhận</div><h1>Xác nhận đặt phòng</h1></div>
 {% if err %}<div class="flash error">{{ err }} <a href="/rooms/{{ room.id }}?date={{ src.get('date')|urlencode }}&amp;start={{ src.get('start')|urlencode }}&amp;hours={{ hours|urlencode }}">{{ 'Chọn lại giờ hoặc ghế' if scope == 'SEATS' else 'Chọn giờ khác' }}</a></div>{% endif %}
@@ -13,12 +13,12 @@
   <div class="panel"><h2>Ghi chú</h2><div class="field" style="margin:0"><label for="notes" class="sr-only">Ghi chú</label><textarea id="notes" name="notes" maxlength="300" placeholder="Ví dụ: cần bàn xếp chữ U, cần ổ cắm thêm…"></textarea></div></div>
 </div>
 <aside class="panel" style="position:sticky;top:80px"><h2>Thanh toán</h2>
-  <div class="field"><label for="voucher">Mã giảm giá</label><input id="voucher" name="voucher" autocomplete="off" placeholder="Nhập mã nếu có"><span id="vmsg" class="small muted" aria-live="polite"></span></div>
+  <div class="field"><label for="voucher">Mã giảm giá</label><input id="voucher" name="voucher" autocomplete="off" placeholder="Nhập mã nếu có"><div class="voucher-list" id="voucher-list" hidden>{% for v in my_vouchers %}<button type="button" data-code="{{ v.code }}" {{ '' if v.ok else 'disabled' }}><strong>{{ v.code }}</strong>{% if v.ok %} <em>-{{ v.discount|vnd }}</em>{% endif %}<span>{{ v.description or '' }}</span>{% if not v.ok %}<span>{{ v.reason }}</span>{% endif %}</button>{% else %}<p class="small muted">Bạn chưa có mã giảm giá nào.</p>{% endfor %}</div><span id="vmsg" class="small muted" aria-live="polite"></span></div>
   <dl class="kv" id="sum"><dt>Tiền phòng</dt><dd id="s-base" class="money">{{ q.base_amount|vnd }}</dd><dt>Ưu đãi{{ ' (' ~ q.discount_label ~ ')' if q.discount_label else '' }}</dt><dd id="s-promo" class="money">-{{ q.promo_discount|vnd }}</dd><dt>Voucher</dt><dd id="s-voucher" class="money">-0đ</dd><dt>Đồ ăn, nước + phí</dt><dd id="s-addons" class="money">0đ</dd>
   <dt><strong>Tổng cộng</strong></dt><dd><span id="s-total" class="price">{{ q.room_total|vnd }}</span></dd></dl>
   <p id="sum-err" class="errtxt" role="alert" hidden></p>
   <p class="small muted mt-s">Bạn có {{ hold }} phút để thanh toán sau khi bấm nút bên dưới; quá hạn chỗ sẽ được nhả. Hủy trước {{ cancel_hours }} giờ hoàn 100% – xem <a href="/p/refund-policy">chính sách</a>.</p>
   {% if pend >= 2 %}<div class="flash warn">Bạn đang có {{ pend }} đơn chờ thanh toán. <a href="/me/bookings">Xử lý trước</a>.</div>{% endif %}
-  <button class="btn btn-block" type="submit" {{ 'disabled' if err or need_verify else '' }}>Tiếp tục thanh toán</button></aside>
+  {{ agree() }}<button class="btn btn-block" type="submit" {{ 'disabled' if err or need_verify else '' }}>Tiếp tục thanh toán</button></aside>
 </div></form></div>{% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='js/booking.js') }}"></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/booking.js') }}"></script><script src="{{ url_for('static', filename='js/voucher-picker.js') }}"></script>{% endblock %}

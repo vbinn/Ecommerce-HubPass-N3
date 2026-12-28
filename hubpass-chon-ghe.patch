@@ -1,0 +1,349 @@
+diff --git a/HubPass/backend-node/src/routes/customer.js b/HubPass/backend-node/src/routes/customer.js
+index 784d5b2..487ec65 100644
+--- a/HubPass/backend-node/src/routes/customer.js
++++ b/HubPass/backend-node/src/routes/customer.js
+@@ -21,6 +21,7 @@ const pricing = require('../services/pricing');
+ const settings = require('../services/settings');
+ const { BusinessError } = require('../services/common');
+ const { getRoom, guard, intArg, isLocal, parseRange, PHONE_RE, qtyLines, safeNext, scopeFor } = require('./helpers');
++const seatMap = require('../services/seats');
+ const { newPasswordError } = require('./auth');
+ 
+ const text = (f, k, n) => cut(f.get(k, '').trim(), n);
+@@ -74,12 +75,22 @@ function changePassword(c) {
+ function book(c) {
+   const src = c.method === 'POST' ? c.form : c.args;
+   return guard(() => {
+-    const room = getRoom(intArg(src, 'room')), [start, end] = parseRange(src.get('date'), src.get('start'), src.get('hours')), [scope, seats] = scopeFor(room, src);
++    const room = getRoom(intArg(src, 'room')), [start, end] = parseRange(src.get('date'), src.get('start'), src.get('hours'));
++    let [scope, seats] = scopeFor(room, src);
++    const picks = scope === 'SEATS' ? seatMap.ALL.filter((s) => src.get(`s_${s}`)) : [];
++    if (scope === 'SEATS') {
++      if (!picks.length || picks.length > seatMap.MAX_PER_BOOKING) {
++        availability.validateWindow(start, end);
++        return render('customer/seats.html', { room, start, end, src, tables: seatMap.TABLES, max: seatMap.MAX_PER_BOOKING,
++          busy: [...seatMap.taken(room.id, start, end)], err: src.get('chosen') ? `Hãy chọn từ 1 đến ${seatMap.MAX_PER_BOOKING} ghế.` : null });
++      }
++      seats = picks.length;
++    }
+     const people = scope === 'SEATS' ? seats : intArg(src, 'people', 1, 1, room.capacity);
+     if (c.method === 'POST') {
+       const done = guard(() => {
+         checkVerified(c);
+-        const b = bookings.createHold(room, start, end, { user: c.user, scope, seats, people, voucherCode: src.get('voucher', '').trim() || null, addons: qtyLines(src),
++        const b = bookings.createHold(room, start, end, { user: c.user, scope, seats, seatList: picks, people, voucherCode: src.get('voucher', '').trim() || null, addons: qtyLines(src),
+           notes: text(src, 'notes', 300) || null });
+         if (b.status === 'CONFIRMED') {
+           flash('Đặt phòng thành công!', 'success');
+@@ -90,10 +101,13 @@ function book(c) {
+       if (done) return done;
+     }
+     let err = null;
+-    try { availability.validateWindow(start, end); availability.checkAvailable(room, start, end, scope, seats); }
++    try {
++      availability.validateWindow(start, end); availability.checkAvailable(room, start, end, scope, seats);
++      if (picks.length) seatMap.ensureFree(room.id, start, end, picks);
++    }
+     catch (e) { if (!(e instanceof BusinessError)) throw e; err = e.message; }
+     return render('customer/book.html', {
+-      room, start, end, scope, seats, people, err, q: pricing.quote(room, start, end, scope, seats, c.user), items: fnb.menu(), fee: settings.getInt('delivery_fee'),
++      room, start, end, scope, seats, people, err, picks, q: pricing.quote(room, start, end, scope, seats, c.user), items: fnb.menu(), fee: settings.getInt('delivery_fee'),
+       src, hours: src.get('hours') || '1', need_verify: needVerify(c), hold: settings.getInt('hold_minutes'), cancel_hours: settings.getInt('cancel_full_hours'),
+       pend: db.val("SELECT COUNT(*) FROM bookings WHERE user_id=? AND status='PENDING_PAYMENT' AND expires_at>?", [c.user.id, clock.nowDb()], 0),
+     });
+diff --git a/HubPass/backend-node/src/routes/staff.js b/HubPass/backend-node/src/routes/staff.js
+index 862e8ac..6d6921c 100644
+--- a/HubPass/backend-node/src/routes/staff.js
++++ b/HubPass/backend-node/src/routes/staff.js
+@@ -106,7 +106,7 @@ function walkin(c) {
+     const done = guard(() => {
+       const room = getRoom(intArg(f, 'room')), [start, end] = parseRange(f.get('date'), f.get('start'), f.get('hours')), [scope, seats] = scopeFor(room, f);
+       const people = scope === 'SEATS' ? seats : intArg(f, 'people', 1, 1, room.capacity), cash = f.get('method', 'cash') === 'cash';
+-      const b = bookings.createHold(room, start, end, { scope, seats, people, voucherCode: f.get('voucher', '').trim() || null, channel: 'WALK_IN', staff: c.user,
++      const b = bookings.createHold(room, start, end, { scope, seats, people, voucherCode: f.get('voucher', '').trim() || null, channel: 'WALK_IN', staff: c.user, seatList: (f.get('seat_codes', '').toUpperCase().match(/[A-Z]\d+/g) || []),
+         customerName: f.get('name', '').trim(), customerPhone: f.get('phone', '').trim() || null, payCash: cash });
+       if (!cash) return redirect(`/pay/${payments.activeFor('booking', b.id).code}`);
+       if (f.get('checkin_now')) {
+diff --git a/HubPass/backend-node/src/services/availability.js b/HubPass/backend-node/src/services/availability.js
+index 92ad8e8..7f7dd53 100644
+--- a/HubPass/backend-node/src/services/availability.js
++++ b/HubPass/backend-node/src/services/availability.js
+@@ -46,6 +46,8 @@ function overlapping(roomId, start, end, bufferMin, excludeId = null) {
+   return db.q(sql, args);
+ }
+ 
++exports.overlapping = overlapping;
++
+ exports.combosSold = (day) => db.val("SELECT COUNT(*) FROM combo_orders WHERE use_date=? AND (status IN ('CONFIRMED','IN_USE','COMPLETED') "
+   + "OR (status='PENDING_PAYMENT' AND expires_at > ?))", [day, clock.nowDb()], 0);
+ 
+@@ -68,6 +70,8 @@ exports.checkAvailable = (room, start, end, scope = 'ROOM', seats = 0, excludeId
+     if (scope === 'SEATS') {
+       if (seats < 1 || seats > room.capacity) throw new BusinessError(`Số ghế phải từ 1 đến ${room.capacity}.`);
+       if (exports.wholeHallExists(room.id, start, end, excludeId)) throw new ConflictError('Khung giờ này phòng đã được thuê nguyên phòng.');
++      // Đổi giờ, gia hạn: các ghế đã chọn của chính đơn này phải còn trống
++      if (excludeId) { const s = require('./seats'); s.ensureFree(room.id, start, end, s.of(excludeId), excludeId); }
+       const quota = settings.getInt('hall_booking_quota');
+       if (exports.hallSeatsPeak(room.id, start, end, excludeId) + seats > quota) {
+         throw new ConflictError(`Không đủ chỗ: hạn mức đặt theo giờ là ${quota} ghế và đã gần đầy trong khung giờ này.`);
+diff --git a/HubPass/backend-node/src/services/bookings.js b/HubPass/backend-node/src/services/bookings.js
+index 19eadd2..8ab5511 100644
+--- a/HubPass/backend-node/src/services/bookings.js
++++ b/HubPass/backend-node/src/services/bookings.js
+@@ -5,6 +5,7 @@ const db = require('../db');
+ const access = require('./access');
+ const audit = require('./audit');
+ const availability = require('./availability');
++const seatMap = require('./seats');
+ const combos = require('./combos');
+ const fnb = require('./fnb');
+ const jobs = require('./jobs');
+@@ -41,10 +42,11 @@ exports.refundPreview = (b, facility = false) => {
+ 
+ // ---------- tạo đơn giữ chỗ ----------
+ exports.createHold = (room, start, end, { user = null, scope = 'ROOM', seats = 0, people = 1, voucherCode = null, addons = [], channel = 'ONLINE',
+-  staff = null, customerName = null, customerPhone = null, notes = null, payCash = false } = {}) => {
++  staff = null, customerName = null, customerPhone = null, notes = null, payCash = false, seatList = [] } = {}) => {
+   const rt = db.q1('SELECT * FROM room_types WHERE id=?', [room.type_id]);
+   if (rt.booking_mode === 'SEAT') scope = scope === 'WHOLE' ? 'WHOLE' : 'SEATS';
+   else { scope = 'ROOM'; seats = 0; }
++  if (scope === 'SEATS' && seatList.length) seats = new Set(seatList).size;
+   if (scope === 'SEATS') people = seats;
+   else if (scope === 'WHOLE') { seats = room.capacity; people = Math.max(1, Math.min(people, room.capacity)); }
+   if (people < 1 || people > room.capacity) throw new BusinessError(`Số người phải từ 1 đến ${room.capacity}.`);
+@@ -68,6 +70,7 @@ exports.createHold = (room, start, end, { user = null, scope = 'ROOM', seats = 0
+       base_amount: q.base_amount, discount_percent: q.discount_percent, discount_label: q.discount_label, promo_discount: q.promo_discount,
+       voucher_id: voucher?.id, voucher_discount: q.voucher_discount, total_amount: q.room_total, expires_at: exp, notes, price_json: dumps(q), created_at: clock.nowDb(),
+     });
++    if (scope === 'SEATS') seatMap.assign(id, room.id, start, end, seatList, seats);
+     if (voucher) vouchers.reserve(voucher.id, user?.id, 'booking', id, q.voucher_discount);
+     const addonsTotal = lines.length ? fnb.attachToBooking(id, user?.id, name, lines, subtotal, `${room.name} (tầng ${room.floor})`, exp) : 0;
+     const total = q.room_total + addonsTotal;
+diff --git a/HubPass/backend-node/src/services/seats.js b/HubPass/backend-node/src/services/seats.js
+new file mode 100644
+index 0000000..6828a65
+--- /dev/null
++++ b/HubPass/backend-node/src/services/seats.js
+@@ -0,0 +1,41 @@
++'use strict';
++/** Ghế của khu học chung: 10 bàn (A–J), mỗi bàn 10 ghế. Ghế bận được suy ra từ các đơn còn hiệu lực. */
++const db = require('../db');
++const { BusinessError, ConflictError } = require('./common');
++const availability = () => require('./availability'); // nạp trễ để tránh vòng lặp require
++
++const TABLES = 'ABCDEFGHIJ'.split('');
++const ALL = TABLES.flatMap((t) => Array.from({ length: 10 }, (_, i) => `${t}${i + 1}`));
++const MAX_PER_BOOKING = 10;
++
++const of = (bookingId) => db.q('SELECT seat FROM booking_seats WHERE booking_id=?', [bookingId])
++  .map((r) => r.seat).sort((a, b) => ALL.indexOf(a) - ALL.indexOf(b));
++
++/** Tập ghế đã có người trong khung giờ. */
++const taken = (roomId, start, end, excludeId = null) => {
++  const set = new Set();
++  for (const b of availability().overlapping(roomId, start, end, 0, excludeId)) {
++    if (b.scope === 'WHOLE') ALL.forEach((s) => set.add(s));
++    else of(b.id).forEach((s) => set.add(s));
++  }
++  return set;
++};
++
++const ensureFree = (roomId, start, end, list, excludeId = null) => {
++  const busy = taken(roomId, start, end, excludeId), bad = list.filter((s) => busy.has(s));
++  if (bad.length) throw new ConflictError(`Ghế ${bad.join(', ')} đã có người trong khung giờ này.`);
++};
++
++/** Ghi ghế cho đơn (gọi trong db.tx). Không chọn ghế thì hệ thống tự xếp `count` ghế trống. */
++const assign = (bookingId, roomId, start, end, list, count) => {
++  let picks = [...new Set(list)];
++  if (picks.some((s) => !ALL.includes(s))) throw new BusinessError('Mã ghế không hợp lệ (A1 đến J10).');
++  if (picks.length) ensureFree(roomId, start, end, picks, bookingId);
++  else {
++    const busy = taken(roomId, start, end, bookingId);
++    picks = ALL.filter((s) => !busy.has(s)).slice(0, count);
++  }
++  picks.forEach((seat) => db.insert('booking_seats', { booking_id: bookingId, seat }));
++};
++
++module.exports = { TABLES, ALL, MAX_PER_BOOKING, of, taken, ensureFree, assign };
+diff --git a/HubPass/backend-node/src/services/settings.js b/HubPass/backend-node/src/services/settings.js
+index 43c48bc..39cb16e 100644
+--- a/HubPass/backend-node/src/services/settings.js
++++ b/HubPass/backend-node/src/services/settings.js
+@@ -22,7 +22,7 @@ const DEFAULTS = {
+   hold_minutes: ['10', 'Thời gian giữ chỗ chờ thanh toán (phút)', 'Giờ & đặt chỗ'],
+   max_pending_per_user: ['2', 'Số đơn chờ thanh toán tối đa mỗi khách', 'Giờ & đặt chỗ'],
+   whole_hall_min_notice_hours: ['24', 'Thuê nguyên phòng lớn: đặt trước tối thiểu (giờ)', 'Giờ & đặt chỗ'],
+-  hall_booking_quota: ['60', 'Phòng 100 chỗ: hạn mức ghế đặt theo giờ', 'Phòng 100 chỗ'],
++  hall_booking_quota: ['100', 'Phòng 100 chỗ: hạn mức ghế đặt theo giờ', 'Phòng 100 chỗ'],
+   hall_combo_quota: ['40', 'Phòng 100 chỗ: hạn mức combo/vãng lai mỗi ngày', 'Phòng 100 chỗ'],
+   cancel_full_hours: ['24', 'Hủy trước ≥ X giờ: hoàn 100%', 'Hủy & hoàn tiền'],
+   cancel_half_hours: ['2', 'Hủy trước ≥ X giờ (và < mốc trên): hoàn một phần', 'Hủy & hoàn tiền'],
+diff --git a/HubPass/backend-node/src/templates.js b/HubPass/backend-node/src/templates.js
+index a2bac22..6aa583e 100644
+--- a/HubPass/backend-node/src/templates.js
++++ b/HubPass/backend-node/src/templates.js
+@@ -181,6 +181,7 @@ function render(name, vars = {}) {
+     unread: u ? db.val('SELECT COUNT(*) FROM notifications WHERE user_id=? AND read_at IS NULL', [u.id], 0) : 0,
+     biz: Object.fromEntries(BIZ.map((k) => [k, settings.get(k)])),
+     dev_mode: config.DEV_SIMULATOR,
++    seat_codes: (id) => require('./services/seats').of(id).join(', '),
+     nav_types: db.q('SELECT id, name FROM room_types ORDER BY capacity'),
+     ...vars,
+   });
+diff --git a/HubPass/backend-node/test/seats.test.js b/HubPass/backend-node/test/seats.test.js
+new file mode 100644
+index 0000000..de5f15b
+--- /dev/null
++++ b/HubPass/backend-node/test/seats.test.js
+@@ -0,0 +1,31 @@
++'use strict';
++const test = require('node:test');
++const assert = require('node:assert');
++const h = require('./helper');
++const db = require('../src/db');
++const clock = require('../src/clock');
++const seats = require('../src/services/seats');
++const bookings = require('../src/services/bookings');
++
++test('đặt ghế: không trùng ghế, tự xếp ghế, chọn trên web', async () => {
++  const stop = await h.start();
++  try {
++    const hall = db.q1("SELECT r.* FROM rooms r JOIN room_types t ON t.id=r.type_id WHERE t.booking_mode='SEAT'");
++    const day = clock.localDateStr(clock.now().plus(2 * clock.DAY));
++    const c = await h.Client.as('khach');
++    const q = `room=${hall.id}&date=${day}&start=10:00&hours=1&scope=SEATS`;
++    const map = (await c.get(`/book?${q}`)).text;
++    assert.ok(map.includes('name="s_A1"') && map.includes('name="s_J10"'));
++    assert.ok((await c.get(`/book?${q}&s_A1=on&s_A2=on`)).text.includes('A1, A2'));
++    const res = await c.post('/book', { room: hall.id, date: day, start: '10:00', hours: 1, scope: 'SEATS', s_A1: '1', s_A2: '1' });
++    assert.strictEqual(res.status, 302);
++    const b = db.q1('SELECT * FROM bookings ORDER BY id DESC LIMIT 1');
++    assert.deepStrictEqual(seats.of(b.id), ['A1', 'A2']);
++    assert.strictEqual(b.seats, 2);
++
++    const s = require('../src/routes/helpers').parseRange(day, '10:00', '1')[0];
++    const make = (list, n = 1) => bookings.createHold(hall, s, s.plus(clock.HOUR), { scope: 'SEATS', seats: n, seatList: list, customerName: 'Thử' });
++    assert.throws(() => make(['A2']), /đã có người/);
++    assert.deepStrictEqual(seats.of(make([], 2).id), ['A3', 'A4']);
++  } finally { stop(); }
++});
+diff --git a/HubPass/hubpass/schema.sql b/HubPass/hubpass/schema.sql
+index 605f2e7..5ceeb75 100644
+--- a/HubPass/hubpass/schema.sql
++++ b/HubPass/hubpass/schema.sql
+@@ -71,6 +71,12 @@ CREATE TABLE IF NOT EXISTS room_images (
+   path TEXT NOT NULL
+ );
+ 
++CREATE TABLE IF NOT EXISTS booking_seats (
++  booking_id INTEGER NOT NULL REFERENCES bookings(id),
++  seat TEXT NOT NULL,
++  PRIMARY KEY (booking_id, seat)
++);
++
+ CREATE TABLE IF NOT EXISTS settings (
+   key TEXT PRIMARY KEY,
+   value TEXT NOT NULL,
+diff --git a/HubPass/hubpass/static/css/seats.css b/HubPass/hubpass/static/css/seats.css
+new file mode 100644
+index 0000000..b3ea334
+--- /dev/null
++++ b/HubPass/hubpass/static/css/seats.css
+@@ -0,0 +1,12 @@
++.hall-door { text-align: center; padding: .5rem; margin-bottom: 1rem; border: 1px dashed var(--line); border-radius: 10px; }
++.hall { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem 3.5rem; }
++.side { display: grid; grid-template-columns: repeat(5, 1fr); gap: .35rem; }
++.desk { margin: .35rem 0; padding: .45rem; text-align: center; font-weight: 600; font-size: .85rem; border-radius: 8px; background: #e7dccb; color: #3a2f20; }
++.seat { position: relative; cursor: pointer; }
++.seat input { position: absolute; opacity: 0; width: 1px; height: 1px; }
++.seat span, .seat-legend i { display: grid; place-items: center; height: 38px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: #111; font-size: .85rem; }
++.seat input:checked + span, .seat-legend i.on { background: var(--hl); border-color: var(--hl); font-weight: 700; }
++.seat input:disabled + span, .seat-legend i.off { background: #55504d; border-color: #55504d; color: #bbb; cursor: not-allowed; }
++.seat input:focus-visible + span { outline: 3px solid #1d4ed8; }
++.seat-legend i { display: inline-block; border-radius: 5px; width: 18px; height: 18px; vertical-align: -4px; margin: 0 .3rem 0 1rem; }
++@media (max-width: 760px) { .hall { grid-template-columns: 1fr; } }
+diff --git a/HubPass/hubpass/static/js/seat-map.js b/HubPass/hubpass/static/js/seat-map.js
+new file mode 100644
+index 0000000..661ec56
+--- /dev/null
++++ b/HubPass/hubpass/static/js/seat-map.js
+@@ -0,0 +1,12 @@
++/* Đếm ghế đang chọn và không cho chọn quá giới hạn. Server vẫn kiểm tra lại. */
++(function () {
++  var form = document.querySelector('[data-seat-form]');
++  if (!form) return;
++  var label = form.querySelector('[data-seat-count]'), max = +form.dataset.max;
++  form.addEventListener('change', function (e) {
++    var on = form.querySelectorAll('input[type=checkbox]:checked');
++    if (on.length > max) { e.target.checked = false; return; }
++    var codes = Array.prototype.map.call(on, function (i) { return i.name.slice(2); });
++    label.textContent = codes.length ? 'Đã chọn ' + codes.length + ' ghế: ' + codes.join(', ') : 'Chưa chọn ghế';
++  });
++})();
+diff --git a/HubPass/hubpass/templates/customer/book.html b/HubPass/hubpass/templates/customer/book.html
+index d865a3d..77b02c5 100644
+--- a/HubPass/hubpass/templates/customer/book.html
++++ b/HubPass/hubpass/templates/customer/book.html
+@@ -4,10 +4,10 @@
+ {% if err %}<div class="flash error">{{ err }} <a href="/rooms/{{ room.id }}">Chọn giờ khác</a></div>{% endif %}
+ {% if need_verify %}<div class="flash warn">Bạn cần xác minh email trước khi đặt. Vào <a href="/me">Tài khoản</a> để gửi lại email xác minh.</div>{% endif %}
+ <form method="post" action="/book" id="cart-box" data-room="{{ room.id }}" data-date="{{ src.get('date') }}" data-start="{{ src.get('start') }}" data-hours="{{ hours }}" data-people="{{ people }}" data-seats="{{ seats }}" data-scope="{{ scope if room.booking_mode == 'SEAT' else '' }}" data-fee="{{ fee }}">
+-{{ csrf() }}<input type="hidden" name="room" value="{{ room.id }}"><input type="hidden" name="date" value="{{ src.get('date') }}"><input type="hidden" name="start" value="{{ src.get('start') }}"><input type="hidden" name="hours" value="{{ hours }}"><input type="hidden" name="people" value="{{ people }}"><input type="hidden" name="seats" value="{{ seats }}">{% if room.booking_mode == 'SEAT' %}<input type="hidden" name="scope" value="{{ scope }}">{% endif %}
++{{ csrf() }}<input type="hidden" name="room" value="{{ room.id }}"><input type="hidden" name="date" value="{{ src.get('date') }}"><input type="hidden" name="start" value="{{ src.get('start') }}"><input type="hidden" name="hours" value="{{ hours }}"><input type="hidden" name="people" value="{{ people }}"><input type="hidden" name="seats" value="{{ seats }}">{% for s in picks %}<input type="hidden" name="s_{{ s }}" value="1">{% endfor %}{% if room.booking_mode == 'SEAT' %}<input type="hidden" name="scope" value="{{ scope }}">{% endif %}
+ <div class="split"><div class="stack">
+   <div class="panel"><h2>{{ room.name }}</h2><dl class="kv"><dt>Loại</dt><dd>{{ room.type_name }} · tầng {{ room.floor }}</dd><dt>Thời gian</dt><dd>{{ start|dlong }}, {{ start|tm }} – {{ end|tm }} ({{ ((end-start).total_seconds()/3600)|round(1)|string|replace('.0','') }} giờ)</dd>
+-  <dt>{{ 'Số ghế' if scope == 'SEATS' else 'Số người' }}</dt><dd>{{ people }}{{ ' (thuê nguyên phòng)' if scope == 'WHOLE' else '' }}</dd></dl></div>
++  <dt>{{ 'Số ghế' if scope == 'SEATS' else 'Số người' }}</dt><dd>{{ people }}{{ ' (thuê nguyên phòng)' if scope == 'WHOLE' else '' }}</dd>{% if picks|length %}<dt>Ghế</dt><dd>{{ picks|join(', ') }}</dd>{% endif %}</dl></div>
+   <div class="panel"><h2>Thêm đồ ăn, nước (tùy chọn)</h2><p class="small muted">Giao tới phòng lúc bắt đầu, phí phục vụ {{ fee|vnd }}/đơn. Thanh toán chung với đơn phòng.</p>
+   <div class="grid g2">{% for i in items %}{% if i.status == 'AVAILABLE' %}<div class="row between"><label for="q{{ i.id }}"><strong>{{ i.name }}</strong><br><span class="small muted">{{ i.price|vnd }}</span></label><input id="q{{ i.id }}" type="number" min="0" max="20" value="0" name="qty_{{ i.id }}" data-price="{{ i.price }}" style="width:84px" aria-label="Số lượng {{ i.name }}"></div>{% endif %}{% endfor %}</div></div>
+   <div class="panel"><h2>Ghi chú</h2><div class="field" style="margin:0"><label for="notes" class="sr-only">Ghi chú</label><textarea id="notes" name="notes" maxlength="300" placeholder="Ví dụ: cần bàn xếp chữ U, cần ổ cắm thêm…"></textarea></div></div>
+diff --git a/HubPass/hubpass/templates/customer/booking_detail.html b/HubPass/hubpass/templates/customer/booking_detail.html
+index 9e6cc9f..aa8e2f9 100644
+--- a/HubPass/hubpass/templates/customer/booking_detail.html
++++ b/HubPass/hubpass/templates/customer/booking_detail.html
+@@ -3,7 +3,7 @@
+ {% block content %}<div class="container"><div class="page-head"><div class="crumbs"><a href="/me/bookings">Đơn của tôi</a> / {{ b.code }}</div><h1>Đơn {{ b.code }}</h1><div class="row">{{ badge(b.status) }}{{ badge(b.payment_status) }}</div></div>
+ {% if pend %}<div class="flash warn row between"><span>Đơn đang chờ thanh toán{% if pend.expires_at %} (giữ chỗ đến {{ pend.expires_at|tm }}){% endif %}.</span><a class="btn btn-sm" href="/pay/{{ pend.code }}">Thanh toán ngay</a></div>{% endif %}
+ <div class="ticket"><div class="main"><div class="muted small">{{ d.room.type_name }} · Tầng {{ d.room.floor }}</div><div class="big">{{ d.room.name }}</div>
+-<dl class="kv mt-s"><dt>Ngày</dt><dd>{{ b.start_at|dlong }}</dd><dt>Giờ</dt><dd><strong>{{ b.start_at|tm }} – {{ b.end_at|tm }}</strong></dd><dt>{{ 'Số ghế' if b.scope == 'SEATS' else 'Số người' }}</dt><dd>{{ b.people }}</dd><dt>Khách</dt><dd>{{ b.customer_name }}</dd>{% if b.notes %}<dt>Ghi chú</dt><dd>{{ b.notes }}</dd>{% endif %}</dl>
++<dl class="kv mt-s"><dt>Ngày</dt><dd>{{ b.start_at|dlong }}</dd><dt>Giờ</dt><dd><strong>{{ b.start_at|tm }} – {{ b.end_at|tm }}</strong></dd><dt>{{ 'Số ghế' if b.scope == 'SEATS' else 'Số người' }}</dt><dd>{{ b.people }}</dd>{% if seat_codes(b.id) %}<dt>Ghế</dt><dd>{{ seat_codes(b.id) }}</dd>{% endif %}<dt>Khách</dt><dd>{{ b.customer_name }}</dd>{% if b.notes %}<dt>Ghi chú</dt><dd>{{ b.notes }}</dd>{% endif %}</dl>
+ <p class="small mt-s" style="margin-bottom:0"><a href="/floor?room={{ d.room.id }}">Xem sơ đồ đường đến phòng →</a><br><span class="muted">{{ d.room.route_hint }}</span></p></div>
+ <div class="stub">{% if qr_svg %}<div class="qr">{{ qr_svg }}</div><div class="small muted">Quét tại quầy hoặc cửa phòng</div><div class="codebox">{{ d.code.code }}</div><div class="small muted">Hiệu lực {{ d.code.valid_from|tm }}–{{ d.code.valid_until|tm }}</div>
+ {% else %}<div class="big" style="font-size:1.1rem">{{ 'Chưa có mã vào phòng' if b.status in ('PENDING_PAYMENT',) else 'Vé không còn hiệu lực' }}</div><p class="small muted">Mã QR chỉ được cấp sau khi thanh toán và chỉ có hiệu lực với đơn đang hoạt động.</p>{% endif %}</div></div>
+diff --git a/HubPass/hubpass/templates/customer/seats.html b/HubPass/hubpass/templates/customer/seats.html
+new file mode 100644
+index 0000000..f59d183
+--- /dev/null
++++ b/HubPass/hubpass/templates/customer/seats.html
+@@ -0,0 +1,18 @@
++{% extends "base.html" %}
++{% block title %}Chọn ghế{% endblock %}
++{% block content %}<link rel="stylesheet" href="{{ url_for('static', filename='css/seats.css') }}">
++<div class="container"><div class="page-head"><div class="crumbs"><a href="/rooms/{{ room.id }}">{{ room.name }}</a> / Chọn ghế</div><h1>Chọn ghế</h1>
++<p class="muted">{{ start|dlong }}, {{ start|tm }} – {{ end|tm }}. Chọn tối đa {{ max }} ghế.</p></div>
++{% if err %}<div class="flash error">{{ err }}</div>{% endif %}
++<form method="get" action="/book" class="panel" data-seat-form data-max="{{ max }}">
++{% for k in ['room','date','start','hours'] %}<input type="hidden" name="{{ k }}" value="{{ src.get(k) }}">{% endfor %}<input type="hidden" name="scope" value="SEATS"><input type="hidden" name="chosen" value="1">
++<div class="hall-door">Cửa vào · Quầy lễ tân</div>
++<div class="hall">{% for t in tables %}<div class="table-set">
++  <div class="side">{% for n in [1,2,3,4,5] %}{% set c = t + n %}<label class="seat"><input type="checkbox" name="s_{{ c }}" {{ 'disabled' if c in busy else '' }} aria-label="Ghế {{ c }}"><span>{{ n }}</span></label>{% endfor %}</div>
++  <div class="desk">Bàn {{ t }}</div>
++  <div class="side">{% for n in [6,7,8,9,10] %}{% set c = t + n %}<label class="seat"><input type="checkbox" name="s_{{ c }}" {{ 'disabled' if c in busy else '' }} aria-label="Ghế {{ c }}"><span>{{ n }}</span></label>{% endfor %}</div>
++</div>{% endfor %}</div>
++<p class="seat-legend small"><i></i> Trống <i class="on"></i> Đang chọn <i class="off"></i> Đã có người</p>
++<div class="row between"><strong data-seat-count aria-live="polite">Chưa chọn ghế</strong><button class="btn" type="submit">Tiếp tục</button></div>
++</form></div>{% endblock %}
++{% block scripts %}<script src="{{ url_for('static', filename='js/seat-map.js') }}"></script>{% endblock %}
+diff --git a/HubPass/hubpass/templates/staff/walkin.html b/HubPass/hubpass/templates/staff/walkin.html
+index 92f7772..d0cb2e3 100644
+--- a/HubPass/hubpass/templates/staff/walkin.html
++++ b/HubPass/hubpass/templates/staff/walkin.html
+@@ -9,6 +9,7 @@
+ <div class="field"><label for="hours">Thời lượng (giờ)</label><select id="hours" name="hours">{% for h in [1,2,3,4,6,8] %}<option value="{{ h }}" {{ 'selected' if f.get('hours')|string == h|string else '' }}>{{ h }}</option>{% endfor %}</select></div>
+ <div class="field"><label for="people">Số người / số ghế</label><input id="people" type="number" name="people" min="1" max="100" value="{{ f.get('people', 1) }}"></div>
+ <div class="field"><label for="scope">Phòng 100 chỗ: hình thức</label><select id="scope" name="scope"><option value="SEATS">Đặt ghế</option><option value="WHOLE">Thuê nguyên phòng</option></select></div>
++<div class="field"><label for="seat_codes">Mã ghế (ví dụ A1, A2). Bỏ trống để tự xếp</label><input id="seat_codes" name="seat_codes" value="{{ f.get('seat_codes','') }}"></div>
+ <div class="field"><label for="name">Tên khách</label><input id="name" name="name" value="{{ f.get('name','') }}" required></div><div class="field"><label for="phone">Số điện thoại</label><input id="phone" type="tel" name="phone" value="{{ f.get('phone','') }}"></div>
+ <div class="field"><label for="voucher">Mã giảm giá</label><input id="voucher" name="voucher" value="{{ f.get('voucher','') }}"></div>
+ <div class="field"><label for="method">Thanh toán</label><select id="method" name="method"><option value="cash">Tiền mặt</option><option value="qr">QR chuyển khoản</option></select></div></div>

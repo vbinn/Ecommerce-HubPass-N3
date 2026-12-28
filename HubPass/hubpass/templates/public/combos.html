@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% from "macros.html" import csrf, seatmap %}
+{% extends "base.html" %}{% from "macros.html" import csrf, seatmap, agree %}
 {% block title %}Combo chỗ ngồi{% endblock %}
 {% block content %}<div class="container"><div class="page-head"><h1>Combo chỗ ngồi kèm nước</h1><p class="muted">Một chỗ ở khu học chung kèm đồ uống, theo giờ hoặc cả ngày. Ngồi càng lâu càng tiết kiệm so với mua lẻ. Mỗi combo giữ sẵn một ghế nên luôn có chỗ.</p></div>
 <form method="get" class="row mb"><div class="field" style="margin:0"><label for="d">Ngày sử dụng</label><input id="d" type="date" name="date" value="{{ day }}" min="{{ today }}" max="{{ max_date }}" data-autosubmit></div>
@@ -8,7 +8,7 @@
 <p class="price">{{ c.price|vnd }}{% if c.list_price > c.price %} <small><s>{{ c.list_price|vnd }}</s></small> <span class="badge b-hl">Tiết kiệm {{ (c.list_price - c.price)|vnd }}</span>{% endif %}</p>
 {% if me and me.role == 'CUSTOMER' %}<form method="post" action="/combos/buy">{{ csrf() }}<input type="hidden" name="combo" value="{{ c.id }}"><input type="hidden" name="date" value="{{ day }}"><input type="hidden" name="seat">
 <p class="small">Ghế: <strong data-seat-label>hệ thống tự xếp</strong>{% if hall.room and not status.closed and not status.whole %} · <a href="#chon-ghe">Chọn trên sơ đồ</a>{% endif %}</p><div class="field"><label for="v{{ c.id }}">Mã giảm giá (nếu có)</label><input id="v{{ c.id }}" name="voucher" placeholder="Ví dụ COMBO5K"></div>
-<button class="btn btn-hl btn-block" type="submit" {{ 'disabled' if status.left <= 0 else '' }}>{{ 'Hết chỗ' if status.left <= 0 else 'Mua cho ngày ' ~ day|dmy }}</button></form>
+{{ agree() }}<button class="btn btn-hl btn-block" type="submit" {{ 'disabled' if status.left <= 0 else '' }}>{{ 'Hết chỗ' if status.left <= 0 else 'Mua cho ngày ' ~ day|dmy }}</button></form>
 {% elif me %}<p class="muted small">Chỉ tài khoản khách hàng mua online. Nhân viên bán tại quầy.</p>{% else %}<a class="btn btn-block" href="/login?next=/combos">Đăng nhập để mua</a>{% endif %}</div>{% endfor %}</div>
 <p class="muted small mt">Giá gạch ngang là giá tham khảo khi đặt ghế theo giờ và gọi món riêng; combo cả ngày so với đặt ghế 8 giờ.</p>
 <p class="muted small">Khu học chung đang có {{ hall.seats_in_use + hall.combos_in_use }}/{{ hall.capacity }} người. Combo không hoàn tiền sau khi đã check-in; hủy trước ngày dùng theo <a href="/p/refund-policy">chính sách hoàn tiền</a>.</p></div>{% endblock %}

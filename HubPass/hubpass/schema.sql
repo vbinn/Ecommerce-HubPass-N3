@@ -60,8 +60,15 @@ CREATE TABLE IF NOT EXISTS rooms (
   description TEXT,
   amenities TEXT,
   route_hint TEXT,
+  image TEXT,
   map_x INTEGER DEFAULT 0, map_y INTEGER DEFAULT 0, map_w INTEGER DEFAULT 60, map_h INTEGER DEFAULT 60,
   created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS room_images (
+  id INTEGER PRIMARY KEY,
+  room_id INTEGER NOT NULL REFERENCES rooms(id),
+  path TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS settings (

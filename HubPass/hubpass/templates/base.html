@@ -19,7 +19,10 @@
     <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">H</span>HubPass</a>
     <button class="btn btn-ghost btn-sm menu-btn" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
     <nav class="nav" id="nav" aria-label="Điều hướng chính">
-      <a href="/rooms" {% if request.path.startswith('/rooms') %}aria-current="page"{% endif %}>Phòng</a>
+      <div class="nav-drop">
+        <a href="/rooms" {% if request.path.startswith('/rooms') %}aria-current="page"{% endif %}>Phòng ▾</a>
+        <div class="drop">{% for t in nav_types %}<a href="/rooms?type={{ t.id }}">{{ t.name }}</a>{% endfor %}</div>
+      </div>
       <a href="/combos" {% if request.path.startswith('/combos') %}aria-current="page"{% endif %}>Combo</a>
       <a href="/menu" {% if request.path == '/menu' %}aria-current="page"{% endif %}>Đồ ăn &amp; nước</a>
       <a href="/floor" {% if request.path == '/floor' %}aria-current="page"{% endif %}>Sơ đồ</a>
@@ -39,13 +42,7 @@
 </header>
 {% set shell = me and me.role == 'ADMIN' and (request.path == '/admin' or request.path == '/staff' or request.path.startswith('/admin/') or request.path.startswith('/staff/')) %}
 {% if shell %}{% from "admin/_sidebar.html" import sidebar %}<div class="shell">{{ sidebar(request.path) }}<div class="shell-main">
-{% elif me and me.role in ('RECEPTION','FNB_STAFF') %}
-<div class="role-bar"><div class="container" aria-label="Công cụ nhân viên">
-  <strong>{{ {'RECEPTION':'Lễ tân','FNB_STAFF':'Đồ ăn & nước'}[me.role] }}</strong>
-  {% if me.role == 'RECEPTION' %}<a href="/staff" {% if request.path == '/staff' %}aria-current="page"{% endif %}>Lễ tân</a><a href="/staff/walkin">Khách vãng lai</a><a href="/staff/board">Bảng phòng</a><a href="/staff/combos">Combo hôm nay</a>{% endif %}
-  <a href="/staff/fnb">Hàng đợi F&amp;B</a><a href="/staff/pos">Bán tại quầy</a><a href="/staff/shift">Ca làm việc</a>
-  {% if me.role == 'RECEPTION' %}<a href="/staff/door">Cửa IoT (mô phỏng)</a>{% endif %}
-</div></div>
+{% elif me and me.role in ('RECEPTION','FNB_STAFF') and (request.path.startswith('/staff') or request.path.startswith('/admin')) %}{% include "_sidebar.html" %}
 {% endif %}
 <div class="container flashes" aria-live="polite">
   {% for cat, msg in get_flashed_messages(with_categories=true) %}
