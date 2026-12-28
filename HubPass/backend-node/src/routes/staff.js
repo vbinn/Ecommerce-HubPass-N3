@@ -57,6 +57,7 @@ function booking(c) {
   const b = getBooking(c), d = bookings.detail(b), [pct, refund] = bookings.refundPreview(b), [fee, over] = b.status === 'IN_USE' ? access.overtimeFee(b) : [0, 0];
   const grace = settings.getInt('noshow_grace_minutes'), now = clock.now();
   return render('staff/booking.html', { b, d, pct, refund, fee, over, pend: d.payments.find((p) => ['PENDING', 'UNDERPAID'].includes(p.status)) ?? null,
+    reissue_reasons: access.bookingReissueReasons,
     step: settings.getInt('slot_minutes'), now, grace, can_noshow: now >= clock.fromDb(b.start_at).plus(grace * clock.MIN), shift: shiftOf(c) });
 }
 
@@ -75,7 +76,9 @@ const BOOKING_ACTIONS = {
   },
   noshow(c, b) { bookings.markNoShow(b, c.user); flash('Đã đánh dấu vắng mặt.', 'success'); },
   reissue(c, b) {
-    const code = access.reissue('booking', b.id, c.user, cut(c.form.get('reason', 'Khách mất mã'), 100));
+    const code = access.reissue('booking', b.id, c.user, c.form.get('reason', ''), {
+      name: c.form.get('verify_name', ''), phone: c.form.get('verify_phone', '')
+    });
     flash(`Đã cấp mã mới: ${code}. Mã cũ đã bị thu hồi.`, 'success');
   },
   extend(c, b) {

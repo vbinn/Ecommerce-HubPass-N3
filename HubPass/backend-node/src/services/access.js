@@ -25,11 +25,21 @@ function insertCode(vals) {
   db.insert('access_codes', { code, status: 'ACTIVE', created_at: clock.nowDb(), ...vals });
   return code;
 }
+const MAX_BOOKING_EARLY_MINUTES = 10;
+
+// Mã cũ hoặc mã sau đổi lịch có thể mở sớm hơn giới hạn F16.
+function bookingValidFrom(startAt, storedFrom) {
+  const minutes = Math.min(settings.getInt('checkin_early_minutes'), MAX_BOOKING_EARLY_MINUTES);
+  const earliest = clock.toDb(startAt.minus(minutes * clock.MIN));
+  return storedFrom > earliest ? storedFrom : earliest;
+}
+
 function issue(kind, id, from, until) {
   exports.revokeFor(kind, id, 'Cấp mã mới');
   return insertCode({
     [kind === 'booking' ? 'booking_id' : 'combo_order_id']: id,
-    valid_from: clock.toDb(from.minus(settings.getInt('checkin_early_minutes') * clock.MIN)),
+    valid_from: kind === 'booking' ? bookingValidFrom(from)
+      : clock.toDb(from.minus(settings.getInt('checkin_early_minutes') * clock.MIN)),
     valid_until: clock.toDb(until.plus(settings.getInt('code_after_end_minutes') * clock.MIN)),
   });
 }
@@ -39,15 +49,66 @@ exports.issueForCombo = (c) => issue('combo', c.id, clock.parseLocal(c.use_date,
 const col = (kind) => (kind === 'booking' ? 'booking_id' : 'combo_order_id');
 exports.revokeFor = (kind, id, reason) => db.x(
   `UPDATE access_codes SET status='REVOKED', revoked_at=?, revoke_reason=? WHERE ${col(kind)}=? AND status='ACTIVE'`, [clock.nowDb(), reason, id]);
-exports.activeCode = (kind, id) => db.q1(`SELECT * FROM access_codes WHERE ${col(kind)}=? AND status='ACTIVE' ORDER BY id DESC LIMIT 1`, [id]);
+exports.activeCode = (kind, id) => {
+  const ac = db.q1(`SELECT * FROM access_codes WHERE ${col(kind)}=? AND status='ACTIVE' ORDER BY id DESC LIMIT 1`, [id]);
+  if (ac && kind === 'booking') {
+    const startAt = db.val('SELECT start_at FROM bookings WHERE id=?', [id]);
+    ac.valid_from = bookingValidFrom(clock.fromDb(startAt), ac.valid_from);
+  }
+  return ac;
+};
 
-exports.reissue = (kind, id, staff, reason = 'Khách mất mã') => {
-  const row = db.q1(`SELECT * FROM ${kind === 'booking' ? 'bookings' : 'combo_orders'} WHERE id=?`, [id]);
-  if (!row || !['CONFIRMED', 'IN_USE'].includes(row.status)) throw new BusinessError('Chỉ cấp lại mã cho đơn đã thanh toán và còn hiệu lực.');
-  const code = kind === 'booking' ? exports.issueForBooking(row) : exports.issueForCombo(row);
+// Chỉ ghi lý do định sẵn vào nhật ký, không ghi dữ liệu khách nhập.
+exports.bookingReissueReasons = Object.freeze(['Khách mất mã', 'Khách mất vé tại quầy', 'Khách báo lộ mã', 'Lý do khác']);
+
+function normalizedName(value) {
+  return String(value ?? '').normalize('NFC').trim().replace(/\s+/gu, ' ').toLocaleLowerCase('vi');
+}
+
+function normalizedPhone(value) {
+  const phone = String(value ?? '').replace(/[\s().-]/gu, '').replace(/^\+84/, '0');
+  return /^\+?\d{9,14}$/.test(phone) ? phone : '';
+}
+
+function verifyBookingCustomer(b, identity) {
+  const name = normalizedName(identity?.name);
+  const phone = normalizedPhone(identity?.phone);
+  if (!name || !phone) throw new BusinessError('Vui lòng nhập đủ họ tên và số điện thoại hợp lệ.');
+  const customer = b.channel === 'WALK_IN'
+    ? { full_name: b.customer_name, phone: b.customer_phone }
+    : db.q1('SELECT full_name, phone FROM users WHERE id=?', [b.user_id]);
+  if (!customer || name !== normalizedName(customer.full_name) || phone !== normalizedPhone(customer.phone)) {
+    throw new BusinessError('Không thể xác minh thông tin khách hàng. Mã cũ được giữ nguyên.');
+  }
+}
+
+function recordReissue(kind, id, staff, reason, code) {
   audit.log('access.reissue', kind, id, { reason, actor: staff });
   log({ [kind === 'booking' ? 'bid' : 'cid']: id, action: 'REISSUE', reason, staff });
   return code;
+}
+
+exports.reissue = (kind, id, staff, reason = 'Khách mất mã', identity) => {
+  const invalid = 'Chỉ cấp lại mã cho đơn đã thanh toán và còn hiệu lực.';
+  if (kind === 'combo') {
+    const combo = db.q1('SELECT * FROM combo_orders WHERE id=?', [id]);
+    if (!combo || !['CONFIRMED', 'IN_USE'].includes(combo.status)) throw new BusinessError(invalid);
+    return recordReissue(kind, id, staff, reason, exports.issueForCombo(combo));
+  }
+  return db.tx(() => {
+    const b = db.q1('SELECT * FROM bookings WHERE id=?', [id]);
+    if (!b || !['CONFIRMED', 'IN_USE'].includes(b.status) || b.payment_status !== 'PAID') {
+      throw new BusinessError(invalid);
+    }
+    verifyBookingCustomer(b, identity);
+    if (!exports.bookingReissueReasons.includes(reason)) throw new BusinessError('Vui lòng chọn lý do cấp lại mã.');
+    // Giữ cửa sổ hiệu lực của mã hiện tại, kể cả giới hạn 10 phút cho mã cũ.
+    const current = exports.activeCode('booking', id);
+    if (!current || clock.nowDb() > current.valid_until) throw new BusinessError(invalid);
+    exports.revokeFor('booking', id, 'Cấp mã mới');
+    const code = insertCode({ booking_id: id, valid_from: current.valid_from, valid_until: current.valid_until });
+    return recordReissue('booking', id, staff, reason, code);
+  });
 };
 
 // ---------- nhật ký ----------
@@ -83,8 +144,8 @@ exports.checkIn = (raw, staff = null, device = null, people = null) => {
   const denied = db.val("SELECT COUNT(*) FROM checkin_logs WHERE access_code_id=? AND result='DENIED' AND at>?", [ac.id, clock.toDb(now.minus(10 * clock.MIN))], 0);
   if (denied >= 5) deny('Mã bị tạm khóa do quét sai nhiều lần. Vui lòng liên hệ lễ tân.');
   if (ac.status !== 'ACTIVE') deny('Mã đã bị thu hồi hoặc không còn hiệu lực.');
-  const windowCheck = () => {
-    if (clock.toDb(now) < ac.valid_from) deny(`Chưa đến giờ. Check-in mở từ ${clock.fmtTime(ac.valid_from)}.`);
+  const windowCheck = (validFrom = ac.valid_from) => {
+    if (clock.toDb(now) < validFrom) deny(`Chưa đến giờ. Check-in mở từ ${clock.fmtTime(validFrom)}.`);
     if (clock.toDb(now) > ac.valid_until) deny('Mã đã hết hiệu lực (quá giờ sử dụng).');
   };
   const c = { ac, now, staff, device, people, deny, windowCheck };
@@ -102,7 +163,7 @@ function checkInBooking({ ac, now, staff, device, people, deny, windowCheck }) {
   const room = db.q1('SELECT * FROM rooms WHERE id=?', [b.room_id]);
   if (room.status !== 'ACTIVE') deny('Phòng đang bảo trì, vui lòng gặp lễ tân để đổi phòng.');
   if (device && device.room_id !== b.room_id) deny('Mã này không dành cho phòng này.');
-  windowCheck();
+  windowCheck(bookingValidFrom(clock.fromDb(b.start_at), ac.valid_from));
   const n = people || b.people;
   if (b.scope === 'SEATS') {
     if (n < 1 || n > b.seats) deny(`Số người phải từ 1 đến ${b.seats} (số ghế đã đặt).`);
@@ -187,7 +248,8 @@ exports.iotOpen = (device, raw) => {
   const code = normalize(raw), ac = code ? db.q1('SELECT * FROM access_codes WHERE code=?', [code]) : null;
   if (ac?.booking_id) {
     const b = db.q1('SELECT * FROM bookings WHERE id=?', [ac.booking_id]), now = clock.nowDb();
-    if (b?.status === 'IN_USE' && b.room_id === device.room_id && ac.status === 'ACTIVE' && ac.valid_from <= now && now <= ac.valid_until) {
+    if (b?.status === 'IN_USE' && b.room_id === device.room_id && ac.status === 'ACTIVE'
+        && bookingValidFrom(clock.fromDb(b.start_at), ac.valid_from) <= now && now <= ac.valid_until) {
       log({ ac, bid: b.id, action: 'DOOR_OPEN', reason: 'Mở cửa (đã check-in)', device });
       opened();
       return { ok: true, message: 'Cửa đã mở', booking: b.code };
