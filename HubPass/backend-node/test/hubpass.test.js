@@ -50,8 +50,8 @@ describe('SePay Payment Gateway Sandbox', () => {
     config.SEPAY_SECRET_KEY = '';
     assert.doesNotMatch((await c.get(url)).text, /pay-sandbox/);
   });
+  const qr = html => new URL(html.match(/id="co-qr" src="([^"]+)"/)[1].replaceAll('&amp;', '&'));
   it('VietQR và Checkout dùng chung hạn, mã và số dư sau chuyển thiếu', async () => {
-    const qr = html => new URL(html.match(/id="co-qr" src="([^"]+)"/)[1].replaceAll('&amp;', '&'));
     const first = await c.get(url);
     assert.match(first.headers.get('cache-control'), /no-store/);
     assert.match(first.text, /value="vietqr" checked/);
@@ -79,6 +79,45 @@ describe('SePay Payment Gateway Sandbox', () => {
       assert.doesNotMatch(unavailable.text.split('<main id="main">')[1].split('</main>')[0], /id="co-qr"|pay-sandbox|<svg/);
     } finally { config.SEPAY_ACCOUNT = account; }
   });
+  for (const va of ['SBSEPAYTESTVA', '']) {
+    it(va ? 'VietQR dùng VA, webhook kiểm tra hai tài khoản và đọc mã từ content'
+      : 'VietQR dùng tài khoản gốc, webhook không cần subAccount khi không có VA', async (t) => {
+      const previous = config.SEPAY_VA;
+      t.after(() => { config.SEPAY_VA = previous; });
+      config.SEPAY_VA = va;
+      const image = qr((await c.get(url)).text);
+      assert.equal(image.searchParams.get('acc'), va || config.SEPAY_ACCOUNT);
+      assert.equal(image.searchParams.get('des'), p.code);
+      assert.equal(image.searchParams.get('amount'), String(p.amount));
+
+      const data = { id: va ? 306 : 307, transferType: 'in', transferAmount: p.amount,
+        accountNumber: config.SEPAY_ACCOUNT, code: va ? '' : p.code };
+      const order = () => db.q1('SELECT status, payment_status FROM bookings WHERE id=?', [p.ref_id]);
+      const transactions = () => db.q('SELECT payment_id, amount FROM bank_transactions WHERE gateway_txn_id=?', [String(data.id)]);
+      if (va) {
+        Object.assign(data, { subAccount: va, content: 'Thanh toan ' + p.code });
+        for (const invalid of [{ accountNumber: 'wrong' }, { subAccount: 'wrong' }, { subAccount: undefined }]) {
+          const rejected = await c.webhook({ ...data, ...invalid });
+          assert.equal(rejected.status, 400);
+          assert.equal(rejected.json().message, 'Sai tài khoản nhận');
+          assert.deepEqual(read(), p);
+          assert.equal(order().status, 'PENDING_PAYMENT');
+          assert.equal(transactions().length, 0);
+        }
+      }
+      for (const result of ['PAID', 'DUPLICATE']) {
+        const response = await c.webhook(data);
+        assert.equal(response.status, 200);
+        assert.deepEqual(response.json(), { success: true, result });
+        const payment = read(), booking = order();
+        assert.equal(payment.status, 'PAID');
+        assert.equal(payment.paid_amount, p.amount);
+        assert.equal(booking.status, 'CONFIRMED');
+        assert.equal(booking.payment_status, 'PAID');
+        assert.deepEqual(transactions().map(row => [row.payment_id, row.amount]), [[p.id, p.amount]]);
+      }
+    });
+  }
   it('webhook đến sau hạn trước tác vụ nền không cấp vé, không cho thanh toán lại', async () => {
     goTo(clock.fromDb(p.expires_at) + 1000);
     assert.doesNotMatch((await c.get(url)).text, /id="co-qr"|pay-sandbox|\/simulate/);
