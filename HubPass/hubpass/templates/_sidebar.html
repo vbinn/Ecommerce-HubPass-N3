@@ -1,0 +1,14 @@
+{% macro group(title, links) %}{% set open = false %}{% for l in links %}{% if request.path == l[0] or (l[0] != '/staff' and l[0] != '/admin' and request.path.startswith(l[0] + '/')) %}{% set open = true %}{% endif %}{% endfor %}
+<details {{ 'open' if open else '' }}><summary>{{ title }}</summary>{% for l in links %}<a href="{{ l[0] }}" {% if request.path == l[0] %}aria-current="page"{% endif %}>{{ l[1] }}</a>{% endfor %}</details>{% endmacro %}
+<nav class="role-bar" aria-label="Công cụ nhân viên"><div class="container">
+  <strong>{{ {'ADMIN':'Quản trị','RECEPTION':'Lễ tân','FNB_STAFF':'Đồ ăn & nước'}[me.role] }}</strong>
+  {% if me.role == 'ADMIN' %}{{ group('Tổng quan', [['/admin','Dashboard'], ['/admin/reports','Báo cáo']]) }}{% endif %}
+  {% if me.role in ('RECEPTION','ADMIN') %}{{ group('Lễ tân', [['/staff','Bàn lễ tân'], ['/staff/walkin','Khách vãng lai'], ['/staff/board','Bảng phòng'], ['/staff/combos','Combo hôm nay'], ['/staff/door','Cửa IoT (mô phỏng)']]) }}{% endif %}
+  {{ group('Quầy đồ ăn & nước', [['/staff/fnb','Hàng đợi F&B'], ['/staff/pos','Bán tại quầy'], ['/staff/shift','Ca làm việc']]) }}
+  {% if me.role == 'ADMIN' %}
+  {{ group('Phòng & giá', [['/admin/rooms','Phòng'], ['/admin/room_types','Loại phòng & đơn giá'], ['/admin/pricing_rules','Giá theo khung giờ'], ['/admin/closed_dates','Ngày đóng cửa']]) }}
+  {{ group('Đơn & tiền', [['/admin/bookings','Đơn đặt'], ['/admin/payments','Thanh toán'], ['/admin/reconciliation','Đối soát'], ['/admin/refunds','Hoàn tiền']]) }}
+  {{ group('Bán hàng', [['/admin/combos','Combo'], ['/admin/promotions','Khuyến mãi'], ['/admin/vouchers','Voucher'], ['/admin/fnb_items','Thực đơn'], ['/admin/membership_tiers','Hạng thành viên']]) }}
+  {{ group('Hệ thống', [['/admin/users','Người dùng'], ['/admin/reviews','Đánh giá'], ['/admin/audit','Nhật ký'], ['/admin/settings','Cấu hình']]) }}
+  {% endif %}
+</div></nav>
