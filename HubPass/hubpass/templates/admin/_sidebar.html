@@ -1,0 +1,49 @@
+{# Thanh chức năng của admin. Icon là SVG nội tuyến 24x24, vẽ bằng nét (CSP không cho tải script/thư viện ngoài). #}
+{% set ICONS = {
+ 'home': '<rect x="3" y="3" width="8" height="10" rx="1.5"/><rect x="13" y="3" width="8" height="6" rx="1.5"/><rect x="3" y="15" width="8" height="6" rx="1.5"/><rect x="13" y="11" width="8" height="10" rx="1.5"/>',
+ 'chart': '<path d="M4 20h16M7 16v-5M12 16V5M17 16V9"/>',
+ 'desk': '<path d="M3 19h18M5 19a7 7 0 0 1 14 0M12 12V9M10 9h4"/>',
+ 'walk': '<circle cx="10" cy="7" r="4"/><path d="M3 21a7 7 0 0 1 12-5M18 14v6M15 17h6"/>',
+ 'board': '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11M13 13h5M13 16h3"/>',
+ 'ticket': '<path d="M3 9V6h18v3a3 3 0 0 0 0 6v3H3v-3a3 3 0 0 0 0-6zM14 6v2M14 11v2M14 16v2"/>',
+ 'cup': '<path d="M4 9h13v5a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6zM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M13 3v3"/>',
+ 'cart': '<circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/><path d="M2 4h3l2.5 11.5h10.5L20 8H6"/>',
+ 'clock': '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+ 'door': '<path d="M3 21h18M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M14 12v1"/>',
+ 'calendar': '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8.5 15.5l2.5 2 4.5-4"/>',
+ 'list': '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9zM9 11h6M9 15h4"/>',
+ 'users': '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>',
+ 'medal': '<circle cx="12" cy="9" r="6"/><path d="M8.5 14L7 21l5-2.5L17 21l-1.5-7"/>',
+ 'star': '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/>',
+ 'room': '<path d="M4 21V9l8-6 8 6v12zM10 21v-7h4v7"/>',
+ 'tag': '<path d="M3 3h9l9 9-9 9-9-9z"/><circle cx="8" cy="8" r="1.3"/>',
+ 'percent': '<path d="M19 5L5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>',
+ 'closed': '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9.5 13.5l5 5M14.5 13.5l-5 5"/>',
+ 'combo': '<path d="M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5"/>',
+ 'menu': '<path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21v-7M17 14c-2 0-3-2-3-5.5S15.5 3 17 3z"/>',
+ 'promo': '<path d="M3 10v4h4l9 5V5l-9 5zM19.5 9.5a4 4 0 0 1 0 5M7 14l1.5 6"/>',
+ 'gift': '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13M12 8C9 8 7 7 7 5.2S10.5 3 12 8c1.5-5 5-4.6 5-2.8S15 8 12 8z"/>',
+ 'card': '<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6 15h4"/>',
+ 'match': '<path d="M4 8h14l-4-4M20 16H6l4 4"/>',
+ 'refund': '<path d="M4 5v6h6M4.5 11a8 8 0 1 1-.3 4"/>',
+ 'gear': '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/>',
+ 'log': '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9.5 13h6M9.5 17h6"/>',
+ 'mail': '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 7l8.5 6 8.5-6"/>',
+ 'backup': '<path d="M12 3v11M8 10.5l4 4 4-4M4 16v4h16v-4"/>'
+} %}
+{% set GROUPS = [
+ ('Tổng quan', [('/admin','Dashboard','home'),('/admin/reports','Báo cáo','chart')]),
+ ('Vận hành', [('/staff','Lễ tân','desk'),('/staff/walkin','Khách vãng lai','walk'),('/staff/board','Bảng phòng','board'),('/staff/combos','Combo hôm nay','ticket'),('/staff/fnb','Hàng đợi F&B','cup'),('/staff/pos','Bán tại quầy','cart'),('/staff/shift','Ca làm việc','clock'),('/staff/door','Cửa IoT (mô phỏng)','door')]),
+ ('Đơn & khách', [('/admin/bookings','Đơn phòng','calendar'),('/admin/combo-orders','Đơn combo','list'),('/admin/users','Người dùng','users'),('/admin/membership_tiers','Hạng thành viên','medal'),('/admin/reviews','Đánh giá','star')]),
+ ('Phòng & sản phẩm', [('/admin/rooms','Phòng','room'),('/admin/room_types','Loại phòng & giá','tag'),('/admin/pricing_rules','Hệ số giá','percent'),('/admin/closed_dates','Ngày đóng cửa','closed'),('/admin/combos','Quản lý combo','combo'),('/admin/fnb_items','Thực đơn','menu'),('/admin/promotions','Khuyến mãi','promo'),('/admin/vouchers','Voucher','gift')]),
+ ('Tài chính', [('/admin/payments','Thanh toán','card'),('/admin/reconciliation','Đối soát','match'),('/admin/refunds','Hoàn tiền','refund')]),
+ ('Hệ thống', [('/admin/settings','Cấu hình','gear'),('/admin/audit','Nhật ký','log'),('/admin/outbox','Hộp thư email','mail'),('/admin/backup','Sao lưu CSDL','backup')])
+] %}
+{% macro sidebar(path) %}
+<div class="side-top"><button class="btn btn-ghost btn-sm" type="button" id="side-open" aria-expanded="false" aria-controls="side"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Chức năng quản trị</button></div>
+<div class="side-shade" id="side-shade" hidden></div>
+<aside class="side" id="side"><div class="side-head"><strong>Quản trị</strong><button type="button" id="side-close" aria-label="Đóng danh sách chức năng"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<nav aria-label="Chức năng quản trị">{% for title, items in GROUPS %}<details open data-group="{{ loop.index }}"><summary>{{ title }}</summary><ul>
+{% for u, l, i in items %}<li><a href="{{ u }}"{% if path == u or (u not in ('/admin', '/staff') and path.startswith(u + '/')) or (u == '/staff' and path.startswith('/staff/booking/')) %} aria-current="page"{% endif %}><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">{{ ICONS[i]|safe }}</svg>{{ l }}</a></li>
+{% endfor %}</ul></details>{% endfor %}</nav></aside>
+{% endmacro %}

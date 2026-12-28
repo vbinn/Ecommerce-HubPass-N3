@@ -14,7 +14,7 @@ Quy định của GV yêu cầu giải thích ít nhất 3 luồng **Product, Ca
 2. `POST /book` → `bookings.createHold()` trong **một transaction `BEGIN IMMEDIATE`**:
    - `jobs.expirePending()` dọn đơn quá hạn →
    - `availability.validateWindow()` (giờ mở cửa, bước 30 phút, tối thiểu/tối đa, đặt trước) →
-   - `availability.checkAvailable()` (chống trùng lịch, tính cả đơn đang giữ chỗ + đệm 10 phút; phòng 100 chỗ dùng hạn mức ghế) →
+   - `availability.checkAvailable()` (chống trùng lịch, tính cả đơn đang giữ chỗ + đệm 10 phút; phòng 100 chỗ trừ cả ghế combo đang giữ) →
    - `pricing.quote()` + `vouchers.validate()` (6 điều kiện) →
    - `INSERT bookings (PENDING_PAYMENT, expires_at = bây giờ + 10 phút)`, `voucher_usages RESERVED`, `fnb_orders` kèm theo, `payments (PENDING)`.
 3. Hai người đặt cùng lúc: SQLite khóa ghi, người thứ hai thấy đơn của người thứ nhất và nhận `ConflictError` (xem test “hai khách cùng đặt một giờ” trong `backend-node/test/hubpass.test.js`).

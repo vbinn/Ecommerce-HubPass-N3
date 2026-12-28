@@ -51,6 +51,10 @@ exports.overlapping = overlapping;
 exports.combosSold = (day) => db.val("SELECT COUNT(*) FROM combo_orders WHERE use_date=? AND (status IN ('CONFIRMED','IN_USE','COMPLETED') "
   + "OR (status='PENDING_PAYMENT' AND expires_at > ?))", [day, clock.nowDb()], 0);
 
+/** Số ghế combo đang giữ trong ngày (combo giữ ghế cả ngày; đã check-out thì nhả ghế). */
+const combosHeld = (day) => db.val("SELECT COUNT(*) FROM combo_orders WHERE use_date=? AND (status IN ('CONFIRMED','IN_USE') "
+  + "OR (status='PENDING_PAYMENT' AND expires_at > ?))", [day, clock.nowDb()], 0);
+
 const seatsAt = (rows, ts, te) => rows.reduce((n, r) => n + (r.scope === 'SEATS' && r.start_at < te && r.eff_end > ts ? r.seats : 0), 0);
 
 /** Số ghế đặt theo giờ lớn nhất tại mọi thời điểm trong [start, end). */
@@ -70,12 +74,8 @@ exports.checkAvailable = (room, start, end, scope = 'ROOM', seats = 0, excludeId
     if (scope === 'SEATS') {
       if (seats < 1 || seats > room.capacity) throw new BusinessError(`Số ghế phải từ 1 đến ${room.capacity}.`);
       if (exports.wholeHallExists(room.id, start, end, excludeId)) throw new ConflictError('Khung giờ này phòng đã được thuê nguyên phòng.');
-      // Đổi giờ, gia hạn: các ghế đã chọn của chính đơn này phải còn trống
-      if (excludeId) { const s = require('./seats'); s.ensureFree(room.id, start, end, s.of(excludeId), excludeId); }
-      const quota = settings.getInt('hall_booking_quota');
-      if (exports.hallSeatsPeak(room.id, start, end, excludeId) + seats > quota) {
-        throw new ConflictError(`Không đủ chỗ: hạn mức đặt theo giờ là ${quota} ghế và đã gần đầy trong khung giờ này.`);
-      }
+      const left = exports.hallSeatsLeft(room, start, end, excludeId);
+      if (seats > left) throw new ConflictError(left ? `Không đủ chỗ: khung giờ này chỉ còn ${left} ghế trống.` : 'Khung giờ này đã kín chỗ.');
     } else if (scope === 'WHOLE') {
       const h = settings.getInt('whole_hall_min_notice_hours');
       if (start < clock.now().plus(h * clock.HOUR)) throw new BusinessError(`Thuê nguyên phòng cần đặt trước ít nhất ${h} giờ.`);
@@ -96,8 +96,9 @@ exports.isAvailable = (room, start, end, scope = 'ROOM', seats = 0) => {
 };
 exports.isAvailableForBoard = (room, start, end) => !overlapping(room.id, start, end, settings.getInt('buffer_minutes')).length;
 
-const hallSeatsLeft = (room, start, end) => (exports.wholeHallExists(room.id, start, end) ? 0
-  : Math.max(0, settings.getInt('hall_booking_quota') - exports.hallSeatsPeak(room.id, start, end)));
+/** Đặt theo giờ và combo dùng chung toàn bộ sức chứa của phòng. */
+const hallSeatsLeft = exports.hallSeatsLeft = (room, start, end, excludeId = null) => (exports.wholeHallExists(room.id, start, end, excludeId) ? 0
+  : Math.max(0, room.capacity - combosHeld(clock.localDateStr(start)) - exports.hallSeatsPeak(room.id, start, end, excludeId)));
 
 /** Các slot trong ngày: [{start, end, state, left}], state: free|busy|past|closed. */
 exports.timeline = (room, day) => {
@@ -105,7 +106,7 @@ exports.timeline = (room, day) => {
   if (!w) return [];
   const rt = db.q1('SELECT * FROM room_types WHERE id=?', [room.type_id]);
   const step = settings.getInt('slot_minutes') * clock.MIN, buf = settings.getInt('buffer_minutes') * clock.MIN;
-  const minStart = clock.now().plus(settings.getInt('min_notice_minutes') * clock.MIN), quota = settings.getInt('hall_booking_quota');
+  const minStart = clock.now().plus(settings.getInt('min_notice_minutes') * clock.MIN), pool = rt.booking_mode === 'SEAT' ? room.capacity - combosHeld(day) : 0;
   const rows = overlapping(room.id, w[0], w[1], 0), out = [];
   for (let t = w[0]; t < w[1]; t = t.plus(step)) {
     const te = t.plus(step), item = { start: clock.toLocal(t).strftime('%H:%M'), end: clock.toLocal(te).strftime('%H:%M'), left: null };
@@ -114,7 +115,7 @@ exports.timeline = (room, day) => {
     else if (rt.booking_mode === 'SEAT') {
       const ts = clock.toDb(t), tes = clock.toDb(te);
       const whole = rows.some((r) => r.scope === 'WHOLE' && r.start_at < tes && r.eff_end > ts);
-      item.left = whole ? 0 : Math.max(0, quota - seatsAt(rows, ts, tes));
+      item.left = whole ? 0 : Math.max(0, pool - seatsAt(rows, ts, tes));
       item.state = item.left > 0 ? 'free' : 'busy';
     } else {
       const ts = clock.toDb(t.minus(buf)), tes = clock.toDb(te.plus(buf));
@@ -139,7 +140,7 @@ exports.dayBoard = (day) => {
       let n, total;
       if (rt.booking_mode === 'SEAT') {
         n = rooms.reduce((a, r) => a + hallSeatsLeft(r, s, e), 0);
-        total = settings.getInt('hall_booking_quota') * Math.max(1, rooms.length);
+        total = rooms.reduce((a, r) => a + r.capacity, 0);
       } else {
         n = rooms.filter((r) => exports.isAvailableForBoard(r, s, e)).length;
         total = rooms.length;

@@ -70,9 +70,13 @@ function fill() {
     ['HUBPASS20K', 'Giảm 20.000đ cho đơn từ 100.000đ', 'FIXED', 20000, 0, 100000, 500, 3, 'MEMBER', 'ALL', start, far, nowS],
     ['GOLD15', 'Hạng Gold giảm 15% (tối đa 100.000đ)', 'PERCENT', 15, 100000, 100000, 0, 5, 'GOLD', 'BOOKING', start, far, nowS],
     ['COMBO5K', 'Giảm 5.000đ cho combo', 'FIXED', 5000, 0, 0, 0, 5, 'ALL', 'COMBO', start, far, nowS]]);
-  rows('combos', ['name', 'description', 'price', 'drink_name'], [
-    ['Combo Ngày Tập Trung', '1 chỗ ngồi khu học chung cả ngày + 1 đồ uống tự chọn', 69000, 'Cà phê sữa / trà đào'],
-    ['Combo Ngày Thoải Mái', '1 chỗ cả ngày + đồ uống + 1 món ăn nhẹ', 99000, 'Đồ uống + bánh ngọt']]);
+  // list_price = ghế 15.000đ/giờ (combo cả ngày chỉ tính 8 giờ) + nước 29.000đ/ly + bánh 25.000đ nếu có. Ngồi càng lâu giảm càng nhiều.
+  rows('combos', ['name', 'description', 'price', 'drink_name', 'hours', 'drink_qty', 'list_price'], [
+    ['Combo Ngày Tập Trung', '1 chỗ ngồi khu học chung cả ngày + 1 đồ uống tự chọn', 69000, 'Cà phê sữa / trà đào', 0, 1, 149000],
+    ['Combo Ngày Thoải Mái', '1 chỗ cả ngày + đồ uống + 1 món ăn nhẹ', 99000, 'Đồ uống + bánh ngọt', 0, 1, 174000],
+    ['Combo Khởi Động 3 Giờ', '3 giờ ngồi khu học chung + 1 đồ uống tự chọn', 49000, 'Cà phê sữa / trà đào', 3, 1, 74000],
+    ['Combo Nửa Ngày 5 Giờ', '5 giờ ngồi khu học chung + 1 đồ uống tự chọn', 59000, 'Cà phê sữa / trà đào', 5, 1, 104000],
+    ['Combo Cả Ngày 2 Ly', '1 chỗ ngồi cả ngày + 2 đồ uống, nhận lúc nào cũng được trong ngày', 79000, 'Cà phê sữa / trà đào', 0, 2, 178000]]);
   rows('fnb_items', ['name', 'category', 'price', 'stock', 'status'], [
     ['Cà phê sữa đá', 'DRINK', 29000, null], ['Cà phê đen', 'DRINK', 25000, null], ['Trà đào cam sả', 'DRINK', 35000, null], ['Trà sữa', 'DRINK', 35000, null],
     ['Nước suối', 'DRINK', 12000, 200], ['Nước cam ép', 'DRINK', 39000, 30], ['Bánh mì trứng', 'FOOD', 29000, 40], ['Mì ly', 'FOOD', 22000, 60],

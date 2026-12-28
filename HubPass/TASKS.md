@@ -169,7 +169,7 @@ F33 → F20 → F30 → F23 → các P1 còn lại. **Không cắt P0.**
 ### Bình (F&B, combo, dashboard)
 - [ ] F41 Menu F&B, đơn tại quầy, đơn giao tới phòng/chỗ ngồi, hàng đợi cho nhân viên F&B
 - [ ] F47 Ca làm việc: mở/đóng ca, đối soát tiền mặt
-- [ ] Combo dùng chung sổ sức chứa phòng 100 chỗ, hạn mức combo/ngày
+- [ ] Combo dùng chung 100 chỗ với đặt theo giờ, không chia hạn mức
 - [ ] Dashboard + báo cáo cuối ngày theo `BUSINESS_RULES.md` mục 9
 
 ### Quỳnh (giao diện khách)
