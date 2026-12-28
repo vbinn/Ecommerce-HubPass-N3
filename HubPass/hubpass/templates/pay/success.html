@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Thanh toán thành công{% endblock %}
+{% block content %}
+<div class="container" style="max-width:980px">
+  <header class="page-head center">
+    <svg width="52" height="52" viewBox="0 0 52 52" aria-hidden="true">
+      <circle cx="26" cy="26" r="26" fill="var(--ok-l)"/>
+      <path d="M15 26l7 7 15-15" fill="none" stroke="var(--ok)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <h1>Thanh toán thành công</h1>
+    <div>Đã thanh toán <strong class="money">{{ p.paid_amount|vnd }}</strong> · Mã đơn <strong>{{ ref.code }}</strong></div>
+    {% if p.paid_amount > p.amount %}
+    <p class="flash info" role="status">Đơn đã được xác nhận. Hệ thống đã ghi nhận yêu cầu hoàn lại {{ (p.paid_amount - p.amount)|vnd }} chuyển thừa.</p>
+    {% endif %}
+  </header>
+  <section class="panel grid g2" style="align-items:center;overflow-wrap:anywhere">
+    <div class="center">
+      {% if ticket %}
+      <div style="max-width:288px;margin:auto;background:white;border-radius:var(--r-m)">
+        <div class="qr">{{ qr_svg|safe }}</div>
+      </div>
+      <div class="small muted">{{ 'Mã vào phòng' if ref.room_id else 'Mã check-in' }}</div>
+      <strong class="codebox" style="display:inline-block;margin-top:.4rem">{{ ticket.code }}</strong>
+      {% elif hasTicket %}
+      <p>Đơn hiện không có vé QR còn hiệu lực. Vui lòng kiểm tra chi tiết đơn hoặc liên hệ lễ tân.</p>
+      {% else %}
+      <p>Khoản thanh toán này không kèm vé QR.</p>
+      {% endif %}
+    </div>
+    <div class="stack" style="min-width:0">
+      <div>
+        <div class="small muted">{% if ref.room_id %}Phòng đã đặt{% elif ref.combo_id %}Combo{% else %}Dịch vụ{% endif %}</div>
+        <h2 style="margin:.25rem 0">{{ name }}</h2>
+        {% if ref.room_id %}<div>{{ ref.start_at|dd }} · {{ ref.start_at|tm }} – {{ ref.end_at|tm }}</div>
+        {% elif ref.combo_id %}<div>Ngày sử dụng · {{ ref.use_date|dmy }}</div>{% endif %}
+      </div>
+      {% if ticket %}
+      <dl class="kv">
+        <dt>Hiệu lực từ</dt><dd>{{ ticket.valid_from|dt }}</dd>
+        <dt>Đến</dt><dd>{{ ticket.valid_until|dt }}</dd>
+      </dl>
+      <p class="small muted">Đưa mã QR cho lễ tân khi check-in. Chỉ chia sẻ mã với người cùng sử dụng vé.</p>
+      {% endif %}
+      <div class="small muted">Mã thanh toán · {{ p.code }}</div>
+      <div class="row">
+        {% if detail %}<a class="btn" href="{{ detail }}">Xem chi tiết đơn</a>{% endif %}
+        <a class="btn btn-ghost" href="{{ list }}">Đơn của tôi</a>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

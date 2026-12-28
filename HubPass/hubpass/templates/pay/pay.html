@@ -1,19 +1,108 @@
-{% extends "base.html" %}{% from "macros.html" import csrf, badge %}
+{% extends "base.html" %}{% from "macros.html" import csrf %}
 {% block title %}Thanh toán{% endblock %}
-{% block content %}<div class="container"><div class="page-head"><h1>Thanh toán</h1><p class="muted">{{ desc }}</p></div>
-{% if p.status in ('EXPIRED','CANCELLED') %}<div class="panel center"><h2>Đơn đã hết hạn hoặc đã hủy</h2><p style="margin-inline:auto">Chỗ không còn được giữ. Nếu bạn đã chuyển tiền, hệ thống sẽ xử lý hoàn tiền hoặc khôi phục đơn; vui lòng liên hệ cơ sở.</p><a class="btn" href="{{ back }}">Quay lại</a></div>
+{% macro copyRow(label, value, display) %}
+<div><dt>{{ label }}</dt><dd><strong>{{ display or value }}</strong>
+<button type="button" data-clip="{{ value }}" aria-label="Sao chép {{ label|lower }}">Sao chép</button></dd></div>
+{% endmacro %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/checkout.css') }}">
+<div class="container checkout">
+{% if not open %}
+<section class="panel center"><h1>Đơn đã hết hạn hoặc đã hủy</h1>
+<p>Khoản này không còn nhận thanh toán. Nếu đã chuyển tiền, hãy liên hệ cơ sở với mã {{ p.code }} để đối soát.</p>
+<a class="btn" href="{{ back }}">Quay lại đơn</a></section>
 {% else %}
-<div class="split"><div class="panel pay-box" id="pay-box" data-code="{{ p.code }}" data-paid="{{ p.paid_amount }}">
-  {% if left %}<p class="muted" style="margin:0">Chỗ được giữ trong</p><div class="countdown pulse" data-countdown="{{ left }}" data-reload>--:--</div>{% endif %}
-  {% if info.url %}<img src="{{ info.url }}" alt="Mã QR chuyển khoản {{ info.remaining|vnd }}" width="230" height="230">{% else %}<div class="mt-s">{{ fallback|safe }}</div><p class="small muted">Chưa cấu hình tài khoản nhận tiền (SEPAY_BANK / SEPAY_ACCOUNT). Mã QR trên chỉ để minh họa.</p>{% endif %}
-  <p class="mt-s"><span id="pay-status" class="badge b-warn">Đang chờ thanh toán…</span></p>
-  <dl class="kv" style="justify-content:center;text-align:left;max-width:360px;margin:auto"><dt>Số tiền</dt><dd class="money">{{ info.remaining|vnd }}</dd><dt>Nội dung CK</dt><dd><strong class="codebox" style="font-size:1rem;letter-spacing:.08em">{{ p.code }}</strong> <button class="btn btn-ghost btn-sm" type="button" data-copy="{{ p.code }}">Sao chép</button></dd>{% if info.bank %}<dt>Ngân hàng</dt><dd>{{ info.bank }}</dd><dt>Số tài khoản</dt><dd>{{ info.account }}</dd>{% endif %}</dl>
-  <p class="small muted mt-s">Bắt buộc ghi đúng nội dung chuyển khoản để hệ thống tự xác nhận.</p>
+{% set room = p.purpose == 'BOOKING' %}
+{% set combo = p.purpose == 'COMBO' %}
+<ol class="co-steps" aria-label="Tiến trình">
+  <li>{{ 'Đặt phòng' if room else ('Chọn combo' if combo else 'Tạo đơn') }}</li>
+  <li aria-current="step">Thanh toán</li><li>{{ 'Nhận vé' if room else ('Nhận combo' if combo else 'Hoàn tất') }}</li>
+</ol>
+<div class="co-title"><h1>Thanh toán</h1>
+{% if left %}<div class="co-clock">Thời gian giữ chỗ <strong id="co-time" role="timer">--:--</strong>
+<progress id="co-progress" value="{{ left }}" max="{{ duration }}" aria-label="Thời gian còn lại"></progress></div>{% endif %}</div>
+{% if sandbox %}<p class="co-warning"><b>Test Mode / Sandbox</b> · Chỉ mô phỏng giao dịch. Không chuyển tiền thật.</p>{% endif %}
+<div id="pay-box" class="co-layout" data-code="{{ p.code }}" data-paid="{{ p.paid_amount }}" data-amount="{{ p.amount }}" data-left="{{ left }}">
+<section class="panel co-main">
+{% if p.status == 'UNDERPAID' %}
+<div class="flash warn" role="status"><span>Số tiền đã nhận chưa đủ. Vui lòng <a href="/p/contact" target="_blank" rel="noopener">liên hệ hỗ trợ</a> và cung cấp mã {{ p.code }}.</span></div>
+{% endif %}
+{% if verifying %}
+<h2>Đang kiểm tra thanh toán</h2>
+<p id="pay-status" role="status">Đang xác minh giao dịch, vui lòng chờ trong giây lát</p>
+<button id="pay-locked" class="btn" type="button" disabled>Đang chờ SePay</button>
+<a id="pay-retry" href="/pay/{{ p.code }}" hidden>Kiểm tra lại đơn trước khi thanh toán lại</a>
+{% else %}
+<h2>Phương thức thanh toán</h2>
+<div id="co-options">
+{% if info.url or checkout %}
+<fieldset class="co-methods" aria-label="Chọn phương thức thanh toán">
+<label><input type="radio" name="method" value="vietqr" {% if info.url %}checked{% else %}disabled{% endif %}> VietQR</label>
+<label><input type="radio" name="method" value="gateway" {% if not checkout %}disabled{% elif not info.url %}checked{% endif %}> SePay Checkout</label>
+</fieldset>
+{% endif %}
+{% if info.url %}
+<div id="vietqr">
+<p class="small muted">Quét mã VietQR hoặc nhập thông tin bên dưới. Giữ nguyên số tiền và nội dung chuyển khoản.</p>
+<div class="co-bank">
+<img id="co-qr" src="{{ info.url }}" alt="VietQR cho {{ p.code }}" referrerpolicy="no-referrer" width="240" height="240">
+<p id="co-qr-error" class="small" role="alert" hidden>Không tải được QR. Dùng thông tin chuyển khoản hoặc chọn phương thức khác.</p>
+<dl class="co-details">
+<div><dt>Ngân hàng</dt><dd><strong>{{ info.bank }}</strong></dd></div>
+{{ copyRow('Số tài khoản', info.account) }}
+{{ copyRow('Số tiền', info.remaining, info.remaining|vnd) }}
+{{ copyRow('Nội dung chuyển khoản', p.code) }}
+</dl></div>
+<div id="co-feedback" role="status" class="small"></div>
 </div>
-<div class="stack"><div class="panel"><h3>Chi tiết</h3><dl class="kv"><dt>Mã thanh toán</dt><dd>{{ p.code }}</dd><dt>Tổng</dt><dd class="money">{{ p.amount|vnd }}</dd>{% if p.paid_amount %}<dt>Đã nhận</dt><dd class="money">{{ p.paid_amount|vnd }}</dd>{% endif %}<dt>Trạng thái</dt><dd>{{ badge(p.status) }}</dd></dl>
-<a class="btn btn-ghost btn-sm mt-s" href="{{ back }}">← Quay lại đơn</a></div>
-{% if dev_mode %}<div class="devnote"><strong>Chế độ phát triển – mô phỏng webhook SePay</strong><p class="small">Gửi một webhook giả vào đúng luồng xử lý thật (xác minh, đối chiếu mã đơn, số tiền, chống trùng).</p>
-<form method="post" action="/pay/{{ p.code }}/simulate" class="row">{{ csrf() }}<button class="btn btn-ok btn-sm" name="mode" value="exact">Chuyển đủ tiền</button><button class="btn btn-ghost btn-sm" name="mode" value="short">Chuyển thiếu</button><button class="btn btn-ghost btn-sm" name="mode" value="over">Chuyển thừa</button></form></div>{% endif %}
-{% if me and me.role in ('RECEPTION','ADMIN') %}<div class="panel"><h3>Nhân viên</h3><form method="post" action="/pay/{{ p.code }}/cash">{{ csrf() }}<button class="btn btn-sm" type="submit" data-confirm-click="Xác nhận đã thu đủ tiền mặt?">Thu tiền mặt thay vì QR</button></form></div>{% endif %}
-</div></div>{% endif %}</div>{% endblock %}
+{% endif %}
+{% if checkout %}
+<div id="gateway" {% if info.url %}hidden{% endif %}>
+<h3>Chuyển khoản qua cổng SePay</h3>
+<p>Bạn sẽ được chuyển đến SePay để hoàn tất giao dịch. Sau đó, quay lại HubPass để xem kết quả xác nhận.</p>
+<form action="{{ checkout.url }}" method="post">
+{% for field, val in checkout.fields %}<input type="hidden" name="{{ field }}" value="{{ val }}">{% endfor %}
+<button class="btn btn-block" type="submit">Thanh toán {{ info.remaining|vnd }}</button>
+</form></div>
+{% endif %}
+{% if not info.url and not checkout %}<p>Thanh toán trực tuyến hiện không khả dụng. Vui lòng liên hệ lễ tân.</p>{% endif %}
+</div>
+<p class="co-status" id="pay-status" role="status">Đang chờ xác nhận giao dịch</p>
+<p class="small muted">Nếu đã chuyển tiền, vui lòng chờ xác nhận. Không thanh toán lần nữa bằng phương thức khác.</p>
+{% endif %}
+</section>
+<aside>
+<section class="panel co-summary">
+<h2>Tóm tắt đơn hàng</h2>
+<div class="co-item"><strong>{{ desc }}</strong>
+{% if ref.room_id %}<div>{{ ref.start_at|dd }} · {{ ref.start_at|tm }} – {{ ref.end_at|tm }}</div>
+{% if p.purpose == 'EXTEND' and ref.pending_end_at %}<div>Gia hạn đến {{ ref.pending_end_at|dt }}</div>{% endif %}
+{% elif combo %}<div>Ngày dùng · {{ ref.use_date|dmy }}</div>
+{% else %}<div>{{ ref.created_at|dt }}</div>{% endif %}</div>
+<dl class="co-bill">
+<div><dt>Mã đơn</dt><dd>{{ ref.code }}</dd></div>
+<div><dt>Mã thanh toán</dt><dd>{{ p.code }}</dd></div>
+{% if room or combo %}
+<div><dt>{{ 'Giá phòng' if room else 'Giá combo' }}</dt><dd>{{ ref.base_amount|vnd }}</dd></div>
+{% if ref.promo_discount %}<div><dt>Ưu đãi</dt><dd>−{{ ref.promo_discount|vnd }}</dd></div>{% endif %}
+{% if ref.voucher_discount %}<div><dt>Voucher</dt><dd>−{{ ref.voucher_discount|vnd }}</dd></div>{% endif %}
+{% if ref.addons_amount %}<div><dt>Dịch vụ kèm theo</dt><dd>{{ ref.addons_amount|vnd }}</dd></div>{% endif %}
+{% elif p.purpose == 'FNB' %}
+<div><dt>Tiền món</dt><dd>{{ ref.subtotal|vnd }}</dd></div>
+{% if ref.delivery_fee %}<div><dt>Phí giao</dt><dd>{{ ref.delivery_fee|vnd }}</dd></div>{% endif %}
+{% else %}<div><dt>{{ 'Phí gia hạn' if p.purpose == 'EXTEND' else 'Phụ phí' }}</dt><dd>{{ p.amount|vnd }}</dd></div>{% endif %}
+{% if p.paid_amount %}<div><dt>Tổng tiền</dt><dd>{{ p.amount|vnd }}</dd></div><div><dt>Đã nhận</dt><dd>{{ p.paid_amount|vnd }}</dd></div>{% endif %}
+</dl>
+<div class="co-total">{{ 'Còn thiếu' if p.paid_amount else 'Tổng thanh toán' }} <strong>{{ info.remaining|vnd }}</strong></div>
+<a class="btn btn-ghost btn-block" href="{{ back }}">← Quay lại đơn</a>
+</section>
+{% if not verifying %}
+{% if dev_mode and p.method == 'SEPAY' %}<details class="devnote"><summary>Mô phỏng Webhook SePay</summary>
+<form method="post" action="/pay/{{ p.code }}/simulate" class="row mt-s">{{ csrf() }}
+<button class="btn btn-sm" name="mode" value="exact">Chuyển đủ tiền</button></form></details>{% endif %}
+{% if me.role in ('RECEPTION','ADMIN') %}<form method="post" action="/pay/{{ p.code }}/cash" class="mt">{{ csrf() }}<button class="btn btn-sm" data-confirm-click="Xác nhận đã thu đủ tiền mặt?">Thu tiền mặt</button></form>{% endif %}
+{% endif %}
+</aside></div>
+{% endif %}</div>
+{% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='js/pay.js') }}"></script>{% endblock %}
