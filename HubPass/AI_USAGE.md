@@ -33,6 +33,10 @@
 | 27/12/2026 | Cao Thị Kim Mẫn | Codex | F16 · #9 | Hồi quy và tài liệu | Kiểm tra mã cũ ở quầy và IoT, đối chiếu nghiệm thu | Viết SA22, chạy 22/22 Smart Access và 46/46 toàn bộ, cập nhật bốn tài liệu | Mẫn giao phạm vi. Chưa xác nhận Mẫn tự chạy lại hoặc kiểm tra thiết bị thật | Chưa xác nhận |
 | 28/12/2026 | Cao Thị Kim Mẫn | Codex | F17 · [Issue #11](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/11) | Viết và chạy test | Kiểm tra hoàn tất đơn, thu hồi mã và check-out lặp | SA23–SA25 · `6e66e1e`, toàn bộ 49/49 | Mẫn xác định tình huống và kỳ vọng. Chưa xác nhận tự chạy lại | Chưa xác nhận |
 | 28/12/2026 | Cao Thị Kim Mẫn | Codex | F17 · #11 | Kiểm thử và tài liệu | Kiểm tra đơn chưa vào phòng, hai phiên HTTP, ân hạn và đối chiếu nghiệm thu | SA26–SA28 · `082bd03`, chạy lại 52/52, cập nhật bốn tài liệu | Mẫn giới hạn kiểm thử phí đến phút 10. Chưa xác nhận tự chạy lại | Chưa xác nhận |
+| 28/12/2026 | Cao Thị Kim Mẫn | Codex | F18 · [Issue #13](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/13) | Viết test | Đối chiếu giờ thực tế, thứ tự, nhân viên và quyền xem lịch sử | SA29–SA33 đạt 5/5 · `259fc9d`. Phát hiện SA05 không ổn định | Mẫn xác định ca kiểm thử và vai trò | Chưa xác nhận |
+| 28/12/2026 | Cao Thị Kim Mẫn | Codex | F15 · [Issue #8](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/8) | Debug và hồi quy | Tái hiện TEST2269, kiểm tra mặt nạ 7 và cả tám mẫu | Sửa decodeTicketSvg trong test · `7ef6e85`. Ba lần chạy liên tiếp đều đạt 58/58 | Mẫn chỉ ra công thức và cung cấp tám mẫu cố định | Chưa xác nhận |
+| 28/12/2026 | Cao Thị Kim Mẫn | Codex | F18 · #13 | Giao diện và test | Hiển thị thời lượng, timeline, xử lý dữ liệu thiếu, kiểm tra ba độ rộng | Triển khai `dcb57cc`, SA34–SA37 · `e97dc34`. Đo hai trang bằng Edge headless | Mẫn xác định yêu cầu hiển thị. Chưa xác nhận tự thử trên thiết bị thật | Chưa xác nhận |
+| 28/12/2026 | Cao Thị Kim Mẫn | Codex | F18 · #13 | Tài liệu | Đối chiếu nghiệm thu và tổng hợp phạm vi CV07 | Xác minh lịch sử Git, chạy lại npm test 62/62, cập nhật bốn tài liệu | Chờ Mẫn kiểm tra nội dung và tự chạy lại | Chưa xác nhận |
 | | | | | | | | | |
 
 ## Quy tắc ghi

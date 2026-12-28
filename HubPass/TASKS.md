@@ -31,9 +31,10 @@
 ### Mẫn – Smart Access (`feature/smart-access`)
 - [ ] F14 Sinh mã ngẫu nhiên cho từng lượt đặt — [Issue #7](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/7) · [SA01–SA04](docs/TEST_CASES.md#f14) đạt 4/4 ngày 27/12/2026. Chờ Mẫn xác nhận đã tự chạy và hiểu code trước khi đánh dấu hoàn thành.
 - [ ] F15 Tạo QR từ token — **Chờ review** · [Issue #8](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/8) · [SA05–SA10](docs/TEST_CASES.md#f15) đạt 6/6 ngày 27/12/2026. Đã cải tiến vé đặt phòng, sao chép mã, bố cục theo màn hình và badge hiệu lực. Chờ Mẫn xác nhận tự chạy và hiểu code trước khi đánh dấu hoàn thành.
+  - 28/12/2026 · `7ef6e85` sửa mặt nạ 7 trong helper giải mã. Hồi quy bổ sung xác minh đủ 8 mặt nạ, giữ nguyên SA05–SA10.
 - [ ] F16 Check-in (kiểm tra mã, thời gian, thanh toán) — **Chờ review** · [Issue #9](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/9) · [SA11–SA22](docs/TEST_CASES.md#f16) đạt 12/12 ngày 27/12/2026, gồm mã cũ tại quầy và IoT. Chờ Bình review. Nhóm chưa chốt thay đổi khóa tạm và cảnh báo chủ động cho lễ tân.
 - [ ] F17 Check-out — **Chờ review** · [Issue #11](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/11) · [SA23–SA28](docs/TEST_CASES.md#f17) đạt 6/6 ngày 28/12/2026. Còn chờ chốt phụ phí sau 10 phút. SA27 chưa kiểm tra nhiều tiến trình.
-- [ ] F18 Theo dõi thời gian sử dụng + nhật ký ra vào
+- [ ] F18 Theo dõi thời gian sử dụng + nhật ký ra vào — **Chờ review** · [Issue #13](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/13) · [SA29–SA37](docs/TEST_CASES.md#f18) đạt 9/9 ngày 28/12/2026. Đã kiểm tra giờ thực tế, timeline, quyền truy cập và giao diện 390/820/1280 px. Chờ Bình review.
 - [ ] Quản lý mã: hết hạn, thu hồi, chống dùng trái phép
 
 ### Quỳnh – Customer UI (`feature/customer-ui-map`)

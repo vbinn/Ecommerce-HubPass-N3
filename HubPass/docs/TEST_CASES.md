@@ -73,6 +73,12 @@ Ngày 27/12/2026, Codex chạy lại `npm test` trong `HubPass/backend-node` t�
 
 Khi tab hiển thị, giao diện kiểm tra lại HTML vé và giờ máy chủ theo chu kỳ 10 giây hoặc sớm hơn ở mốc biên. Việc phát hiện thu hồi có độ trễ. Backend quyết định quyền truy cập. Các phép đo trên vé mẫu và mô phỏng trên chưa xác nhận sinh viên đã tự kiểm tra trên thiết bị thật.
 
+### Hồi quy tám mặt nạ QR
+
+Ngày 28/12/2026 · [Issue #8](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/8) · [`7ef6e85`](https://github.com/vbinn/Ecommerce-HubPass-N3/commit/7ef6e85). Khi chạy F18, SA05 có lúc đọc chế độ byte thành `0101` thay vì `0100` với `HUBPASS:TEST2269`. Trong `decodeTicketSvg()`, công thức cũ tính thừa phần dư của tích hàng và cột khi chia 2. Đã sửa mặt nạ 7 thành `((r + c) % 2 + product % 3) % 2 === 0`. Bộ tạo QR nghiệp vụ giữ nguyên.
+
+Test riêng ngoài SA01–SA37 đọc số mặt nạ từ các bit định dạng SVG rồi so nội dung giải mã với chuỗi gốc. Với tiền tố `HUBPASS:`, các mẫu theo thứ tự mặt nạ 0–7 là `TEST2488`, `TEST2223`, `TEST2235`, `TEST2254`, `TEST2244`, `TEST2233`, `TEST2222`, `TEST2269`. Đã xác nhận đủ 8/8 mặt nạ. Ba lần chạy liên tiếp sau sửa đều đạt 58/58. Test này tiếp tục đạt khi chạy lại 62/62 tại `e97dc34`.
+
 ## F16
 
 **Check-in · [Issue #9](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/9) · Cao Thị Kim Mẫn · Chờ review**
@@ -120,3 +126,35 @@ Ngày 28/12/2026, Codex chạy lại `npm test` trong `backend-node/` tại `082
 **Giới hạn SA27.** Hai phiên có CSRF riêng gửi yêu cầu bằng `Promise.all()` tới cùng một tiến trình Node.js. Các thao tác SQLite có thể chạy tuần tự. Kết quả chưa chứng minh khả năng chống xử lý trùng giữa nhiều tiến trình hoặc khi có khoản phụ phí thực tế.
 
 **Phụ phí.** BUSINESS_RULES.md miễn phí 10 phút đầu. Công thức sau mốc này còn chờ nhóm thống nhất về đơn giá và cách đếm block 15 phút. SA28 chỉ kiểm tra hai mốc miễn phí. SA25 thử lại trên đơn đã hoàn tất nên không kiểm chứng cách tính phí quá giờ.
+
+## F18
+
+**Theo dõi thời gian · [Issue #13](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/13) · Cao Thị Kim Mẫn · Chờ review**
+
+Ngày 28/12/2026, Codex chạy lại `npm test` từ `backend-node/` trên nhánh `feature/smart-access` tại `e97dc34`. Kết quả 62/62 đạt, gồm 9/9 ca F18 trong `test/access.test.js`. Các ca dùng đồng hồ HubPass và SQLite tạm. SA37 kiểm tra trực tiếp mẫu hiển thị với dữ liệu giả lập.
+
+| Test | Commit | Kết quả đã kiểm chứng |
+|---|---|---|
+| SA29 | `259fc9d` | Đạt. Đặt 10:00–12:00, thực tế vào 10:03:17 và ra 11:52:37 theo giờ địa phương. Cả checkin_at và checkout_at khớp log thành công đến giây. Giờ ra sau giờ vào. |
+| SA30 | `259fc9d` | Đạt. Theo ID tăng dần có đúng ba sự kiện CHECKIN DENIED, CHECKIN OK và CHECKOUT OK, đúng thời điểm và ID lễ tân, không trùng. |
+| SA31 | `259fc9d` | Đạt. Chủ đơn xem /me/bookings/:code nhận HTTP 200. HTML khớp thời gian đến phút, hành động và kết quả của ba sự kiện, mới nhất trước. |
+| SA32 | `259fc9d` | Đạt. Khách thứ hai đã đăng nhập nhận 404 khi xem đơn của khách thứ nhất. Nội dung không lộ mã đơn, tên khách, lịch sử hoặc các mốc giờ. |
+| SA33 | `259fc9d` | Đạt. Lễ tân và Admin xem /staff/booking/:code nhận 200 với đúng giờ vào, ra và nhật ký. Chủ đơn và nhân viên F&B nhận 403, không thấy nhật ký quầy. |
+| SA34 | `e97dc34` | Đạt. Cả hai trang hiển thị 1 giờ 49 phút từ 1 giờ 49 phút 20 giây thực tế, bỏ giây lẻ. Có biểu tượng vào, ra và từ chối. |
+| SA35 | `e97dc34` | Đạt. Đơn IN_USE vào sau giờ đặt 4 phút. Tải lại sau 5 và 65 phút tính từ giờ vào lần lượt hiện “0 giờ 05 phút” và “1 giờ 05 phút”, ghi rõ tính đến lúc tải trang. |
+| SA36 | `e97dc34` | Đạt. Đơn đã trả tiền nhưng chưa check-in không có phần tổng thời lượng trên cả hai trang. |
+| SA37 | `e97dc34` | Đạt. Thiếu mốc, sai định dạng, ngày không tồn tại hoặc giờ ra trước giờ vào đều hiện “Chưa đủ dữ liệu”, không hiện NaN. |
+
+### Kiểm tra giao diện và nghiệm thu
+
+Giao diện `dcb57cc` dùng chung `hubpass/templates/booking_history.html` cho khách và quầy. Timeline phân biệt check-in, check-out và từ chối bằng biểu tượng, màu và chữ, giữ lý do và thứ tự mới nhất trước. Đơn COMPLETED tính từ hai mốc thực tế. Đơn IN_USE tính khi tải trang theo giờ máy chủ, không tự đếm liên tục.
+
+Trong phiên triển khai, Codex đo bằng Edge headless với hồ sơ và dữ liệu tạm. Mỗi độ rộng được thử trên cả hai trang ở hai trạng thái, tổng cộng 12 trường hợp. Đây là phép đo trên trình duyệt mô phỏng độ rộng, chưa xác nhận thử trên điện thoại thật.
+
+| Độ rộng | Trang khách | Trang lễ tân | Kết quả tại vùng lịch sử |
+|---|---|---|---|
+| 390 px | Không tràn ngang | Không tràn ngang | 0 px tràn |
+| 820 px | Không tràn ngang | Không tràn ngang | 0 px tràn |
+| 1280 px | Không tràn ngang | Không tràn ngang | 0 px tràn |
+
+**Kết luận.** Đủ bằng chứng cho tiêu chí F18 trong REQUIREMENTS.md về nhật ký có đủ giờ vào, ra và cho yêu cầu của Issue #13 về thời gian chính xác, quyền xem dữ liệu. Chờ Bình review. Chưa ghi nhận phê duyệt.
