@@ -1188,12 +1188,16 @@ describe('F40 - Màn hình lễ tân', () => {
     assert.deepEqual(actors(b), ['RECEPTION']);
   });
 
+  const verification = b => ({
+    verify_name: b.customer_name, verify_phone: b.customer_phone, reason: 'Khách mất mã'
+  });
+
   it('SA45 - Cấp lại mã từ chi tiết đơn, hiển thị mã mới và ghi lý do vào audit', async (t) => {
     const { b, staff, code } = await reception(t);
     const page = await staff.get(detail(b));
     assert.ok(page.text.includes('action="' + detail(b) + '/reissue"'));
     const reason = 'Khách mất vé tại quầy';
-    const html = await action(staff, b, 'reissue', { reason });
+    const html = await action(staff, b, 'reissue', { ...verification(b), reason });
     const issued = active(b);
     assert.equal(issued.length, 1);
     assert.notEqual(issued[0].code, code);
@@ -1208,7 +1212,7 @@ describe('F40 - Màn hình lễ tân', () => {
   it('SA46 - Sau cấp lại, cùng một đơn chỉ nhận mã mới tại quầy', async (t) => {
     const { b, staff, code, at } = await reception(t);
     at(-10 * clock.MIN - 1000);
-    await action(staff, b, 'reissue', { reason: 'Khách mất mã' });
+    await action(staff, b, 'reissue', verification(b));
     const old = codes(b).find(row => row.code === code);
     assert.equal(old.status, 'REVOKED');
     assert.equal(old.revoked_at, clock.nowDb());
@@ -1243,11 +1247,111 @@ describe('F40 - Màn hình lễ tân', () => {
     assert.equal(pending.payment_status, 'UNPAID');
     for (const row of [pending, b]) {
       const before = codes(row);
-      const html = await action(staff, row, 'reissue', { reason: 'Khách mất mã' });
+      const html = await action(staff, row, 'reissue', verification(row));
       assert.match(html, /Chỉ cấp lại mã cho đơn đã thanh toán và còn hiệu lực/);
       assert.ok(!html.includes('action="' + detail(row) + '/reissue"'));
       assert.deepEqual(codes(row), before);
       assert.equal(active(row).length, 0);
     }
+  });
+
+  it('SA48 - Form xác minh để trống và từ chối khi thiếu một trong hai trường', async (t) => {
+    const { b, staff, owner } = await reception(t);
+    const page = await staff.get(detail(b));
+    const before = codes(b);
+    for (const field of ['verify_name', 'verify_phone']) {
+      const input = page.text.match(new RegExp('<input[^>]*name="' + field + '"[^>]*>'))[0];
+      assert.match(input, /\brequired\b/);
+      assert.doesNotMatch(input, /\bvalue=/);
+      const html = await action(staff, b, 'reissue', { ...verification(b), [field]: '   ' });
+      assert.match(html, /Vui lòng nhập đủ họ tên và số điện thoại/);
+      assert.deepEqual(codes(b), before);
+    }
+
+    // Khi hồ sơ đã bỏ số điện thoại, không dùng số cũ lưu trên đơn online để thay thế.
+    await owner.post('/me/profile', { full_name: b.customer_name, phone: '' });
+    assert.equal(db.val('SELECT phone FROM users WHERE id=?', [b.user_id]), null);
+    assert.match(await action(staff, b, 'reissue', verification(b)), /Không thể xác minh/);
+    assert.deepEqual(codes(b), before);
+  });
+
+  it('SA49 - Đúng số điện thoại nhưng sai tên không được cấp lại mã', async (t) => {
+    const { b, staff } = await reception(t);
+    const before = codes(b);
+    const html = await action(staff, b, 'reissue', { ...verification(b), verify_name: 'Tên khách khác' });
+    assert.match(html, /Không thể xác minh thông tin khách hàng/);
+    assert.deepEqual(codes(b), before);
+  });
+
+  it('SA50 - Đúng tên nhưng sai số điện thoại không được cấp lại mã', async (t) => {
+    const { b, staff } = await reception(t);
+    const before = codes(b);
+    const html = await action(staff, b, 'reissue', { ...verification(b), verify_phone: '0900000099' });
+    assert.match(html, /Không thể xác minh thông tin khách hàng/);
+    assert.deepEqual(codes(b), before);
+  });
+
+  it('SA51 - Xác minh hồ sơ online hoặc thông tin tại quầy, giữ hiệu lực và bảo mật audit', async (t) => {
+    const { b, staff, owner } = await reception(t);
+    // Phân biệt hồ sơ hiện tại với thông tin đã lưu lúc đặt.
+    const profile = { full_name: 'Lê Minh Anh', phone: '0912345679' };
+    await owner.post('/me/profile', profile);
+    assert.match(await action(staff, b, 'reissue', verification(b)), /Không thể xác minh/);
+    const normalized = { verify_name: '  LÊ   minh  anh ', verify_phone: '+84 912-345.679', reason: 'Khách mất mã' };
+    const before = active(b)[0];
+    await action(staff, b, 'reissue', normalized);
+    assert.equal(active(b).length, 1);
+    const after = active(b)[0];
+    assert.notEqual(after.code, before.code);
+    assert.equal(after.valid_from, before.valid_from);
+    assert.equal(after.valid_until, before.valid_until);
+    assert.equal(codes(b).find(row => row.id === before.id).status, 'REVOKED');
+    const audit = db.q("SELECT * FROM audit_logs WHERE action='access.reissue' AND entity='booking' AND entity_id=?", [String(b.id)]);
+    assert.equal(audit.length, 1);
+    for (const value of [before.code, after.code, profile.full_name, profile.phone, normalized.verify_name, normalized.verify_phone]) {
+      assert.ok(!JSON.stringify(audit).includes(value));
+    }
+
+    await staff.post('/staff/shift', { do: 'open', opening_cash: '100000' });
+    const walk = await staff.post('/staff/walkin', form({ name: 'Vũ Thu Hà', phone: '0987654321', method: 'cash' }));
+    assert.match(walk.location, /^\/staff\/booking\//);
+    const guest = db.q1('SELECT * FROM bookings WHERE code=?', [walk.location.split('/').at(-1)]);
+    assert.equal(guest.channel, 'WALK_IN');
+    assert.equal(guest.user_id, null);
+    const original = active(guest)[0];
+    assert.match(await action(staff, guest, 'reissue', normalized), /Không thể xác minh/);
+    assert.match(await action(staff, guest, 'reissue', verification(guest)), /Đã cấp mã mới/);
+    assert.equal(active(guest).length, 1);
+    assert.notEqual(active(guest)[0].code, original.code);
+  });
+
+  it('SA52 - Mã cũ vẫn dùng được sau xác minh sai hoặc lỗi ghi nhật ký khi cấp lại', async (t) => {
+    const { b, staff, code } = await reception(t);
+    const before = codes(b);
+    assert.match(await action(staff, b, 'reissue', { ...verification(b), verify_name: 'Khách khác' }), /Không thể xác minh/);
+    assert.deepEqual(codes(b), before);
+    // Lỗi sau khi sinh mã phải hoàn tác cả thu hồi và cấp mới.
+    const audit = require('../src/services/audit');
+    const failure = t.mock.method(audit, 'log', () => { throw new Error('Lỗi audit mô phỏng'); });
+    const actor = db.q1("SELECT * FROM users WHERE email='letan@hubpass.local'");
+    assert.throws(() => require('../src/services/access').reissue('booking', b.id, actor, 'Khách mất mã',
+      { name: b.customer_name, phone: b.customer_phone }), /Lỗi audit mô phỏng/);
+    failure.mock.restore();
+    assert.deepEqual(codes(b), before);
+    assert.equal(db.val("SELECT COUNT(*) FROM checkin_logs WHERE booking_id=? AND action='REISSUE'", [b.id]), 0);
+    assert.equal((await staff.post('/staff/checkin', { code })).location, detail(b));
+    assert.equal(read(b).status, 'IN_USE');
+  });
+
+  it('SA53 - POST trực tiếp có CSRF nhưng thiếu xác minh không thể cấp lại mã', async (t) => {
+    const { b, staff } = await reception(t, 'admin');
+    const before = codes(b);
+    const html = await action(staff, b, 'reissue', { reason: 'Khách mất mã' });
+    assert.match(html, /Vui lòng nhập đủ họ tên và số điện thoại/);
+    // Không cho phép chèn dữ liệu xác minh vào nhật ký qua trường lý do.
+    const unsafe = await action(staff, b, 'reissue', { ...verification(b), reason: b.customer_phone });
+    assert.match(unsafe, /Vui lòng chọn lý do cấp lại mã/);
+    assert.deepEqual(codes(b), before);
+    assert.equal(db.val("SELECT COUNT(*) FROM audit_logs WHERE action='access.reissue' AND entity_id=?", [String(b.id)]), 0);
   });
 });
