@@ -57,36 +57,78 @@
         </p>
       </form>
     </div>
-    <div class="board" role="region" aria-label="Bảng giờ phòng trống">
+    <div class="board" role="region" aria-label="Bảng giờ phòng trống" data-board-date="{{ board_day }}">
+
       <div class="row between">
         <div>
           <h2>Bảng giờ {{ 'hôm nay' if board_day == today else 'ngày mai' }}</h2>
-          <div class="sub">{{ board_day|dmy }} · bấm vào ô để xem phòng trống</div>
+          <div class="sub">
+            {{ board_day|dmy }} · bấm vào ô để xem phòng trống
+          </div>
         </div>
         <div class="sub" data-clock></div>
       </div>
+
       {% if rows %}
       <table>
         <thead>
           <tr>
-            <th scope="col">Loại phòng</th>{% for l in labels %}<th scope="col">{{ l }}</th>{% endfor %}
+            <th scope="col">Loại phòng</th>
+
+            {% for l in labels %}
+            <th scope="col">{{ l }}</th>
+            {% endfor %}
           </tr>
         </thead>
-        <tbody>{% for r in rows %}<tr>
-            <td class="label">{{ r.type.name.split(' ')[0:3]|join(' ') }}<small>{{ r.count }} {{ 'khu' if
-                r.type.booking_mode == 'SEAT' else 'phòng' }} · {{ r.type.capacity }} {{ 'chỗ' if r.type.booking_mode ==
-                'SEAT' else 'người' }}</small></td>
-            {% for c in r.cells %}<td>{% set hh = labels[loop.index0] %}<a
-                href="/rooms?type={{ r.type.id }}{% if c.state in ('free','few') and (board_day != today or hh|int > now_hour) %}&date={{ board_day }}&start={{ hh }}:00&hours=1{% endif %}"
-                class="cell {{ c.state }}"
-                aria-label="{{ r.type.name }} lúc {{ labels[loop.index0] }}h: {{ 'còn' if c.state in ('free','few') else 'hết' }} {{ c.n if c.state in ('free','few') else '' }}"
-                style="text-decoration:none">{% if c.state in ('free','few') %}{{ c.n }}{% endif %}</a></td>{% endfor %}
-          </tr>{% endfor %}</tbody>
+
+        <tbody>
+          {% for r in rows %}
+          <tr>
+            <td class="label">
+              {{ r.type.name.split(' ')[0:3]|join(' ') }}
+              <small>
+                {{ r.count }}
+                {{ 'khu' if r.type.booking_mode == 'SEAT' else 'phòng' }}
+                · {{ r.type.capacity }}
+                {{ 'chỗ' if r.type.booking_mode == 'SEAT' else 'người' }}
+              </small>
+            </td>
+
+            {% for c in r.cells %}
+            {% set hh = board_starts[loop.index0] %}
+
+            <td>
+              {% if c.state in ('free','few') %}
+              <a href="/rooms?type={{ r.type.id }}&date={{ board_day }}&start={{ hh }}&hours=1"
+                class="cell {{ c.state }}" data-board-start="{{ hh }}"
+                aria-label="{{ r.type.name }} lúc {{ hh }}: còn {{ c.n }}" style="text-decoration:none">
+                {{ c.n }}
+              </a>
+              {% else %}
+              <span class="cell {{ c.state }}" data-board-start="{{ hh }}" role="img"
+                aria-label="{{ r.type.name }} lúc {{ hh }}: {{ 'Không còn nhận đặt' if c.state == 'past' else 'Hết chỗ' }}">
+              </span>
+              {% endif %}
+            </td>
+
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
       </table>
-      <div class="legend"><span><i style="background:var(--hl)"></i>Còn nhiều</span><span><i
-            style="background:#9c8a2e"></i>Sắp hết</span><span><i style="background:#34444f"></i>Hết chỗ</span><span><i
-            style="background:#1f2c36"></i>Đã qua</span><span>Số trong ô = phòng/ghế còn trống</span></div>
-      {% else %}<p class="sub mt">Ngày này cơ sở đóng cửa.</p>{% endif %}
+
+      <div class="legend">
+        <span><i style="background:var(--hl)"></i>Còn nhiều</span>
+        <span><i style="background:#9c8a2e"></i>Sắp hết</span>
+        <span><i style="background:#34444f"></i>Hết chỗ</span>
+        <span><i style="background:#1f2c36"></i>Không còn nhận đặt</span>
+        <span>Số trong ô = phòng/ghế còn trống</span>
+      </div>
+
+      {% else %}
+      <p class="sub mt">Ngày này cơ sở đóng cửa.</p>
+      {% endif %}
+
     </div>
   </div>
 </section>

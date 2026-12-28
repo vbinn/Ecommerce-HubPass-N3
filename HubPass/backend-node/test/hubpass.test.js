@@ -163,6 +163,81 @@ describe('F04 - Giới hạn khung giờ tìm phòng', () => {
 
 });
 
+describe('F04 - Đồng bộ trạng thái bảng giờ', () => {
+
+  it('Không cho bấm các ô giờ không đủ điều kiện đặt', async () => {
+    const today = clock.localToday();
+    goTo(clock.parseLocal(today, '18:42'));
+
+    const c = new Client();
+    const res = await c.get('/');
+
+    assert.equal(res.status, 200);
+
+    const inactive = Array.from(
+      res.text.matchAll(
+        /<span\b[^>]*class="cell past"[^>]*data-board-start="([^"]+)"/g
+      ),
+      m => m[1]
+    );
+
+    assert.ok(inactive.includes('18:00'));
+    assert.ok(inactive.includes('19:00'));
+
+    const active = Array.from(
+      res.text.matchAll(
+        /<a\b[^>]*data-board-start="([^"]+)"/g
+      ),
+      m => m[1]
+    );
+
+    assert.ok(active.length > 0);
+
+    assert.ok(active.every(
+      time => ['20:00', '21:00'].includes(time)
+    ));
+  });
+
+  it('Bảng giờ ngày mai điều hướng đúng ngày đặt phòng', async () => {
+    const today = clock.localToday();
+    goTo(clock.parseLocal(today, '20:35'));
+
+    const tomorrow = clock.parseDay(today)
+      .plus(clock.DAY)
+      .strftime('%Y-%m-%d');
+
+    const c = new Client();
+    const res = await c.get('/');
+
+    assert.equal(res.status, 200);
+
+    assert.ok(
+      res.text.includes(`data-board-date="${tomorrow}"`)
+    );
+
+    const links = Array.from(
+      res.text.matchAll(
+        /<a\b[^>]*href="([^"]*)"[^>]*data-board-start="([^"]+)"/g
+      )
+    );
+
+    assert.ok(links.length > 0);
+
+    for (const [, href, start] of links) {
+      const url = new URL(
+        href.replace(/&amp;/g, '&'),
+        'http://localhost'
+      );
+
+      assert.equal(url.pathname, '/rooms');
+      assert.equal(url.searchParams.get('date'), tomorrow);
+      assert.equal(url.searchParams.get('start'), start);
+      assert.equal(url.searchParams.get('hours'), '1');
+    }
+  });
+
+});
+
 describe('Đặt phòng', () => {
   it('đặt → webhook SePay → vé QR → check-in → check-out → đánh giá', async () => {
     const c = await Client.as('khach'), r = await c.post('/book', form());

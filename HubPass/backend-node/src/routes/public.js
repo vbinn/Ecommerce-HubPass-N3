@@ -13,9 +13,10 @@ const { DATE_RE, getRoom, intArg, parseRange, ratingMap } = require('./helpers')
 
 /** Ngày hiện trên bảng giờ: còn dưới 3 giờ tới giờ đóng cửa thì hiện ngày mai để bảng không trống. */
 function boardDay() {
-  const w = availability.dayWindow(clock.localToday());
-  if (w && clock.now().plus(3 * clock.HOUR) > w[1]) return clock.localNow().plus(clock.DAY).strftime('%Y-%m-%d');
-  return clock.localToday();
+  const start = defaultStart();
+  return start
+    ? start.strftime('%Y-%m-%d')
+    : clock.localToday();
 }
 function defaultStart() {
   const now = clock.now();
@@ -78,8 +79,8 @@ function dayArg(args) {
 //Hàm trả về danh sách giờ bắt đầu và các thời lượng nguyên hợp lệ tương ứng
 function bookingOptions(day) {
   if (!DATE_RE.test(day || '') ||
-      day < clock.localToday() ||
-      day > maxDate()) return [];
+    day < clock.localToday() ||
+    day > maxDate()) return [];
 
   try {
     clock.parseDay(day);
@@ -142,15 +143,41 @@ function bookingOptions(day) {
 
 function home() {
   const day = boardDay(), now = clock.nowDb(), [labels, rows] = availability.dayBoard(day);
+  const boardWindow = availability.dayWindow(day);
+
+  const boardStarts = labels.map((_, i) =>
+    clock.toLocal(
+      boardWindow[0].plus(i * clock.HOUR)
+    ).strftime('%H:%M')
+  );
+
+  const validBoardStarts = new Set(
+    bookingOptions(day)
+      .filter(slot => slot.hours.includes(1))
+      .map(slot => slot.start)
+  );
+
+  for (const row of rows) {
+    row.cells = row.cells.map((cell, i) =>
+      validBoardStarts.has(boardStarts[i])
+        ? cell
+        : { state: 'past', n: 0 }
+    );
+  }
   const start = defaultStart();
 
   const bookingDay = start
-  ? start.strftime('%Y-%m-%d')
-  : clock.localToday();
+    ? start.strftime('%Y-%m-%d')
+    : clock.localToday();
 
-const bookingSlots = bookingOptions(bookingDay);
+  const bookingSlots = bookingOptions(bookingDay);
   return render('public/home.html', {
-    labels, rows, board_day: day, today: clock.localToday(), now_hour: clock.localNow().hour, hall: access.hallStatus(), combos: combos.activeCombos(),
+    labels: boardStarts.map(s =>
+      s.endsWith(':00') ? s.slice(0, 2) : s
+    ),
+    rows,
+    board_starts: boardStarts,
+    board_day: day, today: clock.localToday(), now_hour: clock.localNow().hour, hall: access.hallStatus(), combos: combos.activeCombos(),
     cancel_hours: settings.getInt('cancel_full_hours'),
     default_start: start,
     booking_slots: bookingSlots,
@@ -262,8 +289,8 @@ module.exports = (r) => {
   r.get('/api/booking-options', (c) =>
     json({
       slots: bookingOptions(c.args.get('date'))
-  })
-);
+    })
+  );
   r.get('/rooms', rooms);
   r.get('/rooms/:id(\\d+)', roomDetail);
   r.get('/combos', combosPage);
