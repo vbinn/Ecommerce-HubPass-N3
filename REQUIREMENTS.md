@@ -71,9 +71,9 @@ Người chưa đăng nhập (khách vãng lai) chỉ được xem, tìm kiếm,
 |---|---|---|---|---|---|
 | F21 | Thẻ thành viên | Thẻ điện tử có số thẻ và QR | Khách hàng | P1 | Hiện đúng tên, hạng, số thẻ |
 | F22 | Tích điểm | 1 điểm cho mỗi 10.000đ khi hoàn tất | Khách hàng | P1 | Mỗi đơn chỉ cộng một lần |
-| F23 | Xếp hạng | Member 0, Silver 50, Gold 100 điểm | Khách hàng | P1 | Đủ điểm thì đổi hạng |
+| F23 | Xếp hạng | Member 0, Silver 50, Gold 100 điểm | Khách hàng | P1 | Đủ điểm thì nâng hạng|
 | F24 | Voucher | Admin tạo, sửa, tắt; khách áp dụng | Khách hàng, Admin | P1 | Sai hạn, chưa đủ điều kiện hoặc đã dùng thì báo lỗi |
-| F34 | UI/UX, Design System | Màu, chữ, nút, thẻ, form dùng chung | Khách vãng lai, Khách hàng, Admin | P0 | Các trang nhất quán, dùng được ở màn hình 390px |
+| F34 | UI/UX, Design System | Màu, chữ, nút, thẻ, form dùng chung | Khách vãng lai, Khách hàng, Admin | P0 | Các trang nhất quán |
 
 ### 4.6. Combo và quản trị (Bình)
 | Mã | Tên chức năng | Mô tả | Người sử dụng | Ưu tiên | Tiêu chí nghiệm thu |

@@ -206,7 +206,7 @@
             );
 
             for (const cell of board.querySelectorAll(
-                'a.cell[data-board-start]'
+                '.cell[data-board-start]:not(.past)'
             )) {
                 if (valid.has(cell.dataset.boardStart)) continue;
 
@@ -219,7 +219,7 @@
                 inactive.setAttribute(
                     'aria-label',
                     (cell.getAttribute('aria-label') || '')
-                        .split(': còn ')[0] + ': Không còn nhận đặt'
+                        .replace(/: (?:còn .*|Hết chỗ)$/, '') + ': Không còn nhận đặt'
                 );
 
                 cell.replaceWith(inactive);

@@ -60,8 +60,15 @@ CREATE TABLE IF NOT EXISTS rooms (
   description TEXT,
   amenities TEXT,
   route_hint TEXT,
+  image TEXT,
   map_x INTEGER DEFAULT 0, map_y INTEGER DEFAULT 0, map_w INTEGER DEFAULT 60, map_h INTEGER DEFAULT 60,
   created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS room_images (
+  id INTEGER PRIMARY KEY,
+  room_id INTEGER NOT NULL REFERENCES rooms(id),
+  path TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS settings (
@@ -141,6 +148,7 @@ CREATE TABLE IF NOT EXISTS bookings (
   end_at TEXT NOT NULL,
   scope TEXT NOT NULL DEFAULT 'ROOM' CHECK (scope IN ('ROOM','SEATS','WHOLE')),
   seats INTEGER NOT NULL DEFAULT 0,
+  seat_codes TEXT,                           -- ghế trên sơ đồ khu học chung, ví dụ 'L1-1,L1-2'
   people INTEGER NOT NULL DEFAULT 1,
   status TEXT NOT NULL DEFAULT 'PENDING_PAYMENT' CHECK (status IN
     ('PENDING_PAYMENT','CONFIRMED','IN_USE','COMPLETED','EXPIRED','NO_SHOW','CANCELLED_BY_CUSTOMER','CANCELLED_BY_FACILITY')),
@@ -183,6 +191,9 @@ CREATE TABLE IF NOT EXISTS combos (
   description TEXT,
   price INTEGER NOT NULL,
   drink_name TEXT,
+  hours INTEGER NOT NULL DEFAULT 0,          -- số giờ ngồi tính từ lúc check-in, 0 = cả ngày
+  drink_qty INTEGER NOT NULL DEFAULT 1,      -- số ly nước kèm theo
+  list_price INTEGER NOT NULL DEFAULT 0,     -- giá mua lẻ để so sánh, 0 = không hiển thị ưu đãi
   active INTEGER NOT NULL DEFAULT 1
 );
 
@@ -209,7 +220,11 @@ CREATE TABLE IF NOT EXISTS combo_orders (
   created_at TEXT NOT NULL,
   confirmed_at TEXT, checkin_at TEXT, checkout_at TEXT, cancelled_at TEXT,
   cancel_reason TEXT,
-  drink_claimed_at TEXT,
+  hours INTEGER NOT NULL DEFAULT 0,          -- chốt theo combo lúc mua
+  drink_qty INTEGER NOT NULL DEFAULT 1,
+  drinks_claimed INTEGER NOT NULL DEFAULT 0,
+  seat_codes TEXT,                           -- ghế giữ cả ngày
+  drink_claimed_at TEXT,                     -- lần nhận nước gần nhất
   points_awarded INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS ix_co_date ON combo_orders(use_date, status);

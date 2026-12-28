@@ -13,6 +13,7 @@ const combos = require('../services/combos');
 const fnb = require('../services/fnb');
 const jobs = require('../services/jobs');
 const payments = require('../services/payments');
+const seatMap = require('../services/seats');
 const settings = require('../services/settings');
 const shifts = require('../services/shifts');
 const { BusinessError } = require('../services/common');
@@ -56,6 +57,7 @@ function booking(c) {
   const b = getBooking(c), d = bookings.detail(b), [pct, refund] = bookings.refundPreview(b), [fee, over] = b.status === 'IN_USE' ? access.overtimeFee(b) : [0, 0];
   const grace = settings.getInt('noshow_grace_minutes'), now = clock.now();
   return render('staff/booking.html', { b, d, pct, refund, fee, over, pend: d.payments.find((p) => ['PENDING', 'UNDERPAID'].includes(p.status)) ?? null,
+    reissue_reasons: access.bookingReissueReasons,
     step: settings.getInt('slot_minutes'), now, grace, can_noshow: now >= clock.fromDb(b.start_at).plus(grace * clock.MIN), shift: shiftOf(c) });
 }
 
@@ -74,7 +76,9 @@ const BOOKING_ACTIONS = {
   },
   noshow(c, b) { bookings.markNoShow(b, c.user); flash('Đã đánh dấu vắng mặt.', 'success'); },
   reissue(c, b) {
-    const code = access.reissue('booking', b.id, c.user, cut(c.form.get('reason', 'Khách mất mã'), 100));
+    const code = access.reissue('booking', b.id, c.user, c.form.get('reason', ''), {
+      name: c.form.get('verify_name', ''), phone: c.form.get('verify_phone', '')
+    });
     flash(`Đã cấp mã mới: ${code}. Mã cũ đã bị thu hồi.`, 'success');
   },
   extend(c, b) {
@@ -106,7 +110,7 @@ function walkin(c) {
     const done = guard(() => {
       const room = getRoom(intArg(f, 'room')), [start, end] = parseRange(f.get('date'), f.get('start'), f.get('hours')), [scope, seats] = scopeFor(room, f);
       const people = scope === 'SEATS' ? seats : intArg(f, 'people', 1, 1, room.capacity), cash = f.get('method', 'cash') === 'cash';
-      const b = bookings.createHold(room, start, end, { scope, seats, people, voucherCode: f.get('voucher', '').trim() || null, channel: 'WALK_IN', staff: c.user,
+      const b = bookings.createHold(room, start, end, { scope, seats, people, seatCodes: scope === 'SEATS' ? seatMap.parse(f.get('seat_codes')) : [], voucherCode: f.get('voucher', '').trim() || null, channel: 'WALK_IN', staff: c.user,
         customerName: f.get('name', '').trim(), customerPhone: f.get('phone', '').trim() || null, payCash: cash });
       if (!cash) return redirect(`/pay/${payments.activeFor('booking', b.id).code}`);
       if (f.get('checkin_now')) {
@@ -118,7 +122,7 @@ function walkin(c) {
     if (done) return done;
   }
   const step = settings.getInt('slot_minutes'), l = clock.localNow();
-  return render('staff/walkin.html', { f, shift: shiftOf(c), now_l: new clock.Dt(Math.floor(l / clock.MIN) * clock.MIN - (l.minute % step) * clock.MIN),
+  return render('staff/walkin.html', { f, hall_id: access.hallRoom()?.id, shift: shiftOf(c), now_l: new clock.Dt(Math.floor(l / clock.MIN) * clock.MIN - (l.minute % step) * clock.MIN),
     rooms: db.q("SELECT r.*, t.name AS type_name, t.booking_mode, t.price_per_hour FROM rooms r JOIN room_types t ON t.id=r.type_id WHERE r.status='ACTIVE' ORDER BY r.capacity, r.name") });
 }
 
@@ -166,7 +170,7 @@ function combosToday(c) {
   const day = clock.localToday();
   return render('staff/combos.html', { combos: combos.activeCombos(), status: combos.dayStatus(day), hall: access.hallStatus(), shift: shiftOf(c), day,
     rows: db.q("SELECT o.*, c.name AS combo_name, c.drink_name FROM combo_orders o JOIN combos c ON c.id=o.combo_id WHERE o.use_date=? AND o.status IN ('CONFIRMED','IN_USE','COMPLETED','PENDING_PAYMENT') "
-      + "AND NOT (o.status='PENDING_PAYMENT' AND o.expires_at<=?) ORDER BY o.status, o.id", [day, clock.nowDb()]) });
+      + "AND NOT (o.status='PENDING_PAYMENT' AND o.expires_at<=?) ORDER BY o.status, o.id", [day, clock.nowDb()]).map(combos.withEnd) });
 }
 function comboAction(c) {
   const id = +c.params.id;
@@ -186,7 +190,7 @@ function comboAction(c) {
 const comboSell = (c) => guard(() => {
   const f = c.form, cash = f.get('method', 'cash') === 'cash';
   const [o, p] = combos.createOrder(intArg(f, 'combo'), clock.localToday(), { channel: 'WALK_IN', createdBy: c.user.id, customerName: f.get('name', '').trim() || 'Khách vãng lai',
-    customerPhone: f.get('phone', '').trim() || null, cashStaff: cash ? c.user : null });
+    customerPhone: f.get('phone', '').trim() || null, cashStaff: cash ? c.user : null, seatCodes: seatMap.parse(f.get('seat')) });
   if (!cash) return redirect(`/pay/${p.code}`);
   flash(`Đã bán combo ${o.code} (thu tiền mặt).`, 'success');
   return redirect('/staff/combos');

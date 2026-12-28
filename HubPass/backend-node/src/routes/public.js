@@ -11,9 +11,8 @@ const settings = require('../services/settings');
 const { BusinessError } = require('../services/common');
 const { DATE_RE, getRoom, intArg, parseRange, ratingMap } = require('./helpers');
 
-/** Ngày hiện trên bảng giờ: còn dưới 3 giờ tới giờ đóng cửa thì hiện ngày mai để bảng không trống. */
-function boardDay() {
-  const start = defaultStart();
+/** Ngày hiện trên bảng giờ: cùng ngày với khung giờ đặt mặc định đầu tiên còn hợp lệ. */
+function boardDay(start = defaultStart()) {
   return start
     ? start.strftime('%Y-%m-%d')
     : clock.localToday();
@@ -142,7 +141,9 @@ function bookingOptions(day) {
 }
 
 function home() {
-  const day = boardDay(), now = clock.nowDb(), [labels, rows] = availability.dayBoard(day);
+  const start = defaultStart();
+  const day = boardDay(start), now = clock.nowDb(), [labels, rows] = availability.dayBoard(day);
+  const bookingSlots = bookingOptions(day);
   const boardWindow = availability.dayWindow(day);
 
   const boardStarts = labels.map((_, i) =>
@@ -152,7 +153,7 @@ function home() {
   );
 
   const validBoardStarts = new Set(
-    bookingOptions(day)
+    bookingSlots
       .filter(slot => slot.hours.includes(1))
       .map(slot => slot.start)
   );
@@ -164,13 +165,6 @@ function home() {
         : { state: 'past', n: 0 }
     );
   }
-  const start = defaultStart();
-
-  const bookingDay = start
-    ? start.strftime('%Y-%m-%d')
-    : clock.localToday();
-
-  const bookingSlots = bookingOptions(bookingDay);
   return render('public/home.html', {
     labels: boardStarts.map(s =>
       s.endsWith(':00') ? s.slice(0, 2) : s
@@ -185,9 +179,9 @@ function home() {
     promos: db.q('SELECT p.*, t.name AS type_name FROM promotions p LEFT JOIN room_types t ON t.id=p.room_type_id '
       + 'WHERE p.active=1 AND p.starts_at<=? AND p.ends_at>=? ORDER BY p.discount_percent DESC', [now, now]),
     vouchers: db.q('SELECT * FROM vouchers WHERE active=1 AND is_public=1 AND starts_at<=? AND ends_at>=? ORDER BY id LIMIT 4', [now, now]),
-    types: db.q('SELECT * FROM room_types ORDER BY capacity DESC'),
+    types: db.q("SELECT t.*, (SELECT image FROM rooms r WHERE r.type_id=t.id AND r.status='ACTIVE' AND r.image IS NOT NULL ORDER BY r.name LIMIT 1) AS image FROM room_types t ORDER BY t.capacity DESC"),
     counts: Object.fromEntries(db.q("SELECT type_id, COUNT(*) n FROM rooms WHERE status='ACTIVE' GROUP BY type_id").map((r) => [r.type_id, r.n])),
-    best: db.q('SELECT r.id, r.name, t.name AS type_name, t.price_per_hour, t.booking_mode, r.capacity, COUNT(b.id) n, '
+    best: db.q('SELECT r.id, r.name, r.image, t.name AS type_name, t.price_per_hour, t.booking_mode, r.capacity, COUNT(b.id) n, '
       + "(SELECT AVG(rating) FROM reviews v WHERE v.room_id=r.id AND v.status='VISIBLE') AS avg_rating "
       + "FROM rooms r JOIN room_types t ON t.id=r.type_id LEFT JOIN bookings b ON b.room_id=r.id AND b.status IN ('CONFIRMED','IN_USE','COMPLETED') "
       + "WHERE r.status='ACTIVE' GROUP BY r.id ORDER BY n DESC LIMIT 4"),
@@ -247,7 +241,8 @@ function roomDetail(c) {
     db.insert('room_views', { user_id: c.user.id, room_id: id, viewed_at: clock.nowDb() });
   } else c.session.set('viewed', [id, ...(c.session.get('viewed') || []).filter((i) => i !== id)].slice(0, 8));
   return render('public/room_detail.html', {
-    room, rt, wished, day: dayArg(c.args), promo: pricing.activePromo(rt.id), today: clock.localToday(), max_date: maxDate(), hall_quota: settings.getInt('hall_booking_quota'),
+    images: db.q('SELECT i.path FROM room_images i JOIN rooms r ON r.id=i.room_id WHERE i.room_id=? ORDER BY (i.path=r.image) DESC, i.id', [id]),
+    room, rt, wished, day: dayArg(c.args), promo: pricing.activePromo(rt.id), today: clock.localToday(), max_date: maxDate(),
     avg: db.q1("SELECT AVG(rating) a, COUNT(*) n FROM reviews WHERE room_id=? AND status='VISIBLE'", [id]),
     reviews: db.q("SELECT v.*, u.full_name FROM reviews v JOIN users u ON u.id=v.user_id WHERE v.room_id=? AND v.status='VISIBLE' ORDER BY v.created_at DESC LIMIT 20", [id]),
     related: db.q("SELECT r.*, t.price_per_hour, t.booking_mode FROM rooms r JOIN room_types t ON t.id=r.type_id WHERE r.status='ACTIVE' AND r.id!=? "
@@ -267,10 +262,10 @@ function menu() {
 }
 
 function floor(c) {
-  const hl = intArg(c.args, 'room', 0), sql = 'SELECT r.*, t.name AS type_name FROM rooms r JOIN room_types t ON t.id=r.type_id';
+  const hl = intArg(c.args, 'room', 0), sql = 'SELECT r.*, t.name AS type_name, t.booking_mode FROM rooms r JOIN room_types t ON t.id=r.type_id';
   const sel = hl ? db.q1(`${sql} WHERE r.id=?`, [hl]) : null, no = sel ? sel.floor : intArg(c.args, 'floor', 1, 1, 9), now = clock.now();
   const list = db.q(`${sql} WHERE r.floor=? AND r.status!='HIDDEN' ORDER BY r.id`, [no]);
-  const states = Object.fromEntries(list.map((r) => [r.id, r.status !== 'ACTIVE' ? 'maint' : availability.isAvailableForBoard(r, now, now.plus(clock.HOUR)) ? 'free' : 'busy']));
+  const states = Object.fromEntries(list.map((r) => [r.id, r.status !== 'ACTIVE' ? 'maint' : (r.booking_mode === 'SEAT' ? availability.isAvailable(r, now, now.plus(clock.HOUR), 'SEATS', 1) : availability.isAvailableForBoard(r, now, now.plus(clock.HOUR))) ? 'free' : 'busy']));
   return render('public/floor.html', { rooms: list, states, floor_no: no, hl, sel, floors: db.q("SELECT DISTINCT floor FROM rooms WHERE status!='HIDDEN' ORDER BY floor").map((x) => x.floor) });
 }
 

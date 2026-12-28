@@ -1,0 +1,178 @@
+diff --git a/HubPass/backend-node/src/routes/customer.js b/HubPass/backend-node/src/routes/customer.js
+index 487ec65..b524351 100644
+--- a/HubPass/backend-node/src/routes/customer.js
++++ b/HubPass/backend-node/src/routes/customer.js
+@@ -20,7 +20,7 @@ const payments = require('../services/payments');
+ const pricing = require('../services/pricing');
+ const settings = require('../services/settings');
+ const { BusinessError } = require('../services/common');
+-const { getRoom, guard, intArg, isLocal, parseRange, PHONE_RE, qtyLines, safeNext, scopeFor } = require('./helpers');
++const { back, getRoom, guard, intArg, isLocal, parseRange, PHONE_RE, qtyLines, safeNext, scopeFor } = require('./helpers');
+ const seatMap = require('../services/seats');
+ const { newPasswordError } = require('./auth');
+ 
+@@ -236,20 +236,29 @@ function toggleWish(c) {
+ const wishlist = (c) => render('customer/wishlist.html', { rows: db.q('SELECT r.*, t.name AS type_name, t.price_per_hour, t.booking_mode FROM wishlist w JOIN rooms r ON r.id=w.room_id '
+   + 'JOIN room_types t ON t.id=r.type_id WHERE w.user_id=? ORDER BY w.created_at DESC', [c.user.id]) });
+ 
++// Đặt mua phải tick đồng ý điều khoản (kiểm tra cả ở server, không chỉ trên trình duyệt)
++const agreed = (h) => (c) => {
++  if (c.method === 'POST' && !c.form.get('agree')) {
++    flash('Vui lòng đọc và đồng ý điều khoản, chính sách trước khi thanh toán.', 'error');
++    return back('/me/bookings');
++  }
++  return h(c);
++};
++
+ module.exports = (r) => {
+   const get = (p, h) => r.get(p, loginRequired(h)), post = (p, h) => r.post(p, loginRequired(h)), both = (p, h) => r.both(p, loginRequired(h));
+   get('/me', me);
+   both('/me/profile', profile);
+   post('/me/password', changePassword);
+-  both('/book', book);
++  both('/book', agreed(book));
+   get('/me/bookings', myBookings);
+   get('/me/bookings/:code', bookingDetail);
+   post('/me/bookings/:code/cancel', cancelBooking);
+-  post('/me/bookings/:code/extend', extendBooking);
++  post('/me/bookings/:code/extend', agreed(extendBooking));
+   post('/me/bookings/:code/reschedule', rescheduleBooking);
+   post('/me/bookings/:code/review', review);
+-  post('/me/bookings/:code/order', orderFood);
+-  post('/combos/buy', buyCombo);
++  post('/me/bookings/:code/order', agreed(orderFood));
++  post('/combos/buy', agreed(buyCombo));
+   get('/me/combos', myCombos);
+   get('/me/combos/:code', comboDetail);
+   post('/me/combos/:code/cancel', cancelCombo);
+diff --git a/HubPass/backend-node/test/agree.test.js b/HubPass/backend-node/test/agree.test.js
+new file mode 100644
+index 0000000..10690ca
+--- /dev/null
++++ b/HubPass/backend-node/test/agree.test.js
+@@ -0,0 +1,17 @@
++'use strict';
++const test = require('node:test');
++const assert = require('node:assert');
++const h = require('./helper');
++const db = require('../src/db');
++
++test('không tick đồng ý điều khoản thì không tạo đơn', async () => {
++  const stop = await h.start();
++  try {
++    const c = await h.Client.as('khach'), count = () => db.val('SELECT COUNT(*) FROM bookings');
++    const before = count(), data = h.form();
++    delete data.agree;
++    await c.post('/book', data);
++    assert.strictEqual(count(), before);
++    assert.match((await c.post('/book', h.form())).location, /^\/pay/);
++  } finally { stop(); }
++});
+diff --git a/HubPass/backend-node/test/helper.js b/HubPass/backend-node/test/helper.js
+index 56c01d2..48629b4 100644
+--- a/HubPass/backend-node/test/helper.js
++++ b/HubPass/backend-node/test/helper.js
+@@ -57,7 +57,7 @@ class Client {
+   webhook(payload, key = 'testkey') { return this.req('POST', '/webhooks/sepay', { body: JSON.stringify(payload), headers: { 'content-type': 'application/json', authorization: `Apikey ${key}` } }); }
+ }
+ const room = (name = 'Phòng nhóm 6-1') => db.q1('SELECT * FROM rooms WHERE name=?', [name]);
+-const form = (x = {}) => ({ room: room().id, date: weekday(), start: '10:00', hours: '2', people: '3', ...x });
++const form = (x = {}) => ({ agree: '1', room: room().id, date: weekday(), start: '10:00', hours: '2', people: '3', ...x });
+ /** Khách đặt phòng và trả tiền xong; trả về đơn. */
+ async function paidBooking(c, x) {
+   const r = await c.post('/book', form(x)), code = r.location?.split('/').at(-1);
+diff --git a/HubPass/backend-node/test/hubpass.test.js b/HubPass/backend-node/test/hubpass.test.js
+index 694cbd8..77e39f2 100644
+--- a/HubPass/backend-node/test/hubpass.test.js
++++ b/HubPass/backend-node/test/hubpass.test.js
+@@ -99,7 +99,7 @@ describe('Đặt phòng', () => {
+     assert.deepEqual([p.method, p.status, !!p.shift_id], ['CASH', 'PAID', true]);
+   });
+   it('mua combo, nhận nước một lần, check-in/out', async () => {
+-    const c = await Client.as('khach'), r = await c.post('/combos/buy', { combo: '1', date: clock.localToday(), voucher: 'COMBO5K' });
++    const c = await Client.as('khach'), r = await c.post('/combos/buy', { agree: '1', combo: '1', date: clock.localToday(), voucher: 'COMBO5K' });
+     await c.post(`${r.location}/simulate`, { mode: 'exact' });
+     const o = () => db.q1('SELECT * FROM combo_orders'), s = await Client.as('letan');
+     assert.deepEqual([o().status, o().total_amount], ['CONFIRMED', 64000]);
+diff --git a/HubPass/backend-node/test/seats.test.js b/HubPass/backend-node/test/seats.test.js
+index de5f15b..c6eea5a 100644
+--- a/HubPass/backend-node/test/seats.test.js
++++ b/HubPass/backend-node/test/seats.test.js
+@@ -17,7 +17,7 @@ test('đặt ghế: không trùng ghế, tự xếp ghế, chọn trên web', as
+     const map = (await c.get(`/book?${q}`)).text;
+     assert.ok(map.includes('name="s_A1"') && map.includes('name="s_J10"'));
+     assert.ok((await c.get(`/book?${q}&s_A1=on&s_A2=on`)).text.includes('A1, A2'));
+-    const res = await c.post('/book', { room: hall.id, date: day, start: '10:00', hours: 1, scope: 'SEATS', s_A1: '1', s_A2: '1' });
++    const res = await c.post('/book', { room: hall.id, date: day, start: '10:00', hours: 1, scope: 'SEATS', agree: '1', s_A1: '1', s_A2: '1' });
+     assert.strictEqual(res.status, 302);
+     const b = db.q1('SELECT * FROM bookings ORDER BY id DESC LIMIT 1');
+     assert.deepStrictEqual(seats.of(b.id), ['A1', 'A2']);
+diff --git a/HubPass/hubpass/templates/customer/book.html b/HubPass/hubpass/templates/customer/book.html
+index 77b02c5..2f4fb2b 100644
+--- a/HubPass/hubpass/templates/customer/book.html
++++ b/HubPass/hubpass/templates/customer/book.html
+@@ -1,4 +1,4 @@
+-{% extends "base.html" %}{% from "macros.html" import csrf %}
++{% extends "base.html" %}{% from "macros.html" import csrf, agree %}
+ {% block title %}Xác nhận đặt phòng{% endblock %}
+ {% block content %}<div class="container"><div class="page-head"><div class="crumbs"><a href="/rooms/{{ room.id }}">{{ room.name }}</a> / Xác nhận</div><h1>Xác nhận đặt phòng</h1></div>
+ {% if err %}<div class="flash error">{{ err }} <a href="/rooms/{{ room.id }}">Chọn giờ khác</a></div>{% endif %}
+@@ -19,6 +19,6 @@
+   <p id="sum-err" class="errtxt" role="alert" hidden></p>
+   <p class="small muted mt-s">Bạn có {{ hold }} phút để thanh toán sau khi bấm nút bên dưới; quá hạn chỗ sẽ được nhả. Hủy trước {{ cancel_hours }} giờ hoàn 100% – xem <a href="/p/refund-policy">chính sách</a>.</p>
+   {% if pend >= 2 %}<div class="flash warn">Bạn đang có {{ pend }} đơn chờ thanh toán. <a href="/me/bookings">Xử lý trước</a>.</div>{% endif %}
+-  <button class="btn btn-block" type="submit" {{ 'disabled' if err or need_verify else '' }}>Tiếp tục thanh toán</button></aside>
++  {{ agree() }}<button class="btn btn-block" type="submit" {{ 'disabled' if err or need_verify else '' }}>Tiếp tục thanh toán</button></aside>
+ </div></form></div>{% endblock %}
+ {% block scripts %}<script src="{{ url_for('static', filename='js/booking.js') }}"></script>{% endblock %}
+diff --git a/HubPass/hubpass/templates/customer/booking_detail.html b/HubPass/hubpass/templates/customer/booking_detail.html
+index aa8e2f9..d73d02e 100644
+--- a/HubPass/hubpass/templates/customer/booking_detail.html
++++ b/HubPass/hubpass/templates/customer/booking_detail.html
+@@ -1,4 +1,4 @@
+-{% extends "base.html" %}{% from "macros.html" import badge, csrf, stars %}
++{% extends "base.html" %}{% from "macros.html" import badge, csrf, stars, agree %}
+ {% block title %}Đơn {{ b.code }}{% endblock %}
+ {% block content %}<div class="container"><div class="page-head"><div class="crumbs"><a href="/me/bookings">Đơn của tôi</a> / {{ b.code }}</div><h1>Đơn {{ b.code }}</h1><div class="row">{{ badge(b.status) }}{{ badge(b.payment_status) }}</div></div>
+ {% if pend %}<div class="flash warn row between"><span>Đơn đang chờ thanh toán{% if pend.expires_at %} (giữ chỗ đến {{ pend.expires_at|tm }}){% endif %}.</span><a class="btn btn-sm" href="/pay/{{ pend.code }}">Thanh toán ngay</a></div>{% endif %}
+@@ -11,11 +11,11 @@
+ <div class="panel"><h2>Thanh toán</h2><dl class="kv"><dt>Tiền phòng (đã gồm gia hạn)</dt><dd class="money">{{ (b.base_amount)|vnd }}</dd>{% if b.promo_discount %}<dt>Ưu đãi {{ b.discount_label or '' }}</dt><dd class="money">-{{ b.promo_discount|vnd }}</dd>{% endif %}{% if b.voucher_discount %}<dt>Voucher</dt><dd class="money">-{{ b.voucher_discount|vnd }}</dd>{% endif %}{% if b.addons_amount %}<dt>Đồ ăn, nước + phí</dt><dd class="money">{{ b.addons_amount|vnd }}</dd>{% endif %}<dt><strong>Tổng</strong></dt><dd class="money">{{ b.total_amount|vnd }}</dd>{% if b.refunded_amount %}<dt>Đã hoàn</dt><dd class="money">{{ b.refunded_amount|vnd }}</dd>{% endif %}{% if b.surcharge_amount %}<dt>Phụ phí quá giờ</dt><dd class="money">{{ b.surcharge_amount|vnd }} {{ '(đã thu)' if b.surcharge_paid else '(thu tại quầy)' }}</dd>{% endif %}</dl>
+ {% if d.refunds %}<h3 class="mt">Hoàn tiền</h3>{% for r in d.refunds %}<p class="small">{{ r.amount|vnd }} – {{ r.reason }} {{ badge(r.status) }}{% if r.bank_ref %} · mã GD {{ r.bank_ref }}{% endif %}</p>{% endfor %}{% endif %}</div>
+ {% for o, its in d.fnb %}<div class="panel"><h3>Đồ ăn, nước {{ o.code }} {{ badge(o.status) }}</h3><p class="small">{% for i in its %}{{ i.qty }}× {{ i.name }}{{ ', ' if not loop.last }}{% endfor %} · giao tới {{ o.location_text }}</p></div>{% endfor %}
+-{% if items %}<form class="panel" method="post" action="/me/bookings/{{ b.code }}/order">{{ csrf() }}<h2>Gọi thêm đồ ăn, nước</h2><p class="small muted">Giao tới phòng, phí phục vụ {{ fee|vnd }}. Thanh toán trước qua QR.</p><div class="grid g2">{% for i in items %}{% if i.status == 'AVAILABLE' %}<div class="row between"><label for="o{{ i.id }}">{{ i.name }} <span class="small muted">{{ i.price|vnd }}</span></label><input id="o{{ i.id }}" type="number" min="0" max="20" value="0" name="qty_{{ i.id }}" style="width:80px"></div>{% endif %}{% endfor %}</div><button class="btn mt-s" type="submit">Tiếp tục thanh toán</button></form>{% endif %}
++{% if items %}<form class="panel" method="post" action="/me/bookings/{{ b.code }}/order">{{ csrf() }}<h2>Gọi thêm đồ ăn, nước</h2><p class="small muted">Giao tới phòng, phí phục vụ {{ fee|vnd }}. Thanh toán trước qua QR.</p><div class="grid g2">{% for i in items %}{% if i.status == 'AVAILABLE' %}<div class="row between"><label for="o{{ i.id }}">{{ i.name }} <span class="small muted">{{ i.price|vnd }}</span></label><input id="o{{ i.id }}" type="number" min="0" max="20" value="0" name="qty_{{ i.id }}" style="width:80px"></div>{% endif %}{% endfor %}</div>{{ agree() }}<button class="btn mt-s" type="submit">Tiếp tục thanh toán</button></form>{% endif %}
+ {% if can_review %}<form class="panel" method="post" action="/me/bookings/{{ b.code }}/review">{{ csrf() }}<h2>Đánh giá phòng</h2><div class="field"><label for="rating">Số sao</label><select id="rating" name="rating"><option value="">Chọn…</option>{% for i in [5,4,3,2,1] %}<option value="{{ i }}">{{ i }} sao</option>{% endfor %}</select></div><div class="field"><label for="comment">Nhận xét</label><textarea id="comment" name="comment" maxlength="1000"></textarea></div><button class="btn" type="submit">Gửi đánh giá</button></form>
+ {% elif d.review %}<div class="panel"><h3>Đánh giá của bạn</h3>{{ stars(d.review.rating) }}<p>{{ d.review.comment }}</p></div>{% endif %}
+ </div><div class="stack">
+-{% if can_extend %}<form class="panel" method="post" action="/me/bookings/{{ b.code }}/extend">{{ csrf() }}<h3>Gia hạn</h3><p class="small muted">Chỉ gia hạn được nếu phòng chưa có người đặt ngay sau đó. Thanh toán phần gia hạn trước.</p><div class="field"><label for="mins">Thêm</label><select id="mins" name="minutes">{% for m in [step, step*2, step*4] %}<option value="{{ m }}">{{ m }} phút</option>{% endfor %}</select></div><button class="btn btn-sm" type="submit">Gia hạn</button></form>{% endif %}
++{% if can_extend %}<form class="panel" method="post" action="/me/bookings/{{ b.code }}/extend">{{ csrf() }}<h3>Gia hạn</h3><p class="small muted">Chỉ gia hạn được nếu phòng chưa có người đặt ngay sau đó. Thanh toán phần gia hạn trước.</p><div class="field"><label for="mins">Thêm</label><select id="mins" name="minutes">{% for m in [step, step*2, step*4] %}<option value="{{ m }}">{{ m }} phút</option>{% endfor %}</select></div>{{ agree() }}<button class="btn btn-sm" type="submit">Gia hạn</button></form>{% endif %}
+ {% if can_resched %}<form class="panel" method="post" action="/me/bookings/{{ b.code }}/reschedule">{{ csrf() }}<h3>Đổi lịch (miễn phí 1 lần)</h3><p class="small muted">Cùng phòng, cùng thời lượng, khung giờ mới có giá bằng hoặc thấp hơn.</p><div class="field"><label for="rd">Ngày mới</label><input id="rd" type="date" name="date" min="{{ today }}" required></div><div class="field"><label for="rs">Giờ bắt đầu mới</label><input id="rs" type="time" name="start" step="3600" required></div><button class="btn btn-sm btn-ghost" type="submit">Đổi lịch</button></form>{% endif %}
+ {% if b.status in ('PENDING_PAYMENT','CONFIRMED') %}<form class="panel" method="post" action="/me/bookings/{{ b.code }}/cancel" data-confirm="Bạn chắc chắn muốn hủy đơn này?">{{ csrf() }}<h3>Hủy đơn</h3>{% if b.status == 'CONFIRMED' %}<p class="small">Nếu hủy bây giờ bạn được hoàn <strong>{{ pct }}%</strong> tiền phòng = <strong>{{ refund|vnd }}</strong>. <a href="/p/refund-policy">Chính sách</a></p>{% endif %}<div class="field"><label for="rs2">Lý do (tùy chọn)</label><input id="rs2" name="reason" maxlength="200"></div><button class="btn btn-danger btn-sm" type="submit">Hủy đơn</button></form>{% endif %}
+ {% if d.logs %}<div class="panel"><h3>Lịch sử ra vào</h3><ul class="timeline">{% for l in d.logs %}<li>{{ l.at|dt }} · {{ l.action }} · {{ 'Thành công' if l.result == 'OK' else 'Từ chối' }}{% if l.reason %}<br><span class="small muted">{{ l.reason }}</span>{% endif %}</li>{% endfor %}</ul></div>{% endif %}
+diff --git a/HubPass/hubpass/templates/macros.html b/HubPass/hubpass/templates/macros.html
+index 01c2eb5..8e891fb 100644
+--- a/HubPass/hubpass/templates/macros.html
++++ b/HubPass/hubpass/templates/macros.html
+@@ -11,3 +11,4 @@
+ {% macro stars(r) %}{% if r %}<span class="stars" aria-label="{{ r }} trên 5 sao">{% for i in range(1,6) %}{% if i <= r|round(0, 'floor') or (i - r) < 0.5 and r >= i - 0.5 %}★{% else %}<span class="off">★</span>{% endif %}{% endfor %}</span>{% else %}<span class="muted small">Chưa có đánh giá</span>{% endif %}{% endmacro %}
+ {% macro pager(page, pages) %}{% if pages > 1 %}<div class="row mt-s">{% if page > 1 %}<a class="btn btn-ghost btn-sm" href="?{{ dict(request.args.to_dict(), page=page-1)|urlencode }}">← Trước</a>{% endif %}<span class="muted small">Trang {{ page }}/{{ pages }}</span>{% if page < pages %}<a class="btn btn-ghost btn-sm" href="?{{ dict(request.args.to_dict(), page=page+1)|urlencode }}">Sau →</a>{% endif %}</div>{% endif %}{% endmacro %}
+ {% macro thumb(room, big=false) %}<div class="thumb {{ 'ink' if (room.theme or '') == 'ink' else '' }} {{ 'lg' if big else '' }}">{% if room.image %}<img src="{{ room.image }}" alt="{{ room.name }}" loading="lazy">{% endif %}<div class="cap">{{ room.capacity }}<small>{{ 'chỗ' if room.booking_mode == 'SEAT' else 'người' }}</small></div></div>{% endmacro %}
++{% macro agree() %}<label class="check" style="margin-bottom:.8rem;align-items:flex-start"><input type="checkbox" name="agree" value="1" required> <span>Tôi đã đọc và đồng ý tất cả <a href="/p/terms" target="_blank">điều khoản</a>, <a href="/p/refund-policy" target="_blank">chính sách hủy và hoàn tiền</a>, <a href="/p/privacy" target="_blank">chính sách bảo mật</a> và <a href="/p/rules" target="_blank">nội quy</a>.</span></label>{% endmacro %}
+diff --git a/HubPass/hubpass/templates/public/combos.html b/HubPass/hubpass/templates/public/combos.html
+index 8849614..2b1b81f 100644
+--- a/HubPass/hubpass/templates/public/combos.html
++++ b/HubPass/hubpass/templates/public/combos.html
+@@ -1,4 +1,4 @@
+-{% extends "base.html" %}{% from "macros.html" import csrf %}
++{% extends "base.html" %}{% from "macros.html" import csrf, agree %}
+ {% block title %}Combo chỗ ngồi{% endblock %}
+ {% block content %}<div class="container"><div class="page-head"><h1>Combo chỗ ngồi trong ngày</h1><p class="muted">Một chỗ ở khu học chung không giới hạn giờ trong ngày, kèm đồ uống. Số combo mỗi ngày có hạn để bảo đảm có chỗ.</p></div>
+ <form method="get" class="row mb"><div class="field" style="margin:0"><label for="d">Ngày sử dụng</label><input id="d" type="date" name="date" value="{{ day }}" min="{{ today }}" max="{{ max_date }}" data-autosubmit></div>
+@@ -6,6 +6,6 @@
+ <div class="grid g2">{% for c in combos %}<div class="panel"><h2>{{ c.name }}</h2><p>{{ c.description }}</p><p class="small muted">Đồ uống: {{ c.drink_name }}</p><p class="price">{{ c.price|vnd }}</p>
+ {% if me and me.role == 'CUSTOMER' %}<form method="post" action="/combos/buy">{{ csrf() }}<input type="hidden" name="combo" value="{{ c.id }}"><input type="hidden" name="date" value="{{ day }}">
+ <div class="field"><label for="v{{ c.id }}">Mã giảm giá (nếu có)</label><input id="v{{ c.id }}" name="voucher" placeholder="Ví dụ COMBO5K"></div>
+-<button class="btn btn-hl btn-block" type="submit" {{ 'disabled' if status.left <= 0 else '' }}>{{ 'Hết combo' if status.left <= 0 else 'Mua cho ngày ' ~ day|dmy }}</button></form>
++{{ agree() }}<button class="btn btn-hl btn-block" type="submit" {{ 'disabled' if status.left <= 0 else '' }}>{{ 'Hết combo' if status.left <= 0 else 'Mua cho ngày ' ~ day|dmy }}</button></form>
+ {% elif me %}<p class="muted small">Chỉ tài khoản khách hàng mua online. Nhân viên bán tại quầy.</p>{% else %}<a class="btn btn-block" href="/login?next=/combos">Đăng nhập để mua</a>{% endif %}</div>{% endfor %}</div>
+ <p class="muted small mt">Khu học chung đang có {{ hall.seats_in_use + hall.combos_in_use }}/{{ hall.capacity }} người. Combo không hoàn tiền sau khi đã check-in; hủy trước ngày dùng theo <a href="/p/refund-policy">chính sách hoàn tiền</a>.</p></div>{% endblock %}
