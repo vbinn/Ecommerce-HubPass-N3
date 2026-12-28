@@ -94,7 +94,8 @@ exports.onBookingPaid = (id) => {
   }
   const code = access.issueForBooking(b), room = db.q1('SELECT name FROM rooms WHERE id=?', [b.room_id]);
   notify.notifyUser(b.user_id, 'BOOKING', 'Đặt phòng thành công',
-    `${room.name} · ${clock.fmtDt(b.start_at)} – ${clock.fmtTime(b.end_at)}. Mã vào phòng: ${code}.`, `/me/bookings/${b.code}`, { email: true });
+    `Đơn ${b.code} · ${b.total_amount ? 'Đã thanh toán ' + clock.vnd(b.total_amount) : 'Miễn phí'}. ${room.name} · ${clock.fmtDt(b.start_at)} – ${clock.fmtTime(b.end_at)}. Mã vào phòng: ${code}.`,
+    `/me/bookings/${b.code}`, { email: true });
 };
 
 // ---------- hủy / hoàn tiền ----------
@@ -197,7 +198,8 @@ exports.onExtensionPaid = (id, payment, meta) => {
     [newEnd, payment.amount, payment.amount, id]);
   const ac = access.activeCode('booking', id);
   if (ac) db.x('UPDATE access_codes SET valid_until=? WHERE id=?', [clock.toDb(clock.fromDb(newEnd).plus(settings.getInt('code_after_end_minutes') * clock.MIN)), ac.id]);
-  notify.notifyUser(b.user_id, 'BOOKING', 'Gia hạn thành công', `Đơn ${b.code} kết thúc lúc ${clock.fmtTime(newEnd)}.`, `/me/bookings/${b.code}`);
+  notify.notifyUser(b.user_id, 'BOOKING', 'Gia hạn thành công',
+    `Đơn ${b.code} đã thanh toán ${clock.vnd(payment.amount)} tiền gia hạn. Giờ kết thúc mới: ${clock.fmtDt(newEnd)}.`, `/me/bookings/${b.code}`);
 };
 
 // ---------- đổi lịch ----------
@@ -252,7 +254,12 @@ exports.markNoShow = (b0, staff = null, force = false) => {
 };
 exports.noShowCount = (userId) => db.val("SELECT COUNT(*) FROM bookings WHERE user_id=? AND status='NO_SHOW' AND start_at>?",
   [userId, clock.toDb(clock.now().minus(30 * clock.DAY))], 0);
-exports.onSurchargePaid = (id) => db.x('UPDATE bookings SET surcharge_paid=1 WHERE id=?', [id]);
+exports.onSurchargePaid = (id) => {
+  const b = byId(id);
+  db.x('UPDATE bookings SET surcharge_paid=1 WHERE id=?', [id]);
+  notify.notifyUser(b.user_id, 'PAYMENT', 'Đã thanh toán phụ phí quá giờ',
+    `Đơn ${b.code} đã thanh toán phụ phí ${clock.vnd(b.surcharge_amount)}.`, `/me/bookings/${b.code}`);
+};
 
 /** Khôi phục đơn đã hết hạn khi tiền đến muộn (chỉ khi phòng còn trống). */
 exports.restoreForPayment = (p) => {

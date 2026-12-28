@@ -33,7 +33,9 @@ exports.expirePending = () => db.tx(() => {
       db.x("UPDATE fnb_orders SET status='EXPIRED' WHERE id=?", [o.id]);
       fnb.restoreStock(o.id);
     }
-    notify.notifyUser(b.user_id, 'BOOKING', 'Đơn giữ chỗ đã hết hạn', `Đơn ${b.code} chưa được thanh toán nên đã tự hủy.`);
+    notify.notifyUser(b.user_id, 'BOOKING', 'Đơn giữ chỗ đã hết hạn',
+      `Đơn ${b.code} đã hết hạn. ${partial ? 'Khoản thanh toán ' + clock.vnd(partial) + ' đang chờ hoàn.' : 'Chưa nhận được thanh toán.'}`,
+      `/me/bookings/${b.code}`);
     n++;
   }
   for (const b of db.q('SELECT * FROM bookings WHERE pending_end_at IS NOT NULL AND pending_expires_at<=?', [now])) {
@@ -71,21 +73,27 @@ exports.autoNoShow = () => {
   return n;
 };
 
-exports.sendReminders = () => {
+exports.sendReminders = () => db.tx(() => {
   const now = clock.now();
   let n = 0;
-  const remind = (status, col, flag, minutes, title, body, email = false) => {
-    for (const b of db.q(`SELECT * FROM bookings WHERE status=? AND ${col}>? AND ${col}<=? AND ${flag}=0`, [status, clock.toDb(now), clock.toDb(now.plus(minutes * clock.MIN))])) {
+  const remind = (status, col, flag, minutes, title, body, email = false, minLeft = 0) => {
+    const rows = db.q(`SELECT * FROM bookings WHERE status=? AND payment_status='PAID' AND user_id IS NOT NULL
+      AND ${col}>? AND ${col}<=? AND ${flag}=0`,
+      [status, clock.toDb(now.plus(minLeft * clock.MIN)), clock.toDb(now.plus(minutes * clock.MIN))]);
+    for (const b of rows) {
       db.x(`UPDATE bookings SET ${flag}=1 WHERE id=?`, [b.id]);
       notify.notifyUser(b.user_id, 'REMINDER', title, body(b), `/me/bookings/${b.code}`, { email });
       n++;
     }
   };
-  remind('CONFIRMED', 'start_at', 'reminded_2h', 120, 'Sắp đến giờ đặt phòng', (b) => `Đơn ${b.code} bắt đầu lúc ${clock.fmtTime(b.start_at)}. Mã vào phòng có trong trang đơn.`, true);
-  remind('CONFIRMED', 'start_at', 'reminded_15m', 15, '15 phút nữa đến giờ', (b) => `Đơn ${b.code} sắp bắt đầu.`);
-  remind('IN_USE', 'end_at', 'reminded_end', 10, 'Còn 10 phút là hết giờ', (b) => `Đơn ${b.code} sắp kết thúc. Bạn có thể gia hạn nếu cần.`);
+  // Nếu đơn mới được xác nhận sát giờ, chỉ gửi lời nhắc gần nhất.
+  const start = (b) => `Đơn ${b.code} bắt đầu lúc ${clock.fmtDt(b.start_at)}. Xem mã vào phòng trong chi tiết đơn.`;
+  remind('CONFIRMED', 'start_at', 'reminded_2h', 120, 'Nhắc lịch đặt phòng', start, true, 15);
+  remind('CONFIRMED', 'start_at', 'reminded_15m', 15, 'Sắp đến giờ nhận phòng', start);
+  remind('IN_USE', 'end_at', 'reminded_end', 10, 'Sắp hết giờ sử dụng phòng',
+    (b) => `Đơn ${b.code} kết thúc lúc ${clock.fmtDt(b.end_at)}. Bạn có thể kiểm tra khả năng gia hạn trong chi tiết đơn.`);
   return n;
-};
+});
 
 exports.runAll = () => ({ expired: exports.expirePending(), no_show: exports.autoNoShow(), reminders: exports.sendReminders() });
 

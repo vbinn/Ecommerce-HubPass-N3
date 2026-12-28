@@ -154,7 +154,11 @@ describe('SePay Payment Gateway Sandbox', () => {
     const poll = async () => (await c.get('/api' + url + '/status')).json();
     assert.equal((await poll()).status, 'PENDING');
     assert.equal(db.val('SELECT COUNT(*) FROM access_codes WHERE booking_id=?', [p.ref_id]), 0);
+    const booking = db.q1('SELECT user_id, code FROM bookings WHERE id=?', [p.ref_id]);
+    const notices = () => db.q("SELECT user_id FROM notifications WHERE kind='BOOKING' AND link=?", ['/me/bookings/' + booking.code]);
+    assert.equal(notices().length, 0);
     for (let i = 0; i < 2; i++) assert.equal((await send()).status, 200);
+    assert.deepEqual(notices().map(n => n.user_id), [booking.user_id]);
     const state = await poll();
     assert.equal(state.status, 'PAID');
     await checkTicket(state.next);
