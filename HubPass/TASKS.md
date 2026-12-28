@@ -46,14 +46,14 @@
 - [ ] F34 Figma, màu, font, component chung (xong trong tuần 1 - đầu tuần 2)
 - [ ] Bảng `membership_tiers`, `vouchers` và dữ liệu mẫu
 
-### Tùng – Auth & Payment (`feature/auth-sepay`)
+### Tùng – Auth & Payment (`feature/auth-payment`)
 - [x] F01 Đăng ký, đăng nhập, đăng xuất, quản lý phiên
 - [ ] F03 Phân quyền Customer/Admin
 - [x] F02 Cập nhật thông tin cá nhân
 - [ ] Băm mật khẩu, bảo vệ API key
-- [ ] F13 Tích hợp SePay: QR chuyển khoản
-- [ ] Webhook: xác minh giao dịch, chống ghi nhận trùng
-- [ ] Tài liệu cấu hình SePay + test case
+- [x] F13 Tích hợp VietQR động, VA và SePay Checkout Sandbox
+- [x] Xác minh giao dịch qua Webhook/IPN và chống ghi nhận trùng
+- [x] Tài liệu cấu hình SePay và test case F13
 
 ### Bình – Combo & Dashboard (`feature/combo-dashboard`)
 - [ ] F29 Khung Admin Dashboard (tổng hợp phòng, booking, khách)

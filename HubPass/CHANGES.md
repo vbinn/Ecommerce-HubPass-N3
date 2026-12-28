@@ -1,3 +1,12 @@
+# CHANGES – 28/12/2026: F13 – Tích hợp thanh toán SePay
+
+- Checkout tự điều chỉnh theo kích thước màn hình. Khách chọn VietQR động hoặc SePay Checkout Sandbox mà không tạo đơn mới hay đặt lại thời gian giữ chỗ.
+- VietQR dùng số tiền còn phải trả và mã thanh toán của từng đơn. Bổ sung cấu hình mẫu cho tài khoản ảo (VA) trong SePay Test Mode.
+- Backend xác thực Webhook/IPN, đối chiếu tài khoản nhận, mã và số tiền theo từng phương thức, ngăn ghi nhận trùng. Sau khi xác nhận thanh toán, hệ thống tự chuyển đến trang kết quả và hiển thị vé QR check-in cho đơn đặt phòng hợp lệ.
+- Rút gọn thông báo khi chuyển thiếu hoặc thừa, giữ nguyên quy tắc đối soát và hoàn tiền.
+
+---
+
 # CHANGES – 25/12/2026: F02 – Quản lý thông tin cá nhân
 
 - Hồ sơ dùng chung với F01 quy tắc kiểm tra họ tên và số điện thoại Việt Nam bắt buộc. Email chỉ đọc, bên dưới hiển thị trạng thái xác minh và liên kết gửi lại nếu chưa xác minh.

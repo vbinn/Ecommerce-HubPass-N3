@@ -42,7 +42,7 @@ Xem và quản lý CSDL bằng DBeaver: `docs/DBEAVER.md`, câu SQL mẫu ở `d
 
 ### Thử nhanh toàn bộ luồng (5 phút)
 1. Đăng nhập **khach@hubpass.local** → **Phòng** → chọn phòng → chọn ngày, giờ trên lịch → *Tiếp tục đặt phòng* → nhập voucher `HUBPASS20K` → *Tiếp tục thanh toán*.
-2. Ở trang thanh toán bấm **“Chuyển đủ tiền”** (mô phỏng webhook SePay; hoặc thử *Chuyển thiếu/Chuyển thừa*). Đơn chuyển sang *Đã xác nhận* và hiện **vé QR + mã 8 ký tự**.
+2. Ở trang thanh toán, chọn **VietQR** hoặc **SePay Checkout Sandbox**. Khi demo cục bộ, có thể mở **Mô phỏng Webhook SePay** và bấm **Chuyển đủ tiền**. Sau khi backend xác nhận thanh toán, trang tự chuyển đến **vé QR + mã 8 ký tự**.
 3. Đăng nhập **letan@hubpass.local** → **Quầy lễ tân**. Đơn tương lai chưa đến giờ check-in (mở trước giờ bắt đầu 15 phút) nên sẽ báo “Chưa đến giờ”. Để thử check-in ngay, đặt phòng cho khung giờ gần hiện tại, hoặc xem phần “Tua đồng hồ” dưới đây.
 4. **Khách vãng lai:** lễ tân → *Khách vãng lai* → *Ca làm việc* (mở ca trước) → tạo đơn thu tiền mặt.
 5. **Admin** → Dashboard, *Đối soát*, *Hoàn tiền*, *Cấu hình*, *Nhật ký*.
@@ -52,16 +52,23 @@ Khi viết test, dùng `goTo(...)` trong `backend-node/test/helper.js` (gọi `c
 
 ---
 
-## 2. Cấu hình SePay thật (không bắt buộc khi học)
+## 2. Cấu hình thử nghiệm SePay (F13)
 
-1. Tạo tài khoản SePay, liên kết ngân hàng, bật nhận biết mã thanh toán với tiền tố `HP`.
-2. Tạo **Webhook** trỏ tới `https://<địa-chỉ-công-khai>/webhooks/sepay`, kiểu chứng thực **API Key**.
-3. Địa chỉ công khai khi chạy trên máy: dùng ngrok hoặc Cloudflare Tunnel trỏ về `127.0.0.1:5000`.
-4. Sao chép `.env.example` thành `.env`, điền `SEPAY_BANK`, `SEPAY_ACCOUNT`, `SEPAY_API_KEY` (trùng khóa đã tạo), khởi động lại server. Trang thanh toán sẽ hiện QR thật từ `qr.sepay.vn`.
-5. Thử webhook bằng lệnh: `npm run webhook -- <MÃ_THANH_TOÁN> <SỐ_TIỀN>` (trong `backend-node`).
-6. Khi chạy thật: đặt `DEV_SIMULATOR=0`, `SHOW_DEV_LINKS=0`, `COOKIE_SECURE=1` (qua HTTPS).
+**Chỉ dùng dữ liệu và giao dịch giả lập. Không chuyển tiền thật.**
 
-Định dạng webhook và QR được đối chiếu với tài liệu SePay (developer.sepay.vn) tại thời điểm viết mã; nhóm nên đọc lại tài liệu hiện hành trước khi demo.
+1. Nếu chưa có `.env`, sao chép từ `.env.example`. Trước khi mở cổng công khai, đặt `DEV_SIMULATOR=0`, `SHOW_DEV_LINKS=0` và khởi động lại backend. Không đưa `.env` lên GitHub.
+2. Trong [VS Code Dev Tunnels](https://code.visualstudio.com/docs/debugtest/port-forwarding), mở **Ports → Forward a Port**, nhập `5000`, nhấp phải vào cổng và chọn **Port Visibility → Public**. Đặt `BASE_URL` bằng URL HTTPS công khai. Trên SePay, ghép URL này với từng đường dẫn dưới đây để gửi thông báo về backend.
+3. **VietQR Test Mode – `/webhooks/sepay`**. Cấu hình ngân hàng, tài khoản gốc và tiền tố mã thanh toán theo mẫu. Chỉ điền `SEPAY_VA` khi dùng tài khoản ảo. Backend xác thực Webhook bằng API Key, kiểm tra tài khoản gốc, VA nếu có, mã thanh toán và số tiền nhận.
+4. **SePay Checkout Sandbox – `/webhooks/sepay-ipn`**. Chọn môi trường `sandbox`, cấu hình Merchant và IPN Secret Key riêng. Backend xác thực IPN, đối chiếu mã hóa đơn, số tiền và trạng thái giao dịch. Nếu IPN đến chậm khi khách quay lại, backend tra cứu đơn qua REST API và đối chiếu mã giao dịch để tránh ghi nhận trùng.
+
+**Kiểm thử:** Khởi động lại backend sau khi cấu hình, mở HubPass qua URL HTTPS và tạo một đơn đặt phòng riêng cho mỗi phương thức.
+
+- **VietQR:** kiểm tra QR, số tiền và mã thanh toán. Trong SePay Test Mode, mô phỏng giao dịch tiền vào đúng tài khoản, số tiền và nội dung. Kiểm tra Webhook trả HTTP 200.
+- **Checkout:** chọn SePay Checkout, hoàn tất thanh toán giả lập trên Sandbox và quay lại HubPass. Kiểm tra đơn chỉ được xác nhận một lần, kể cả khi IPN đến sau kết quả REST.
+
+Với cả hai phương thức, kiểm tra trạng thái thanh toán chuyển sang `PAID`, đơn đặt phòng chuyển sang `CONFIRMED` và HubPass tự mở trang thành công có vé QR check-in. Đóng cổng Public khi thử xong.
+
+**Tài liệu SePay:** [VietQR](https://developer.sepay.vn/vi/tien-ich-khac/tao-qr-code) · [Webhook](https://developer.sepay.vn/vi/sepay-webhooks/tich-hop-webhook) · [IPN](https://developer.sepay.vn/vi/cong-thanh-toan/IPN) · [REST API tra cứu đơn hàng](https://developer.sepay.vn/vi/cong-thanh-toan/API/don-hang/chi-tiet-don-hang).
 
 ---
 
@@ -130,14 +137,14 @@ GV sẽ chọn ngẫu nhiên một bạn trình bày **cả hệ thống** và y
 cd backend-node
 npm test
 ```
-23 test (vài giây), chạy trên CSDL tạm nên không đụng dữ liệu của bạn. Kết quả đã chạy: `docs/TEST_RESULTS.txt`. Danh sách: `docs/TEST_CASES.md`. Bảo mật: `docs/SECURITY.md`.
+Các test chạy trên CSDL tạm. Xem [danh sách và kết quả kiểm thử](docs/TEST_CASES.md) và [kiểm tra bảo mật](docs/SECURITY.md).
 
 ---
 
 ## 6. Giới hạn đã biết (nói thật để nhóm không bị bất ngờ khi bảo vệ)
 
 - **Đã kiểm thử bằng công cụ AI** trên Linux (Node.js 22) với trình duyệt giả lập. **Chưa chạy thử trên Windows/macOS, chưa có người dùng thật kiểm tay, chưa kiểm thử tải.** Nhóm phải tự chạy, thao tác và chụp minh chứng có ngày giờ.
-- **SePay thật chưa được thử** vì cần tài khoản và địa chỉ công khai. Luồng được kiểm thử bằng webhook mô phỏng cùng định dạng và xác thực. Cần thử với SePay thật trước khi demo.
+- **SePay:** kết quả Test Mode chưa đủ để xác nhận toàn bộ luồng Checkout Sandbox hoặc khả năng vận hành Live.
 - **Hoàn tiền thủ công:** hệ thống ghi yêu cầu, admin chuyển khoản và nhập mã giao dịch.
 - **IoT chỉ mô phỏng** (`/staff/door`, `POST /api/iot/open`). Chưa có phần cứng.
 - **Email** mặc định chỉ ghi vào Admin → Hộp thư email và in ra console; cấu hình SMTP để gửi thật.

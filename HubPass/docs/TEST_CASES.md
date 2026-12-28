@@ -1,6 +1,6 @@
 # Danh sách test tự động
 
-Tổng cộng **28** test trong `backend-node/test/hubpass.test.js`. Chạy `npm test` trong thư mục `backend-node`. Kết quả sau khi hoàn thiện F02 là **28/28 PASS**. File `docs/TEST_RESULTS.txt` lưu kết quả lần chạy trước với 23 test.
+Chạy `npm test` trong thư mục `backend-node`. Bảng dưới liệt kê các test trong `backend-node/test/hubpass.test.js` tại commit `e2cf1af`. File `docs/TEST_RESULTS.txt` lưu kết quả cũ với 23 test.
 
 Bản Python trước đây có 136 test nhỏ hơn, phủ nhiều trường hợp hơn (hạn mức phòng 100 chỗ, phụ phí quá giờ, đối soát…). Khi sửa các phần này, hãy viết thêm test.
 
@@ -34,5 +34,33 @@ Bản Python trước đây có 136 test nhỏ hơn, phủ nhiều trường h�
 | 26 | Hồ sơ F02 | chuẩn hóa hồ sơ, giữ email và chỉ ghi audit khi lưu thành công |
 | 27 | Hồ sơ F02 | hiển thị trạng thái email và gửi lại xác minh qua form riêng |
 | 28 | Hồ sơ F02 | kiểm tra mật khẩu cũ, trùng, độ mạnh và xác nhận trước khi đổi |
+| 29 | SePay F13 | ký đúng dữ liệu đơn, kiểm tra chủ đơn và không xác nhận thanh toán chỉ từ URL trả về |
+| 30 | SePay F13 | VietQR và Checkout dùng chung thời hạn, mã và số tiền còn thiếu |
+| 31 | SePay F13 | chọn phương thức còn khả dụng khi thiếu cấu hình, không hiện QR giả |
+| 32 | SePay F13 | Webhook đến muộn trước khi tác vụ nền chạy không cấp vé hoặc cho trả lại |
+| 33 | SePay F13 | kiểm tra số tiền, tài khoản nhận, chiều giao dịch và mã mâu thuẫn |
+| 34 | SePay F13 | IPN và Webhook cùng UUID không cộng tiền hoặc tạo yêu cầu hoàn trùng |
+| 35 | SePay F13 | kiểm tra quyền xem vé, trạng thái thanh toán và hiệu lực mã |
+| 36 | SePay F13 | hiển thị vé khi IPN đến trước lúc khách quay lại |
+| 37 | SePay F13 | chờ xác minh khi khách quay lại trước IPN, chuyển đúng trang vé sau IPN lặp |
+| 38 | SePay F13 | thông báo khi chờ lâu và tiếp tục kiểm tra đến khi nhận trạng thái đã trả |
+| 39 | SePay F13 | hủy, lỗi hoặc hết hạn không cấp vé |
+| 40 | SePay F13 | REST xác minh thành công, IPN cùng UUID không ghi nhận lần hai |
+| 41 | SePay F13 | REST từ chối dữ liệu sai và không ghi đè IPN đến trước |
+| 42 | SePay F13 | kiểm tra xác thực IPN độc lập |
+| 43 | SePay F13 | ghi nhận IPN một lần khi thông tin khách là `null` |
+| 44 | SePay F13 | ghi nhận IPN một lần khi thiếu trường thông tin khách |
+| 45 | SePay F13 | từ chối IPN có thông tin khách sai kiểu |
+| 46 | SePay F13 | Webhook gửi lại cùng mã giao dịch với IPN không xác nhận hai lần |
+| 47 | SePay F13 | hoàn tác khi ghi sổ thất bại và cho phép gửi lại |
+| 48 | SePay F13 | từ chối thông báo giao dịch không hợp lệ |
+| 49 | SePay F13 | ghi nhận chuyển thiếu, chuyển bù và yêu cầu hoàn phần thừa |
+| 50 | SePay F13 | ghi nhận IPN đến sau hạn giữ chỗ để đối soát |
+| 51 | Đặt phòng | thanh toán đồ ăn không hiển thị vé phòng |
 
 Test 27 kiểm tra số bản ghi trong `email_outbox` tăng thêm một sau khi gửi lại email xác minh. Chưa xác minh việc nhận email thực tế qua SMTP.
+
+## F13 – Kết quả kiểm thử
+
+- **Tự động trên CSDL tạm:** lần chạy có hai test VA đạt **53/53 PASS**, 6 nhóm, 0 lỗi. Khi chạy lại commit `e2cf1af`, kết quả là **51/51 PASS**, 6 nhóm, 0 lỗi. Commit này thiếu hai test kiểm tra Webhook có VA và không cấu hình VA. Các giao dịch trong bộ test được mô phỏng.
+- **Tích hợp SePay Test Mode:** Võ Thị Minh Tùng xác nhận VietQR hiển thị với VA giả lập và Webhook trả HTTP 200 OK. Chưa có minh chứng giao dịch Checkout Sandbox từ đầu đến cuối hoặc nghiệm thu độc lập. Chưa ghi nhận kiểm thử Live hay chuyển tiền thật.
