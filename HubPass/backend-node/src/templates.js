@@ -201,6 +201,7 @@ function render(name, vars = {}) {
     unread: u ? db.val('SELECT COUNT(*) FROM notifications WHERE user_id=? AND read_at IS NULL', [u.id], 0) : 0,
     biz: Object.fromEntries(BIZ.map((k) => [k, settings.get(k)])),
     dev_mode: config.DEV_SIMULATOR,
+    seat_codes: (id) => require('./services/seats').of(id).join(', '),
     nav_types: db.q('SELECT id, name FROM room_types ORDER BY capacity'),
     ...vars,
   });

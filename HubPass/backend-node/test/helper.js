@@ -57,7 +57,7 @@ class Client {
   webhook(payload, key = 'testkey') { return this.req('POST', '/webhooks/sepay', { body: JSON.stringify(payload), headers: { 'content-type': 'application/json', authorization: `Apikey ${key}` } }); }
 }
 const room = (name = 'Phòng nhóm 6-1') => db.q1('SELECT * FROM rooms WHERE name=?', [name]);
-const form = (x = {}) => ({ room: room().id, date: weekday(), start: '10:00', hours: '2', people: '3', ...x });
+const form = (x = {}) => ({ agree: '1', room: room().id, date: weekday(), start: '10:00', hours: '2', people: '3', ...x });
 /** Khách đặt phòng và trả tiền xong; trả về đơn. */
 async function paidBooking(c, x) {
   const r = await c.post('/book', form(x)), code = r.location?.split('/').at(-1);

@@ -1,0 +1,58 @@
+diff --git a/HubPass/hubpass/static/css/flash.css b/HubPass/hubpass/static/css/flash.css
+new file mode 100644
+index 0000000..723599f
+--- /dev/null
++++ b/HubPass/hubpass/static/css/flash.css
+@@ -0,0 +1,14 @@
++/* Pop-up flash sale */
++.flash-pop { width: min(92vw, 420px); max-height: 90vh; padding: 0; border: 0; border-radius: 22px; overflow: auto; background: #fff; color: #111; box-shadow: 0 30px 80px rgba(0, 0, 0, .45); }
++.flash-pop::backdrop { background: rgba(10, 8, 8, .65); backdrop-filter: blur(3px); }
++.flash-pop[open] { animation: flash-in .35s ease-out; }
++.flash-head { text-align: center; padding: 2rem 1rem 1.5rem; background: radial-gradient(circle at 50% 0, #3a3430, #0e0c0c 70%); color: #fff; }
++.flash-tag { display: inline-block; padding: .25rem .8rem; border-radius: 99px; background: var(--hl); color: #111; font-weight: 700; font-size: .8rem; }
++.flash-pct { font-size: 4.5rem; font-weight: 800; line-height: 1.1; color: var(--hl); margin-top: .5rem; }
++.flash-body { padding: 1.25rem 1.5rem 1rem; text-align: center; }
++.flash-item h2 { font-size: 1.4rem; margin: 0 0 .4rem; }
++.flash-item + .flash-item { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid #ddd; }
++.flash-x { position: absolute; top: .6rem; right: .6rem; width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .14); color: #fff; font-size: 1.5rem; cursor: pointer; }
++.flash-later { margin-top: .5rem; min-height: 40px; border: 0; background: none; color: #666; text-decoration: underline; cursor: pointer; font: inherit; }
++@keyframes flash-in { from { opacity: 0; transform: translateY(24px) scale(.95); } }
++@media (prefers-reduced-motion: reduce) { .flash-pop[open] { animation: none; } }
+diff --git a/HubPass/hubpass/static/js/flash-popup.js b/HubPass/hubpass/static/js/flash-popup.js
+new file mode 100644
+index 0000000..d9a3294
+--- /dev/null
++++ b/HubPass/hubpass/static/js/flash-popup.js
+@@ -0,0 +1,11 @@
++/* Hiện pop-up flash sale 1 lần trên mỗi trình duyệt; có khuyến mãi mới thì hiện lại. */
++(function () {
++  var box = document.querySelector('.flash-pop');
++  if (!box || !box.showModal) return;
++  var key = 'hubpass-flash-' + box.dataset.flash;
++  try { if (localStorage.getItem(key)) return; } catch (e) { /* trình duyệt chặn lưu trữ thì vẫn hiện */ }
++  box.showModal();
++  try { localStorage.setItem(key, '1'); } catch (e) { /* bỏ qua */ }
++  box.querySelectorAll('[data-flash-close]').forEach(function (b) { b.addEventListener('click', function () { box.close(); }); });
++  box.addEventListener('click', function (e) { if (e.target === box) box.close(); }); // bấm ra ngoài
++})();
+diff --git a/HubPass/hubpass/templates/public/home.html b/HubPass/hubpass/templates/public/home.html
+index c7f34c3..2ec585c 100644
+--- a/HubPass/hubpass/templates/public/home.html
++++ b/HubPass/hubpass/templates/public/home.html
+@@ -32,7 +32,15 @@
+ 
+ <script src="{{ url_for('static', filename='js/home-preview.js') }}" defer></script>
+ 
+-{% if promos %}<section class="section tight"><div class="container">{% for p in promos %}<div class="panel row between" style="background:var(--hl);border-color:var(--hl-d)"><div><strong style="font-size:1.1rem">⚡ {{ p.name }}</strong><br>{{ p.banner or '' }} {% if p.type_name %}<span class="small">(áp dụng: {{ p.type_name }})</span>{% endif %}</div><a class="btn" href="/rooms{{ '?type=%d' % p.room_type_id if p.room_type_id else '' }}">Xem phòng −{{ p.discount_percent }}%</a></div>{% endfor %}</div></section>{% endif %}
++{% if promos %}<link rel="stylesheet" href="{{ url_for('static', filename='css/flash.css') }}">
++<dialog class="flash-pop" aria-labelledby="flash-title" data-flash="{% for p in promos %}{{ p.id }}.{% endfor %}">
++  <button type="button" class="flash-x" data-flash-close aria-label="Đóng">×</button>
++  <div class="flash-head"><span class="flash-tag">⚡ Flash sale</span><div class="flash-pct">−{{ promos[0].discount_percent }}%</div></div>
++  <div class="flash-body">{% for p in promos %}<div class="flash-item"><h2 {{ 'id=flash-title' | safe if loop.first else '' }}>{{ p.name }}</h2><p>{{ p.banner or '' }}</p>{% if p.type_name %}<p class="small muted">Áp dụng: {{ p.type_name }}</p>{% endif %}
++    <a class="btn btn-block" href="/rooms{{ '?type=%d' % p.room_type_id if p.room_type_id else '' }}">Xem phòng −{{ p.discount_percent }}%</a></div>{% endfor %}
++    <button type="button" class="flash-later" data-flash-close>Để sau</button></div>
++</dialog>
++<script src="{{ url_for('static', filename='js/flash-popup.js') }}" defer></script>{% endif %}
+ 
+ <section class="section"><div class="container"><div class="row between"><h2>Chọn không gian phù hợp</h2><a href="/rooms">Xem tất cả →</a></div>
+ <div class="grid g4 types mt-s">{% for t in types %}<a class="panel" href="/rooms?type={{ t.id }}" style="text-decoration:none;color:inherit"><div class="thumb {{ 'ink' if t.theme == 'ink' else '' }}" style="aspect-ratio:16/8;margin-bottom:.8rem">{% if t.image %}<img src="{{ t.image }}" alt="{{ t.name }}" loading="lazy">{% endif %}<div class="cap">{{ t.capacity }}<small>{{ 'chỗ' if t.booking_mode == 'SEAT' else 'người' }}</small></div></div>
