@@ -61,7 +61,7 @@ Trạng thái: `Chưa làm` / `Đang làm` / `Chờ review` / `Xong (đã test)`
 |----|-----------|-----------|---------|
 | F01 | Đăng ký/đăng nhập | Đã triển khai và kiểm thử | Đăng ký, đăng nhập, đăng xuất, quản lý phiên và khóa 5 phút sau 5 lần sai liên tiếp. |
 | F02 | Thông tin cá nhân | Đã triển khai và kiểm thử | Cập nhật hồ sơ, đổi mật khẩu và gửi lại email xác minh. Đã kiểm tra `email_outbox`, chưa xác minh việc nhận email thực tế qua SMTP. |
-| F03 | Phân quyền | Chưa làm | |
+| F03 | Phân quyền | Hoàn thành | Nghiệm thu độc lập **PASS** sau khi siết chặt kiểm tra đặt phòng và danh sách đơn. Xem [kết quả kiểm thử F03](docs/TEST_CASES.md#f03--kết-quả-kiểm-thử). |
 | F13 | Tích hợp thanh toán SePay | Đã triển khai và kiểm thử | Chờ nghiệm thu độc lập. Xem [kết quả kiểm thử F13](docs/TEST_CASES.md#f13--kết-quả-kiểm-thử). |
 | F32 | Thông báo | Chưa làm | |
 
@@ -82,7 +82,7 @@ Trạng thái: `Chưa làm` / `Đang làm` / `Chờ review` / `Xong (đã test)`
 | | | | | |
 
 ## Vướng mắc cần nhóm quyết định
-- (ghi tại đây, kèm người cần hỏi)
+- F03 – Tùng cần thống nhất với thành viên phụ trách F&B về quyền quản lý thực đơn của `FNB_STAFF`. Hiện chỉ `ADMIN` có quyền này, F03 chưa thay đổi.
 
 ## Change Log (bắt buộc theo GV: mọi thay đổi lớn sau khi chốt phạm vi)
 | Ngày | Người | Thay đổi | Lý do | Tác động (module/tiến độ) |
@@ -106,6 +106,7 @@ Thiếu hoặc sơ sài thì điểm tối đa của nhóm là 6. Mỗi người
 | Mẫn | | | |
 | Quỳnh | | | |
 | Duyên | | | |
+| Võ Thị Minh Tùng | F03 – Phân quyền theo vai trò, đồng bộ giao diện và kiểm thử truy cập | `feature/auth-payment` · `bc9c9c3` | |
 | Võ Thị Minh Tùng | F13 – VietQR động, VA, SePay Checkout Sandbox, xác minh giao dịch và hiển thị vé sau thanh toán | `feature/auth-payment` · `e2cf1af` | |
 | Bình | | | |
 
@@ -116,6 +117,7 @@ Thiếu hoặc sơ sài thì điểm tối đa của nhóm là 6. Mỗi người
 | Mẫn | | | | |
 | Quỳnh | | | | |
 | Duyên | | | | |
+| Tùng | F03 – Quyền truy cập và phiên đăng nhập | Tự động và Chrome | Giới hạn thao tác online và xử lý hàng đợi F&B theo vai trò | GET, POST, CSRF, IDOR, khóa tài khoản |
 | Tùng | F13 – Checkout, Webhook/IPN, trạng thái đơn và vé | Tự động và SePay Test Mode | Phân biệt tài khoản gốc và VA | Xác thực nguồn thông báo, quyền xem đơn, kiểm tra số tiền và chống ghi nhận trùng |
 | Bình | | | | |
 

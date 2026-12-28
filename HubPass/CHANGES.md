@@ -1,3 +1,11 @@
+# CHANGES – 28/12/2026: F03 – Phân quyền người dùng
+
+- Chỉ `CUSTOMER` và `ADMIN` được đặt phòng và mua combo trực tuyến.
+- `RECEPTION` được xem hàng đợi F&B và bán tại quầy. Chỉ `FNB_STAFF` và `ADMIN` được chuyển trạng thái hoặc hủy đơn trong hàng đợi.
+- Đồng bộ menu, nút thao tác và điều hướng tài khoản với quyền truy cập ở backend.
+
+---
+
 # CHANGES – 28/12/2026: F13 – Tích hợp thanh toán SePay
 
 - Checkout tự điều chỉnh theo kích thước màn hình. Khách chọn VietQR động hoặc SePay Checkout Sandbox mà không tạo đơn mới hay đặt lại thời gian giữ chỗ.
