@@ -58,13 +58,57 @@ exports.activeCode = (kind, id) => {
   return ac;
 };
 
-exports.reissue = (kind, id, staff, reason = 'Khách mất mã') => {
-  const row = db.q1(`SELECT * FROM ${kind === 'booking' ? 'bookings' : 'combo_orders'} WHERE id=?`, [id]);
-  if (!row || !['CONFIRMED', 'IN_USE'].includes(row.status)) throw new BusinessError('Chỉ cấp lại mã cho đơn đã thanh toán và còn hiệu lực.');
-  const code = kind === 'booking' ? exports.issueForBooking(row) : exports.issueForCombo(row);
+// Chỉ ghi lý do định sẵn vào nhật ký, không ghi dữ liệu khách nhập.
+exports.bookingReissueReasons = Object.freeze(['Khách mất mã', 'Khách mất vé tại quầy', 'Khách báo lộ mã', 'Lý do khác']);
+
+function normalizedName(value) {
+  return String(value ?? '').normalize('NFC').trim().replace(/\s+/gu, ' ').toLocaleLowerCase('vi');
+}
+
+function normalizedPhone(value) {
+  const phone = String(value ?? '').replace(/[\s().-]/gu, '').replace(/^\+84/, '0');
+  return /^\+?\d{9,14}$/.test(phone) ? phone : '';
+}
+
+function verifyBookingCustomer(b, identity) {
+  const name = normalizedName(identity?.name);
+  const phone = normalizedPhone(identity?.phone);
+  if (!name || !phone) throw new BusinessError('Vui lòng nhập đủ họ tên và số điện thoại hợp lệ.');
+  const customer = b.channel === 'WALK_IN'
+    ? { full_name: b.customer_name, phone: b.customer_phone }
+    : db.q1('SELECT full_name, phone FROM users WHERE id=?', [b.user_id]);
+  if (!customer || name !== normalizedName(customer.full_name) || phone !== normalizedPhone(customer.phone)) {
+    throw new BusinessError('Không thể xác minh thông tin khách hàng. Mã cũ được giữ nguyên.');
+  }
+}
+
+function recordReissue(kind, id, staff, reason, code) {
   audit.log('access.reissue', kind, id, { reason, actor: staff });
   log({ [kind === 'booking' ? 'bid' : 'cid']: id, action: 'REISSUE', reason, staff });
   return code;
+}
+
+exports.reissue = (kind, id, staff, reason = 'Khách mất mã', identity) => {
+  const invalid = 'Chỉ cấp lại mã cho đơn đã thanh toán và còn hiệu lực.';
+  if (kind === 'combo') {
+    const combo = db.q1('SELECT * FROM combo_orders WHERE id=?', [id]);
+    if (!combo || !['CONFIRMED', 'IN_USE'].includes(combo.status)) throw new BusinessError(invalid);
+    return recordReissue(kind, id, staff, reason, exports.issueForCombo(combo));
+  }
+  return db.tx(() => {
+    const b = db.q1('SELECT * FROM bookings WHERE id=?', [id]);
+    if (!b || !['CONFIRMED', 'IN_USE'].includes(b.status) || b.payment_status !== 'PAID') {
+      throw new BusinessError(invalid);
+    }
+    verifyBookingCustomer(b, identity);
+    if (!exports.bookingReissueReasons.includes(reason)) throw new BusinessError('Vui lòng chọn lý do cấp lại mã.');
+    // Giữ cửa sổ hiệu lực của mã hiện tại, kể cả giới hạn 10 phút cho mã cũ.
+    const current = exports.activeCode('booking', id);
+    if (!current || clock.nowDb() > current.valid_until) throw new BusinessError(invalid);
+    exports.revokeFor('booking', id, 'Cấp mã mới');
+    const code = insertCode({ booking_id: id, valid_from: current.valid_from, valid_until: current.valid_until });
+    return recordReissue('booking', id, staff, reason, code);
+  });
 };
 
 // ---------- nhật ký ----------
