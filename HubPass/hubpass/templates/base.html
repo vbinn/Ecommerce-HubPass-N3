@@ -32,7 +32,7 @@
       {% if me %}
         <a class="bell" href="/me/notifications" aria-label="Thông báo{% if unread %}, {{ unread }} chưa đọc{% endif %}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>{% if unread %}<b>{{ unread }}</b>{% endif %}</a>
         {% if me.role == 'CUSTOMER' %}<a class="btn btn-ghost btn-sm" href="/me/bookings">Đơn của tôi</a>{% endif %}
-        <a class="btn btn-ghost btn-sm" href="{{ '/me' if me.role == 'CUSTOMER' else ('/admin' if me.role == 'ADMIN' else '/staff') }}">{{ me.full_name.split(' ')[-1] }}</a>
+        <a class="btn btn-ghost btn-sm" href="{{ '/me' if me.role == 'CUSTOMER' else ('/admin' if me.role == 'ADMIN' else '/staff') }}">{{ 'HubPass' if me.role == 'ADMIN' else me.full_name.split(' ')[-1] }}</a>
         <form method="post" action="/logout" class="inline">{{ csrf() }}<button class="btn btn-ghost btn-sm" type="submit">Đăng xuất</button></form>
       {% else %}
         <a class="btn btn-ghost btn-sm" href="/login">Đăng nhập</a><a class="btn btn-sm" href="/register">Đăng ký</a>
@@ -40,7 +40,10 @@
     </div>
   </div>
 </header>
-{% if me and me.role in ('RECEPTION','ADMIN','FNB_STAFF') and (request.path.startswith('/admin') or request.path.startswith('/staff')) %}{% include "_sidebar.html" %}{% endif %}
+{% set shell = me and me.role == 'ADMIN' and (request.path == '/admin' or request.path == '/staff' or request.path.startswith('/admin/') or request.path.startswith('/staff/')) %}
+{% if shell %}{% from "admin/_sidebar.html" import sidebar %}<div class="shell">{{ sidebar(request.path) }}<div class="shell-main">
+{% elif me and me.role in ('RECEPTION','FNB_STAFF') and (request.path.startswith('/staff') or request.path.startswith('/admin')) %}{% include "_sidebar.html" %}
+{% endif %}
 <div class="container flashes" aria-live="polite">
   {% for cat, msg in get_flashed_messages(with_categories=true) %}
     <div class="flash {{ 'info' if cat == 'devlink' else cat }}" role="{{ 'alert' if cat == 'error' else 'status' }}">{% if cat == 'devlink' %}{{ msg|safe }}{% else %}{{ msg }}{% endif %}</div>
@@ -54,6 +57,7 @@
     <div><h4>Chính sách</h4><ul><li><a href="/p/terms">Điều khoản sử dụng</a></li><li><a href="/p/refund-policy">Hủy và hoàn tiền</a></li><li><a href="/p/privacy">Bảo mật dữ liệu</a></li><li><a href="/p/rules">Nội quy</a></li><li><a href="/p/contact">Liên hệ</a></li></ul></div>
   </div>
 </footer>
+{% if shell %}</div></div>{% endif %}
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 {% block scripts %}{% endblock %}
 </body>

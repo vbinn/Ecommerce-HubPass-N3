@@ -101,7 +101,7 @@ function roomDetail(c) {
   } else c.session.set('viewed', [id, ...(c.session.get('viewed') || []).filter((i) => i !== id)].slice(0, 8));
   return render('public/room_detail.html', {
     images: db.q('SELECT i.path FROM room_images i JOIN rooms r ON r.id=i.room_id WHERE i.room_id=? ORDER BY (i.path=r.image) DESC, i.id', [id]),
-    room, rt, wished, day: dayArg(c.args), promo: pricing.activePromo(rt.id), today: clock.localToday(), max_date: maxDate(), hall_quota: settings.getInt('hall_booking_quota'),
+    room, rt, wished, day: dayArg(c.args), promo: pricing.activePromo(rt.id), today: clock.localToday(), max_date: maxDate(),
     avg: db.q1("SELECT AVG(rating) a, COUNT(*) n FROM reviews WHERE room_id=? AND status='VISIBLE'", [id]),
     reviews: db.q("SELECT v.*, u.full_name FROM reviews v JOIN users u ON u.id=v.user_id WHERE v.room_id=? AND v.status='VISIBLE' ORDER BY v.created_at DESC LIMIT 20", [id]),
     related: db.q("SELECT r.*, t.price_per_hour, t.booking_mode FROM rooms r JOIN room_types t ON t.id=r.type_id WHERE r.status='ACTIVE' AND r.id!=? "
@@ -121,10 +121,10 @@ function menu() {
 }
 
 function floor(c) {
-  const hl = intArg(c.args, 'room', 0), sql = 'SELECT r.*, t.name AS type_name FROM rooms r JOIN room_types t ON t.id=r.type_id';
+  const hl = intArg(c.args, 'room', 0), sql = 'SELECT r.*, t.name AS type_name, t.booking_mode FROM rooms r JOIN room_types t ON t.id=r.type_id';
   const sel = hl ? db.q1(`${sql} WHERE r.id=?`, [hl]) : null, no = sel ? sel.floor : intArg(c.args, 'floor', 1, 1, 9), now = clock.now();
   const list = db.q(`${sql} WHERE r.floor=? AND r.status!='HIDDEN' ORDER BY r.id`, [no]);
-  const states = Object.fromEntries(list.map((r) => [r.id, r.status !== 'ACTIVE' ? 'maint' : availability.isAvailableForBoard(r, now, now.plus(clock.HOUR)) ? 'free' : 'busy']));
+  const states = Object.fromEntries(list.map((r) => [r.id, r.status !== 'ACTIVE' ? 'maint' : (r.booking_mode === 'SEAT' ? availability.isAvailable(r, now, now.plus(clock.HOUR), 'SEATS', 1) : availability.isAvailableForBoard(r, now, now.plus(clock.HOUR))) ? 'free' : 'busy']));
   return render('public/floor.html', { rooms: list, states, floor_no: no, hl, sel, floors: db.q("SELECT DISTINCT floor FROM rooms WHERE status!='HIDDEN' ORDER BY floor").map((x) => x.floor) });
 }
 

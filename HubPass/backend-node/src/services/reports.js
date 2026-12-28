@@ -3,6 +3,8 @@
 const clock = require('../clock');
 const db = require('../db');
 const access = require('./access');
+const combos = require('./combos');
+const loyalty = require('./loyalty');
 const settings = require('./settings');
 const { round1 } = require('../py');
 
@@ -79,6 +81,64 @@ exports.topFnb = (n = 30, limit = 6) => db.q(
 exports.topCombos = (n = 30, limit = 5) => db.q(
   'SELECT c.name, COUNT(*) n, SUM(o.total_amount) revenue FROM combo_orders o JOIN combos c ON c.id=o.combo_id '
   + "WHERE o.status IN ('CONFIRMED','IN_USE','COMPLETED') AND o.use_date>=? GROUP BY c.id ORDER BY n DESC LIMIT ?", [localDays(n)[0], limit]);
+
+// ---------- tổng hợp trực quan trên Dashboard (chỉ đọc, không ghi CSDL) ----------
+const VALID = "('CONFIRMED','IN_USE','COMPLETED')";
+const pctOf = (v, total) => (total > 0 ? Math.round((100 * v) / total) : 0);
+/** Tình trạng từng phòng lúc này, theo thứ tự ưu tiên: bảo trì, đang có người, còn khách đến hôm nay, trống. Bỏ phòng ẩn. */
+exports.roomSummary = () => {
+  const now = clock.toDb(clock.now()), hall = access.hallStatus();
+  const rows = db.q("SELECT r.id, r.status, t.id type_id, t.name type_name, "
+    + "EXISTS(SELECT 1 FROM bookings b WHERE b.room_id=r.id AND b.status='IN_USE') busy, "
+    + "EXISTS(SELECT 1 FROM bookings b WHERE b.room_id=r.id AND b.status='CONFIRMED' AND b.end_at>? AND date(b.start_at,'+7 hours')=?) soon "
+    + "FROM rooms r JOIN room_types t ON t.id=r.type_id WHERE r.status!='HIDDEN' ORDER BY t.capacity DESC, t.id", [now, clock.localToday()]);
+  const zero = () => ({ busy: 0, soon: 0, free: 0, maintenance: 0, total: 0 }), all = zero(), types = new Map();
+  for (const r of rows) {
+    const s = r.status === 'MAINTENANCE' ? 'maintenance' : r.busy || (r.id === hall.room?.id && hall.combos_in_use) ? 'busy' : r.soon ? 'soon' : 'free';
+    if (!types.has(r.type_id)) types.set(r.type_id, { name: r.type_name, ...zero() });
+    for (const x of [all, types.get(r.type_id)]) { x[s]++; x.total++; }
+  }
+  return { ...all, types: [...types.values()] };
+};
+/** Đơn phòng có ngày sử dụng trong n ngày qua (gồm hôm nay); trùng bộ lọc từ–đến của /admin/bookings. */
+exports.bookingSummary = (n = 30, chartDays = 14) => {
+  const days = localDays(n), from = days[0], to = days.at(-1), D = "date(start_at,'+7 hours')", next7 = clock.localNow().plus(7 * clock.DAY).strftime('%Y-%m-%d');
+  const st = db.q(`SELECT status, COUNT(*) n FROM bookings WHERE ${D} BETWEEN ? AND ? GROUP BY status ORDER BY n DESC, status`, [from, to]);
+  const total = st.reduce((s, r) => s + r.n, 0), count = (...k) => st.filter((r) => k.includes(r.status)).reduce((s, r) => s + r.n, 0);
+  const cd = days.slice(-chartDays), byDay = {};
+  for (const r of db.q(`SELECT ${D} d, channel, COUNT(*) n FROM bookings WHERE status IN ${VALID} AND ${D} BETWEEN ? AND ? GROUP BY d, channel`, [cd[0], to])) byDay[`${r.d}|${r.channel}`] = r.n;
+  const cancelled = count('CANCELLED_BY_CUSTOMER', 'CANCELLED_BY_FACILITY'), noShow = count('NO_SHOW');
+  return {
+    from, to, total, statuses: st.map((r) => ({ ...r, pct: pctOf(r.n, total) })), cancelled, cancelled_pct: pctOf(cancelled, total), no_show: noShow, no_show_pct: pctOf(noShow, total),
+    today: db.val(`SELECT COUNT(*) FROM bookings WHERE status IN ${VALID} AND ${D}=?`, [to], 0),
+    next7: db.val(`SELECT COUNT(*) FROM bookings WHERE status='CONFIRMED' AND ${D}>? AND ${D}<=?`, [to, next7], 0),
+    labels: cd.map(label), online: cd.map((d) => byDay[`${d}|ONLINE`] ?? 0), walk_in: cd.map((d) => byDay[`${d}|WALK_IN`] ?? 0),
+  };
+};
+/** Khách theo hạng (cùng ngưỡng với loyalty.tierFor), khách có đơn trong n ngày và khách chi nhiều nhất. */
+exports.customerSummary = (n = 30, limit = 5) => {
+  const total = db.val("SELECT COUNT(*) FROM users WHERE role='CUSTOMER'", [], 0), tiers = loyalty.tiers();
+  const list = tiers.map((t, i) => {
+    const c = db.val("SELECT COUNT(*) FROM users WHERE role='CUSTOMER' AND total_spent>=? AND total_spent<?", [t.min_spent, tiers[i + 1]?.min_spent ?? Number.MAX_SAFE_INTEGER], 0);
+    return { name: t.name, min_spent: t.min_spent, n: c, pct: pctOf(c, total) };
+  });
+  const o = db.q1('SELECT COUNT(*) buyers, COALESCE(SUM(n>=2),0) returning_n FROM (SELECT x.user_id, COUNT(*) n, MAX(x.d) last FROM ('
+    + `SELECT user_id, date(created_at,'+7 hours') d FROM bookings WHERE status IN ${VALID} UNION ALL SELECT user_id, date(created_at,'+7 hours') FROM combo_orders WHERE status IN ${VALID}`
+    + ") x JOIN users u ON u.id=x.user_id AND u.role='CUSTOMER' GROUP BY x.user_id HAVING last>=?)", [localDays(n)[0]]);
+  return { total, tiers: list, buyers: o.buyers, returning: o.returning_n, returning_pct: pctOf(o.returning_n, o.buyers),
+    top: db.q("SELECT id, full_name, total_spent FROM users WHERE role='CUSTOMER' AND total_spent>0 ORDER BY total_spent DESC, id LIMIT ?", [limit]).map((u) => ({ ...u, tier: loyalty.tierFor(u)?.name ?? '—' })) };
+};
+/** Combo hôm nay, số suất đã giữ 7 ngày tới (cùng cách tính với trang bán combo) và doanh số theo loại. */
+exports.comboSummary = (n = 30) => {
+  const now = clock.localNow(), today = clock.localToday(), st = Object.fromEntries(db.q('SELECT status, COUNT(*) n FROM combo_orders WHERE use_date=? GROUP BY status', [today]).map((r) => [r.status, r.n]));
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const d = now.plus(i * clock.DAY).strftime('%Y-%m-%d'), s = combos.dayStatus(d);
+    return { label: i ? label(d) : 'Hôm nay', ...s, pct: Math.min(100, pctOf(s.sold, s.capacity)) };
+  });
+  const top = exports.topCombos(n), max = Math.max(0, ...top.map((r) => r.n));
+  return { today: days[0], days, waiting: st.CONFIRMED ?? 0, in_use: st.IN_USE ?? 0, completed: st.COMPLETED ?? 0,
+    drinks_left: db.val("SELECT COALESCE(SUM(MAX(0,drink_qty-drinks_claimed)),0) FROM combo_orders WHERE status='IN_USE'", [], 0), top: top.map((r) => ({ ...r, pct: pctOf(r.n, max) })) };
+};
 
 /** CSV có BOM để Excel đọc đúng tiếng Việt. */
 exports.toCsv = (header, rows) => {

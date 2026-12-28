@@ -18,6 +18,7 @@ Ký hiệu quyền: 🌐 công khai · 👤 khách đăng nhập · 🧾 lễ t�
 |---|---|---|
 | GET | `/api/quote?room&date&start&hours&people&scope&voucher` | Báo giá và kiểm tra còn trống 🌐 |
 | GET | `/api/rooms/<id>/timeline?date=` | Các slot 30 phút trong ngày 🌐 |
+| GET | `/api/rooms/<id>/seats?date&start&hours` | Sơ đồ ghế khu học chung: các bàn (`tables`: tên, loại, ghế), ghế đã có người, số suất còn lại. Bỏ `start` thì tính cho combo cả ngày 🌐 |
 | GET | `/api/pay/<code>/status` | Trạng thái thanh toán (chủ đơn/nhân viên) 👤 |
 | POST | `/webhooks/sepay` | Webhook SePay, header `Authorization: Apikey <KEY>`, idempotent theo `id` 🔐 |
 | POST | `/api/iot/open` | Thiết bị cửa gửi `{device_key, code}` 🔐 |
@@ -32,6 +33,6 @@ Ký hiệu quyền: 🌐 công khai · 👤 khách đăng nhập · 🧾 lễ t�
 `/staff/fnb` + `POST /staff/fnb/<id>/<advance|cancel>`, `/staff/pos`, `/staff/combos` + `POST …/<checkin|claim|checkout>` + `POST /staff/combos/sell`, `/staff/shift`, `/staff/door`.
 
 ## Quản trị 🔑
-`/admin` (dashboard), CRUD: `/admin/{rooms,room_types,pricing_rules,closed_dates,promotions,vouchers,combos,fnb_items,membership_tiers}` (+ `/new`, `/<id>/edit`, `/<id>/archive`),
+`/admin` (dashboard), CRUD: `/admin/{rooms,room_types,pricing_rules,closed_dates,promotions,vouchers,combos,fnb_items,membership_tiers}` (+ `/new`, `/<id>/edit`, `/<id>/archive`; riêng `combos` có thêm `/<id>/restore` để bán lại),
 `/admin/bookings`, `/admin/combo-orders`, `/admin/users` (+ `/new`, `/<id>`), `/admin/payments`, `/admin/reconciliation`, `/admin/refunds`, `/admin/audit`,
 `/admin/settings`, `/admin/reports`, `/admin/export/<payments|bookings|refunds>.csv`, `/admin/outbox`, `/admin/reviews`, `/admin/backup`.
