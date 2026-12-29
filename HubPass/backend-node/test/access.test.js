@@ -1256,7 +1256,7 @@ describe('F40 - Màn hình lễ tân', () => {
   });
 
   it('SA48 - Form xác minh để trống và từ chối khi thiếu một trong hai trường', async (t) => {
-    const { b, staff, owner } = await reception(t);
+    const { b, staff } = await reception(t);
     const page = await staff.get(detail(b));
     const before = codes(b);
     for (const field of ['verify_name', 'verify_phone']) {
@@ -1268,8 +1268,8 @@ describe('F40 - Màn hình lễ tân', () => {
       assert.deepEqual(codes(b), before);
     }
 
-    // Khi hồ sơ đã bỏ số điện thoại, không dùng số cũ lưu trên đơn online để thay thế.
-    await owner.post('/me/profile', { full_name: b.customer_name, phone: '' });
+    // Hồ sơ cũ có thể chưa có số điện thoại (form hồ sơ hiện bắt buộc nhập); không dùng số cũ lưu trên đơn online để thay thế.
+    db.x('UPDATE users SET phone=NULL WHERE id=?', [b.user_id]);
     assert.equal(db.val('SELECT phone FROM users WHERE id=?', [b.user_id]), null);
     assert.match(await action(staff, b, 'reissue', verification(b)), /Không thể xác minh/);
     assert.deepEqual(codes(b), before);

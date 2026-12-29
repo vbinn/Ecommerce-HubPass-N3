@@ -1,3 +1,38 @@
+# CHANGES – 28/12/2026: F32 – Thông báo và nhắc lịch
+
+- Sau khi backend xác nhận thanh toán, khách nhận thông báo kèm mã đơn và liên kết xem chi tiết. Chuông hiển thị số chưa đọc, khách có thể đánh dấu từng thông báo hoặc tất cả.
+- Nhắc trước giờ bắt đầu 2 giờ và 15 phút, trước giờ kết thúc 10 phút nếu khách đã check-in. Khi đổi lịch hoặc gia hạn thành công, hệ thống dùng giờ mới, tránh gửi trùng và bỏ qua đơn không đủ điều kiện.
+
+---
+
+# CHANGES – 28/12/2026: F03 – Phân quyền người dùng
+
+- Chỉ `CUSTOMER` và `ADMIN` được đặt phòng và mua combo trực tuyến.
+- `RECEPTION` được xem hàng đợi F&B và bán tại quầy. Chỉ `FNB_STAFF` và `ADMIN` được chuyển trạng thái hoặc hủy đơn trong hàng đợi.
+- Đồng bộ menu, nút thao tác và điều hướng tài khoản với quyền truy cập ở backend.
+
+---
+
+# CHANGES – 28/12/2026: F13 – Tích hợp thanh toán SePay
+
+- Checkout tự điều chỉnh theo kích thước màn hình. Khách chọn VietQR động hoặc SePay Checkout Sandbox mà không tạo đơn mới hay đặt lại thời gian giữ chỗ.
+- VietQR dùng số tiền còn phải trả và mã thanh toán của từng đơn. Bổ sung cấu hình mẫu cho tài khoản ảo (VA) trong SePay Test Mode.
+- Backend xác thực Webhook/IPN, đối chiếu tài khoản nhận, mã và số tiền theo từng phương thức, ngăn ghi nhận trùng. Sau khi xác nhận thanh toán, hệ thống tự chuyển đến trang kết quả và hiển thị vé QR check-in cho đơn đặt phòng hợp lệ.
+- Rút gọn thông báo khi chuyển thiếu hoặc thừa, giữ nguyên quy tắc đối soát và hoàn tiền.
+- Bổ sung hai test Webhook cho cả hai trường hợp có và không cấu hình VA.
+
+---
+
+# CHANGES – 25/12/2026: F02 – Quản lý thông tin cá nhân
+
+- Hồ sơ dùng chung với F01 quy tắc kiểm tra họ tên và số điện thoại Việt Nam bắt buộc. Email chỉ đọc, bên dưới hiển thị trạng thái xác minh và liên kết gửi lại nếu chưa xác minh.
+- Đổi mật khẩu yêu cầu đúng mật khẩu hiện tại, mật khẩu mới đủ mạnh, khác mật khẩu cũ và khớp với phần nhập lại.
+- Giữ bố cục hai khối, thêm hướng dẫn mật khẩu, nút hiện/ẩn độc lập cho ba ô và thông báo tại từng biểu mẫu.
+- Ghi `auth.update_profile` khi lưu hồ sơ và `auth.change_password` khi đổi mật khẩu thành công.
+- Bổ sung 3 test F02. Kết quả chung đạt **28/28 PASS**. Đã kiểm tra gửi lại email xác minh qua `email_outbox`, chưa xác minh việc nhận email thực tế qua SMTP.
+
+---
+
 # CHANGES – 25–27/12/2026: combo, chọn ghế, thực đơn, trang quản trị
 
 ## Tóm lược

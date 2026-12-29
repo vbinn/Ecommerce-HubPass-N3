@@ -48,7 +48,8 @@ function payStatus(c) {
   const next = staff && !owner
     ? { booking: `/staff/booking/${ref.code}`, combo_order: '/staff/combos', fnb_order: '/staff/fnb' }
     : { booking: `/me/bookings/${ref.code}`, combo_order: `/me/combos/${ref.code}`, fnb_order: '/me/bookings' };
-  return json({ status: p.status, paid_amount: p.paid_amount, amount: p.amount, next: next[p.ref_type] });
+  const showTicket = owner && p.status === 'PAID' && ['BOOKING', 'COMBO'].includes(p.purpose);
+  return json({ status: p.status, paid_amount: p.paid_amount, amount: p.amount, next: showTicket ? `/pay/${p.code}/success` : next[p.ref_type] });
 }
 
 function iotOpen(c) {

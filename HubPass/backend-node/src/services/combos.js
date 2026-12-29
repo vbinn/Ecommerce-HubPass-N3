@@ -77,7 +77,9 @@ exports.onPaid = (id) => {
   db.x("UPDATE combo_orders SET status='CONFIRMED', payment_status='PAID', paid_amount=?, confirmed_at=?, expires_at=NULL WHERE id=?", [c.total_amount, clock.nowDb(), id]);
   vouchers.commit('combo_order', id);
   access.issueForCombo(c);
-  notify.notifyUser(c.user_id, 'COMBO', 'Mua combo thành công', `Combo ${c.code} dùng trong ngày ${c.use_date}.${c.seat_codes ? ` Ghế ${c.seat_codes}.` : ''}`, `/me/combos/${c.code}`, { email: true });
+  notify.notifyUser(c.user_id, 'COMBO', 'Mua combo thành công',
+    `Combo ${c.code} · ${c.total_amount ? 'Đã thanh toán ' + clock.vnd(c.total_amount) : 'Miễn phí'}. Sử dụng ngày ${clock.fmtDayStr(c.use_date)}.${c.seat_codes ? ` Ghế ${c.seat_codes}.` : ''} Xem mã QR trong chi tiết đơn.`,
+    `/me/combos/${c.code}`, { email: true });
 };
 
 exports.cancel = (c, actor, facility = false, reason = '') => {

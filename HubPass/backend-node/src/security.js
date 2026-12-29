@@ -52,7 +52,7 @@ function csrfToken() {
   if (!s.get('csrf')) s.set('csrf', token());
   return s.get('csrf');
 }
-const CSRF_EXEMPT = new Set(['/webhooks/sepay', '/api/iot/open']);   // xác thực bằng khóa riêng, không dùng cookie
+const CSRF_EXEMPT = new Set(['/webhooks/sepay', '/webhooks/sepay-ipn', '/api/iot/open']);   // xác thực bằng khóa riêng, không dùng cookie
 function csrfProtect() {
   const c = cur();
   if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(c.method) || CSRF_EXEMPT.has(c.path)) return;
@@ -98,7 +98,7 @@ const HEADERS = {
   'Permissions-Policy': 'camera=(self), geolocation=()',
   'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; "
     + "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://qr.sepay.vn; "
-    + "frame-src https://www.openstreetmap.org; connect-src 'self'; base-uri 'self'; form-action 'self'",
+    + "frame-src https://www.openstreetmap.org; connect-src 'self'; base-uri 'self'; form-action 'self' https://pay-sandbox.sepay.vn",
 };
 
 module.exports = { COOKIE, token, sha256, safeEqual, Session, csrfToken, csrfProtect, hashPassword, checkPassword, STAFF_ROLES, requireRoles, loginRequired, HEADERS };

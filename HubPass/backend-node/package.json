@@ -4,7 +4,9 @@
   "private": true,
   "description": "Backend Node.js cho HubPass, dùng lại nguyên giao diện và CSDL trong thư mục hubpass/",
   "main": "server.js",
-  "engines": { "node": ">=22.13" },
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
@@ -15,6 +17,7 @@
   "dependencies": {
     "express": "^4.22.3",
     "nodemailer": "^11.1.0",
-    "nunjucks": "^3.2.4"
+    "nunjucks": "^3.2.4",
+    "sepay-pg-node": "^1.0.0"
   }
 }

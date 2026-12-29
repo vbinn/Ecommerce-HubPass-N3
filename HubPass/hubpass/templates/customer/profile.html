@@ -1,7 +1,57 @@
 {% extends "base.html" %}{% from "macros.html" import csrf %}
 {% block title %}Hồ sơ{% endblock %}
-{% block content %}<div class="container"><div class="page-head"><div class="crumbs"><a href="/me">Tài khoản</a> / Hồ sơ</div><h1>Hồ sơ của tôi</h1></div>
-<div class="grid g2"><form class="panel" method="post" action="/me/profile">{{ csrf() }}<h2>Thông tin cá nhân</h2><div class="field"><label for="n">Họ và tên</label><input id="n" name="full_name" value="{{ me.full_name }}" required></div>
-<div class="field"><label for="e">Email</label><input id="e" value="{{ me.email }}" disabled><span class="hint">{{ 'Đã xác minh' if me.email_verified else 'Chưa xác minh' }}</span></div><div class="field"><label for="p">Số điện thoại</label><input id="p" name="phone" type="tel" value="{{ me.phone or '' }}"></div><button class="btn" type="submit">Lưu thay đổi</button></form>
-<form class="panel" method="post" action="/me/password">{{ csrf() }}<h2>Đổi mật khẩu</h2><div class="field"><label for="o">Mật khẩu hiện tại</label><input id="o" name="old" type="password" autocomplete="current-password" required></div>
-<div class="field"><label for="np">Mật khẩu mới</label><input id="np" name="password" type="password" autocomplete="new-password" required></div><div class="field"><label for="np2">Nhập lại</label><input id="np2" name="password2" type="password" autocomplete="new-password" required></div><button class="btn" type="submit">Đổi mật khẩu</button></form></div></div>{% endblock %}
+{% macro notice(item) %}
+{% if item %}<div class="flash {{ item.kind }}" role="{{ 'alert' if item.kind == 'error' else 'status' }}">{{ item.message }}</div>{% endif %}
+{% endmacro %}
+{% macro passwordField(id, name, label) %}
+<div class="field"><label for="{{ id }}">{{ label }}</label>
+  <div class="profile-password">
+    <input id="{{ id }}" name="{{ name }}" type="password" autocomplete="{{ 'current-password' if name == 'old' else 'new-password' }}" required>
+    <button type="button" aria-controls="{{ id }}" aria-label="Hiện {{ label }}" hidden>
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>
+        <path class="eye-off" d="M3 3L21 21"/>
+      </svg>
+    </button>
+  </div>
+  {% if name == 'password' %}<span class="hint">Tối thiểu 8 ký tự, có chữ và số. Mật khẩu mới phải khác mật khẩu hiện tại.</span>{% endif %}
+</div>
+{% endmacro %}
+{% block content %}
+<style>
+  .profile-password { position: relative; }
+  .profile-password input { padding-right: 52px; }
+  .profile-password input::-ms-reveal { display: none; }
+  .profile-password button { position: absolute; top: 2px; right: 2px; width: 44px; height: 44px;
+    padding: 0; border: 0; border-radius: var(--r-s); background: transparent; color: var(--ink-2); cursor: pointer; }
+  .profile-password svg { display: block; margin: auto; }
+  .profile-password button:hover, .profile-password button:focus-visible { color: var(--ink); }
+  .profile-password input[type=password] + button .eye-off { display: none; }
+</style>
+<div class="container"><div class="page-head"><div class="crumbs"><a href="/me">Tài khoản</a> / Hồ sơ</div><h1>Hồ sơ của tôi</h1></div>
+{% if not me.email_verified %}<form id="profile-resend" method="post" action="/resend-verification">{{ csrf() }}</form>{% endif %}
+<div class="grid g2">
+  <form class="panel" method="post" action="/me/profile">{{ csrf() }}
+    <h2>Thông tin cá nhân</h2>
+    <div class="field"><label for="n">Họ và tên</label><input id="n" name="full_name" value="{{ me.full_name }}" required></div>
+    <div class="field"><label for="e">Email</label><input id="e" type="email" value="{{ me.email }}" readonly>
+      {% if me.email_verified %}<span class="hint" style="color:var(--ok)">Đã xác minh</span>
+      {% else %}<span class="hint" style="color:var(--warn)">Email chưa xác minh.
+        <button type="submit" form="profile-resend" class="linklike" style="text-decoration:underline">Gửi lại email xác minh</button></span>
+      {% endif %}
+    </div>
+    <div class="field"><label for="p">Số điện thoại</label><input id="p" name="phone" type="tel" autocomplete="tel" value="{{ me.phone or '' }}" required></div>
+    <button class="btn" type="submit">Lưu thay đổi</button>
+    {{ notice(notices.profile) }}
+  </form>
+  <form class="panel" method="post" action="/me/password">{{ csrf() }}
+    <h2>Đổi mật khẩu</h2>
+    {{ passwordField('o', 'old', 'Mật khẩu hiện tại') }}
+    {{ passwordField('np', 'password', 'Mật khẩu mới') }}
+    {{ passwordField('np2', 'password2', 'Nhập lại mật khẩu mới') }}
+    <button class="btn" type="submit">Đổi mật khẩu</button>
+    {{ notice(notices.password) }}
+  </form>
+</div></div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/profile.js') }}"></script>{% endblock %}

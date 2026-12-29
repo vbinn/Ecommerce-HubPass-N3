@@ -4,10 +4,10 @@ const clock = require('../clock');
 const config = require('../config');
 const db = require('../db');
 const qr = require('../qr');
-const { flash } = require('../context');
+const { flash, takeFlashes } = require('../context');
 const { abort, redirect, render } = require('../http');
 const { cut } = require('../py');
-const { checkPassword, hashPassword, loginRequired } = require('../security');
+const { checkPassword, hashPassword, loginRequired, requireRoles } = require('../security');
 const { safe } = require('../templates');
 const access = require('../services/access');
 const audit = require('../services/audit');
@@ -20,10 +20,10 @@ const payments = require('../services/payments');
 const pricing = require('../services/pricing');
 const settings = require('../services/settings');
 const { BusinessError } = require('../services/common');
-const { back, getRoom, guard, intArg, isLocal, parseRange, PHONE_RE, qtyLines, safeNext, scopeFor } = require('./helpers');
+const { back, getRoom, guard, intArg, isLocal, parseRange, qtyLines, safeNext, scopeFor } = require('./helpers');
 const seatMap = require('../services/seats');
 const vouchers = require('../services/vouchers');
-const { newPasswordError } = require('./auth');
+const { newPasswordError, profileFields } = require('./auth');
 
 const text = (f, k, n) => cut(f.get(k, '').trim(), n);
 const qrSvg = (code) => safe(qr.toSvg(access.qrPayload(code), { scale: 5 }));
@@ -50,24 +50,38 @@ function me(c) {
 }
 
 function profile(c) {
-  if (c.method === 'GET') return render('customer/profile.html');
-  const name = c.form.get('full_name', '').trim(), phone = c.form.get('phone', '').trim();
-  if ([...name].length < 2) flash('Vui lòng nhập họ tên.', 'error');
-  else if (phone && !PHONE_RE.test(phone)) flash('Số điện thoại không hợp lệ.', 'error');
+  if (c.method === 'GET') {
+    // Chỉ lấy thông báo của hai form này, giữ các thông báo khác cho base.html.
+    const messages = takeFlashes(), notices = {};
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const [category, message] = messages[i];
+      const [form, kind] = category.split(':');
+      if (form !== 'profile' && form !== 'password') continue;
+      notices[form] ??= { kind, message };
+      messages.splice(i, 1);
+    }
+    return render('customer/profile.html', { notices });
+  }
+  const { name, phone, nameError, phoneError } = profileFields(c.form);
+  if (nameError || phoneError) flash(nameError || phoneError, 'profile:error');
   else {
-    db.x('UPDATE users SET full_name=?, phone=? WHERE id=?', [name, phone || null, c.user.id]);
-    flash('Đã cập nhật hồ sơ.', 'success');
+    db.x('UPDATE users SET full_name=?, phone=? WHERE id=?', [name, phone, c.user.id]);
+    audit.log('auth.update_profile', 'user', c.user.id);
+    flash('Đã cập nhật hồ sơ.', 'profile:success');
   }
   return redirect('/me/profile');
 }
 
 function changePassword(c) {
-  const err = checkPassword(c.user.password_hash, c.form.get('old', '')) ? newPasswordError(c.form) : 'Mật khẩu hiện tại không đúng.';
-  if (err) flash(err, 'error');
+  const old = c.form.get('old', ''), password = c.form.get('password', '');
+  const err = !checkPassword(c.user.password_hash, old) ? 'Mật khẩu hiện tại không đúng.'
+    : password === old ? 'Mật khẩu mới phải khác mật khẩu hiện tại.'
+    : newPasswordError(c.form);
+  if (err) flash(err, 'password:error');
   else {
-    db.x('UPDATE users SET password_hash=? WHERE id=?', [hashPassword(c.form.get('password')), c.user.id]);
+    db.x('UPDATE users SET password_hash=? WHERE id=?', [hashPassword(password), c.user.id]);
     audit.log('auth.change_password', 'user', c.user.id);
-    flash('Đã đổi mật khẩu.', 'success');
+    flash('Đã đổi mật khẩu.', 'password:success');
   }
   return redirect('/me/profile');
 }
@@ -243,7 +257,8 @@ module.exports = (r) => {
   get('/me', me);
   both('/me/profile', profile);
   post('/me/password', changePassword);
-  both('/book', agreed(book));
+  const online = requireRoles('CUSTOMER', 'ADMIN');
+  r.both('/book', online(agreed(book)));
   get('/me/bookings', myBookings);
   get('/me/bookings/:code', bookingDetail);
   post('/me/bookings/:code/cancel', cancelBooking);
@@ -251,7 +266,7 @@ module.exports = (r) => {
   post('/me/bookings/:code/reschedule', rescheduleBooking);
   post('/me/bookings/:code/review', review);
   post('/me/bookings/:code/order', agreed(orderFood));
-  post('/combos/buy', agreed(buyCombo));
+  r.post('/combos/buy', online(agreed(buyCombo)));
   get('/me/combos', myCombos);
   get('/me/combos/:code', comboDetail);
   post('/me/combos/:code/cancel', cancelCombo);

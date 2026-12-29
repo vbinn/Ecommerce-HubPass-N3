@@ -86,7 +86,8 @@ exports.posSale = (staff, raw, method, location = null, customerName = null) => 
 exports.onPaid = (id) => {
   db.x("UPDATE fnb_orders SET status='NEW', payment_status='PAID', expires_at=NULL WHERE id=? AND status='PENDING_PAYMENT'", [id]);
   const o = byId(id);
-  notify.notifyUser(o.user_id, 'FNB', 'Đơn đồ ăn/nước đã được xác nhận', `Mã ${o.code} – nhân viên sẽ phục vụ ngay.`, '/me/bookings');
+  notify.notifyUser(o.user_id, 'FNB', 'Đơn đồ ăn/nước đã được xác nhận',
+    `Đơn ${o.code} đã thanh toán ${clock.vnd(o.total)}. Nhân viên sẽ phục vụ bạn sớm.`, '/me/bookings');
   notify.notifyRoles(['FNB_STAFF', 'RECEPTION'], 'FNB', `Đơn F&B mới ${o.code}`, o.location_text || 'Tại quầy', '/staff/fnb');
 };
 

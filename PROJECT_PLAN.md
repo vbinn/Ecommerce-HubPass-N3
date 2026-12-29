@@ -9,7 +9,7 @@ Nhóm tự quản, không có nhóm trưởng chính thức.
 | Mẫn | Smart Access & IoT | QR, check-in/out | `feature/smart-access` | Bình |
 | Quỳnh | Customer & Map | Giao diện khách, bản đồ, sơ đồ | `feature/customer-ui-map` | Duyên |
 | Duyên | Membership, UI/UX | Điểm, voucher, Design System | `feature/membership-voucher` | Quỳnh |
-| Tùng | Auth & Payment | Tài khoản, phân quyền, SePay | `feature/auth-sepay` | Trí |
+| Tùng | Auth & Payment | Tài khoản, phân quyền, SePay, thông báo và nhắc lịch | `feature/auth-payment` | Trí |
 | Bình | Combo & Dashboard | Combo, thống kê, kiểm thử tích hợp | `feature/combo-dashboard` | Mẫn |
 
 ## 2. Các giai đoạn
@@ -29,8 +29,8 @@ Thời hạn để trống, nhóm điền theo hạn chính thức. Trạng thá
 |---|---|---|---|---|---|
 | CV01 | Phân tích yêu cầu (issue #1) | Duyên | Tài liệu yêu cầu, sơ đồ | ___ | Chờ review |
 | CV02 | Thiết kế Figma, Design System (F34) | Duyên | File Figma | ___ | Chưa xong |
-| CV03 | Tài khoản, phân quyền (F01–F03) | Tùng | Module tài khoản, test | ___ | Chưa xong |
-| CV04 | Thanh toán, thông báo (F13, F32) | Tùng | Tích hợp SePay | ___ | Chưa xong |
+| CV03 | Tài khoản, phân quyền (F01–F03) | Tùng | Xác thực, hồ sơ và phân quyền theo vai trò | ___ | Đã triển khai và kiểm thử |
+| CV04 | Thanh toán, thông báo (F13, F32) | Tùng | SePay thử nghiệm, thông báo và nhắc lịch trên web | ___ | Đã triển khai và kiểm thử, chờ nghiệm thu độc lập |
 | CV05 | Phòng, đặt phòng (F07–F12, F31) | Trí | Đặt phòng không trùng lịch | ___ | Chưa xong |
 | CV06 | Giao diện khách, bản đồ (F04–F06, F19, F20) | Quỳnh | Trang chủ, danh sách, sơ đồ | ___ | Chưa xong |
 | CV07 | Mã QR, check-in/out, IoT (F14–F18, F33) | Mẫn | Module ra vào, mô phỏng IoT | ___ | Chưa xong |

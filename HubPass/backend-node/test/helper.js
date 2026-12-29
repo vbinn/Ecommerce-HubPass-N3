@@ -16,7 +16,7 @@ function freshDb() {
   clock.setOffset(0);
   ipHits.clear();
   if (!fs.existsSync(TPL)) {
-    require('../src/app').createApp({ DATABASE: `${TPL}.new`, TESTING: true, SEPAY_API_KEY: 'testkey', SEPAY_BANK: 'MB', SEPAY_ACCOUNT: '0123456789', SHOW_DEV_LINKS: false, DEV_SIMULATOR: true, REQUIRE_EMAIL_VERIFICATION: true });
+    require('../src/app').createApp({ DATABASE: `${TPL}.new`, TESTING: true, SEPAY_API_KEY: 'testkey', SEPAY_BANK: 'MB', SEPAY_ACCOUNT: '0123456789', SEPAY_VA: '', SHOW_DEV_LINKS: false, DEV_SIMULATOR: true, REQUIRE_EMAIL_VERIFICATION: true });
     db.backupTo(TPL);
   }
   const file = path.join(path.dirname(TPL), `t${++n}.db`);
@@ -54,7 +54,7 @@ class Client {
   async csrf() { return /csrf-token" content="([^"]+)/.exec((await this.get('/location')).text)[1]; }
   async post(url, data = {}) { return this.req('POST', url, { body: new URLSearchParams({ csrf_token: await this.csrf(), ...data }) }); }
   login(name, pw = PW) { return this.post('/login', { email: name.includes('@') ? name : `${name}@hubpass.local`, password: pw }); }
-  webhook(payload, key = 'testkey') { return this.req('POST', '/webhooks/sepay', { body: JSON.stringify(payload), headers: { 'content-type': 'application/json', authorization: `Apikey ${key}` } }); }
+  webhook(payload, key = 'testkey') { return this.req('POST', '/webhooks/sepay', { body: JSON.stringify({ accountNumber: config.SEPAY_ACCOUNT, ...payload }), headers: { 'content-type': 'application/json', authorization: `Apikey ${key}` } }); }
 }
 const room = (name = 'Phòng nhóm 6-1') => db.q1('SELECT * FROM rooms WHERE name=?', [name]);
 const form = (x = {}) => ({ agree: '1', room: room().id, date: weekday(), start: '10:00', hours: '2', people: '3', ...x });

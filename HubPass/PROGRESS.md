@@ -4,7 +4,7 @@
 >
 > Cách dùng với nhóm: mỗi người cập nhật phần của mình qua Pull Request (hoặc theo dõi trên GitHub Projects), để mọi người thấy cùng một bản.
 
-Cập nhật lần cuối: `[ngày]`
+Cập nhật lần cuối: `28/12/2026`
 
 ## Tổng quan nhóm
 | Mốc | Trạng thái | Ghi chú |
@@ -72,11 +72,11 @@ F40 và F43 theo TASKS.md, ưu tiên theo PRD.md. Hai mã này không có tiêu 
 ### Tùng
 | Mã | Chức năng | Trạng thái | Ghi chú |
 |----|-----------|-----------|---------|
-| F01 | Đăng ký/đăng nhập | Chưa làm | |
-| F02 | Thông tin cá nhân | Chưa làm | |
-| F03 | Phân quyền | Chưa làm | |
-| F13 | SePay + webhook | Chưa làm | |
-| F32 | Thông báo | Chưa làm | |
+| F01 | Đăng ký/đăng nhập | Đã triển khai và kiểm thử | Đăng ký, đăng nhập, đăng xuất, quản lý phiên và khóa 5 phút sau 5 lần sai liên tiếp. |
+| F02 | Thông tin cá nhân | Đã triển khai và kiểm thử | Cập nhật hồ sơ, đổi mật khẩu và gửi lại email xác minh. Đã kiểm tra `email_outbox`, chưa xác minh việc nhận email thực tế qua SMTP. |
+| F03 | Phân quyền | Hoàn thành | Nghiệm thu độc lập **PASS** sau khi siết chặt kiểm tra đặt phòng và danh sách đơn. Xem [kết quả kiểm thử F03](docs/TEST_CASES.md#f03--kết-quả-kiểm-thử). |
+| F13 | Tích hợp thanh toán SePay | Đã triển khai và kiểm thử | Chờ nghiệm thu độc lập. Xem [kết quả kiểm thử F13](docs/TEST_CASES.md#f13--kết-quả-kiểm-thử). |
+| F32 | Thông báo và nhắc lịch | Đã triển khai và kiểm thử trên web | Đã kiểm tra trên Chrome. Chờ nghiệm thu độc lập. |
 
 ### Bình
 | Mã | Chức năng | Trạng thái | Ghi chú |
@@ -95,6 +95,7 @@ F40 và F43 theo TASKS.md, ưu tiên theo PRD.md. Hai mã này không có tiêu 
 | | | | | |
 
 ## Vướng mắc cần nhóm quyết định
+- **QA-03 (F03)** – Nhóm đã thống nhất gộp F&B vào Admin nhưng chưa triển khai. Hệ thống vẫn phân quyền riêng cho `FNB_STAFF` và `ADMIN`.
 - F17 · Nhóm cần chốt đơn giá và cách tính số block 15 phút sau ân hạn 10 phút theo BUSINESS_RULES.md. Chưa thay đổi công thức.
 - F16 · Mẫn và nhóm cần thống nhất cách đếm lỗi liên tiếp, đối tượng bị khóa khi mã không tồn tại và cảnh báo Staff. SA20 ghi nhận lượt quét trong lúc khóa có thể kéo dài khóa. Chưa thay đổi cơ chế này.
 - (ghi tại đây, kèm người cần hỏi)
@@ -112,7 +113,7 @@ F40 và F43 theo TASKS.md, ưu tiên theo PRD.md. Hai mã này không có tiêu 
 - Mẫn: Gửi F14–F18 cho Bình review, đối chiếu §5.1 với nhóm và ưu tiên F40 cùng Trí. Đã mô phỏng tự check-in qua IoT, chưa thấy luồng tự check-in riêng trên web khách hàng.
 - Quỳnh: 
 - Duyên: 
-- Tùng: 
+- Tùng: Phối hợp nghiệm thu độc lập F13 và F32.
 - Bình: 
 
 ## Bảng đóng góp từng thành viên (GV dùng để chấm điểm từng người; ghi chi tiết)
@@ -128,7 +129,11 @@ Thiếu hoặc sơ sài thì điểm tối đa của nhóm là 6. Mỗi người
 | Cao Thị Kim Mẫn | F15 · Xác định tình huống kiểm thử, yêu cầu giao diện và quản lý các commit trên nhánh cá nhân. Codex hỗ trợ viết test, chỉnh vé và kiểm thử. Bộ tạo QR đã có sẵn. | [Issue #8](https://github.com/vbinn/Ecommerce-HubPass-N3/issues/8) · [6 commit SA05–SA10](docs/TEST_CASES.md#f15) · Vé và sao chép `59c6534`, responsive `a377cf2`, hiệu lực và thu hồi `acc3b56` | |
 | Quỳnh | | | |
 | Duyên | | | |
-| Tùng | | | |
+| Võ Thị Minh Tùng | F01 – Kiểm tra email, số điện thoại, quản lý phiên và khóa đăng nhập tạm thời | `feature/auth-payment` · `bc3aa32`, `783e891` | |
+| Võ Thị Minh Tùng | F02 – Quản lý hồ sơ, đổi mật khẩu và ghi nhật ký thay đổi | `feature/auth-payment` · `0503e14` | |
+| Võ Thị Minh Tùng | F03 – Phân quyền theo vai trò, đồng bộ giao diện và kiểm thử truy cập | `feature/auth-payment` · `bc9c9c3` | |
+| Võ Thị Minh Tùng | F13 – VietQR động, VA, SePay Checkout Sandbox, xác minh giao dịch và hiển thị vé sau thanh toán | `feature/auth-payment` · `e2cf1af`, `a495c1d` | |
+| Võ Thị Minh Tùng | F32 – Thông báo thanh toán, nhắc lịch và quản lý trạng thái đã đọc | `feature/auth-payment` · `fa72f2a` | |
 | Bình | | | |
 
 ## Bảo mật và kiểm thử (theo từng người)
@@ -142,7 +147,9 @@ Thiếu hoặc sơ sài thì điểm tối đa của nhóm là 6. Mỗi người
 | Cao Thị Kim Mẫn | F15 · SA05–SA10 trong `backend-node/test/access.test.js` | Codex chạy 6/6 đạt. Kiểm tra giao diện và mô phỏng JavaScript ghi riêng trong TEST_CASES.md. | Badge về trung tính khi offline, bỏ mã cũ khi phát hiện thu hồi | SA08 kiểm tra quyền xem đơn giữa hai tài khoản khách (IDOR) |
 | Quỳnh | | | | |
 | Duyên | | | | |
-| Tùng | | | | |
+| Tùng | F03 – Quyền truy cập và phiên đăng nhập | Tự động và Chrome | Giới hạn thao tác online và xử lý hàng đợi F&B theo vai trò | GET, POST, CSRF, IDOR, khóa tài khoản |
+| Tùng | F13 – Checkout, Webhook/IPN, trạng thái đơn và vé | Tự động và SePay Test Mode | Phân biệt tài khoản gốc và VA | Xác thực nguồn thông báo, quyền xem đơn, kiểm tra số tiền và chống ghi nhận trùng |
+| Tùng | F32 – Thông báo và nhắc lịch | Tự động và Chrome | Tránh nhắc trùng hoặc nhắc đơn không đủ điều kiện | Chỉ chủ tài khoản được xem và đánh dấu đã đọc |
 | Bình | | | | |
 
 ## Việc đã hỏi/đang chờ GV
