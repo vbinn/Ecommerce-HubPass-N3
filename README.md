@@ -41,8 +41,8 @@ Bên cạnh dịch vụ thuê phòng theo giờ, dự án định hướng cung 
 ## 4. Công nghệ dự kiến
 
 - **Front-end:** HTML5, CSS3, JavaScript.
-- **Back-end:** PHP hoặc Node.js (chưa chốt).
-- **Database:** MySQL (đề xuất).
+- **Back-end:** Node.js.
+- **Database:** SQLite (đề xuất).
 - **Thanh toán:** SePay, VietQR, Webhook.
 - **Xác thực và IoT:** QR Code, mã xác thực, ESP32 hoặc mô phỏng thiết bị.
 - **Bản đồ:** Liên kết Google Maps và sơ đồ tầng dạng ảnh.
