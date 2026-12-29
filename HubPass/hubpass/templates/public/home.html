@@ -64,7 +64,7 @@
 
       <div class="row between">
         <div>
-          <h2>Bảng giờ {{ 'hôm nay' if board_day == today else 'ngày mai' }}</h2>
+          <h2>Bảng giờ {{ 'hôm nay' if board_day == today else 'ngày ' ~ board_day|dmy }}</h2>
           <div class="sub">
             {{ board_day|dmy }} · bấm vào ô để xem phòng trống
           </div>
