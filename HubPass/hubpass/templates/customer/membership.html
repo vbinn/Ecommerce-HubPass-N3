@@ -1,11 +1,148 @@
 {% extends "base.html" %}{% from "macros.html" import csrf %}
 {% block title %}Thẻ thành viên{% endblock %}
-{% block content %}<div class="container"><div class="page-head"><div class="crumbs"><a href="/me">Tài khoản</a> / Thành viên</div><h1>Thẻ thành viên</h1></div>
-<div class="member-card"><div><small>HubPass Member</small><div class="tier">{{ tier.name if tier else 'Member' }}</div><div>{{ me.full_name }}</div><small>Mã {{ me.member_code }} · {{ me.points }} điểm</small></div><div class="qr" aria-label="Mã QR thẻ thành viên">{{ card }}</div></div>
-<div class="split mt"><div class="stack"><div class="panel"><h2>Tiến độ lên hạng</h2><p>Tổng chi tiêu: <strong>{{ me.total_spent|vnd }}</strong>{% if nxt %} · cần thêm <strong>{{ need|vnd }}</strong> để lên <strong>{{ nxt.name }}</strong>{% endif %}</p>
-<div class="table-wrap"><table class="table"><thead><tr><th>Hạng</th><th class="num">Chi tiêu từ</th><th class="num">Giảm giá</th><th class="num">Nhân điểm</th></tr></thead><tbody>{% for t in tiers %}<tr><td><strong>{{ t.name }}</strong></td><td class="num">{{ t.min_spent|vnd }}</td><td class="num">{{ t.discount_percent }}%</td><td class="num">×{{ t.points_multiplier }}</td></tr>{% endfor %}</tbody></table></div></div>
-<div class="panel"><h2>Lịch sử điểm</h2>{% for t in txs %}<div class="row between small" style="border-bottom:1px solid var(--line);padding:.4rem 0"><span>{{ t.created_at|dt }} · {{ t.note }}</span><strong class="money" style="color:{{ 'var(--ok)' if t.points > 0 else 'var(--bad)' }}">{{ '+' if t.points > 0 }}{{ t.points }}</strong></div>{% else %}<p class="muted">Chưa có giao dịch điểm.</p>{% endfor %}</div></div>
-<div class="stack"><form class="panel" method="post" action="/me/membership/redeem">{{ csrf() }}<h3>Đổi điểm lấy voucher</h3><p class="small">{{ redeem_points }} điểm = voucher {{ redeem_value|vnd }}. Bạn đang có <strong>{{ me.points }}</strong> điểm.</p><button class="btn btn-hl btn-sm" type="submit" {{ 'disabled' if me.points < redeem_points else '' }}>Đổi ngay</button></form>
-<div class="panel"><h3>Voucher của tôi</h3>{% for v in mine %}<div class="mt-s"><span class="codebox" style="font-size:1rem;letter-spacing:.08em">{{ v.code }}</span><div class="small muted">{{ v.description }} · hạn {{ v.ends_at|dd }}</div></div>{% else %}<p class="muted small">Chưa có voucher riêng.</p>{% endfor %}</div>
-<div class="panel"><h3>Voucher đang mở</h3>{% for v in pub %}<p class="small" style="margin-bottom:.5rem"><strong>{{ v.code }}</strong> – {{ v.description }}</p>{% endfor %}</div>
-{% if used %}<div class="panel"><h3>Đã dùng</h3>{% for u in used %}<p class="small" style="margin-bottom:.3rem">{{ u.code }} · -{{ u.amount|vnd }}</p>{% endfor %}</div>{% endif %}</div></div></div>{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/membership.css') }}">{% endblock %}
+{% block content %}
+<div class="container mem-page">
+  <div class="page-head">
+    <div class="crumbs"><a href="/me">Tài khoản</a> / Thành viên</div>
+    <h1>Thẻ thành viên</h1>
+  </div>
+
+  <section class="member-card mem-card" aria-label="Thẻ thành viên HubPass">
+    <div class="mem-card-info">
+      <div class="mem-card-brand">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m3 18 2-11 5 5 2-7 2 7 5-5 2 11H3Zm2 2h14v2H5z"/></svg>
+        <span>HubPass Member</span>
+      </div>
+      <div class="tier mem-tier">{{ (tier.name if tier else 'Member')|upper }}</div>
+      <strong class="mem-card-name">{{ me.full_name }}</strong>
+      <div class="mem-card-meta">
+        <span>Mã: {{ me.member_code or '—' }}</span>
+        <span>{{ me.points }} điểm</span>
+        {% if tier %}<span class="mem-current-badge">★ Hạng hiện tại</span>{% endif %}
+      </div>
+    </div>
+    <div class="mem-card-qr">
+      <div class="qr mem-qr-frame" aria-label="Mã QR thẻ thành viên">{{ card }}</div>
+      <div>
+        <p>Quét mã QR tại quầy để tích điểm và nhận ưu đãi.</p>
+        <strong>Mã: {{ me.member_code or '—' }}</strong>
+      </div>
+    </div>
+  </section>
+
+  <div class="split mt mem-grid">
+    <div class="mem-main-column">
+      <section class="panel mem-panel">
+        <h2>Tiến độ lên hạng</h2>
+        <p class="mem-spend-summary">
+          Tổng chi tiêu: <strong>{{ me.total_spent|vnd }}</strong>
+          {% if nxt %} · Cần thêm <strong>{{ need|vnd }}</strong> để lên <strong>{{ nxt.name }}</strong>{% endif %}
+        </p>
+        <div class="mem-progress">
+          <progress class="mem-track" value="{{ tier_pct }}" max="100" aria-label="Tiến độ lên hạng">{{ tier_pct }}%</progress>
+          <div class="mem-progress-labels">
+            {% for t in tiers %}
+              <span>{{ t.name }} ({{ t.min_spent|vnd }})</span>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="table-wrap mem-tier-table">
+          <table class="table">
+            <thead><tr><th>Hạng</th><th class="num">Chi tiêu từ</th><th class="num">Giảm giá</th><th class="num">Nhân điểm</th></tr></thead>
+            <tbody>
+              {% for t in tiers %}
+              <tr class="{% if tier and t.name == tier.name %}current{% endif %}">
+                <td>
+                  <strong>{{ t.name }}</strong>
+                  {% if tier and t.name == tier.name %}<span class="mem-tier-status">Đang đạt</span>{% endif %}
+                </td>
+                <td class="num">{{ t.min_spent|vnd }}</td>
+                <td class="num">{{ t.discount_percent }}%</td>
+                <td class="num">×{{ t.points_multiplier }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel mem-panel mem-history">
+        <h2>Lịch sử điểm</h2>
+        {% if txs %}
+          <div class="mem-history-list">
+            {% for t in txs %}
+              <div class="mem-history-row">
+                <div><strong>{{ t.note }}</strong><span>{{ t.created_at|dt }}</span></div>
+                <strong class="{{ 'earned' if t.points > 0 else 'spent' }}">{{ '+' if t.points > 0 }}{{ t.points }} điểm</strong>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="mem-empty">
+            <span class="mem-empty-icon" aria-hidden="true">◷</span>
+            <strong>Chưa có giao dịch điểm.</strong>
+            <span>Lịch sử tích và đổi điểm sẽ hiển thị tại đây.</span>
+          </div>
+        {% endif %}
+      </section>
+    </div>
+
+    <aside class="mem-side-column">
+      <form class="panel mem-panel" method="post" action="/me/membership/redeem">
+        {{ csrf() }}
+        <h2>Đổi điểm lấy voucher</h2>
+        <div class="mem-redeem-box">
+          <span class="mem-coin" aria-hidden="true">✧</span>
+          <div class="mem-redeem-copy">
+            <strong>Bạn đang có {{ me.points }} điểm</strong>
+            <span>{{ redeem_points }} điểm = voucher {{ redeem_value|vnd }}</span>
+          </div>
+          <button class="btn mem-btn-gold" type="submit" {{ 'disabled' if me.points < redeem_points else '' }}>Đổi ngay <span aria-hidden="true">→</span></button>
+        </div>
+      </form>
+
+      <section class="panel mem-panel">
+        <h2>Voucher của tôi</h2>
+        {% if mine %}
+          <div class="mem-voucher-list">
+            {% for v in mine %}
+              <div class="mem-voucher-row">
+                <div><strong class="mem-vcode">{{ v.code }}</strong><span>{{ v.description }} · Hạn {{ v.ends_at|dd }}</span></div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="mem-empty mem-empty-inline">
+            <span class="mem-empty-icon" aria-hidden="true">▤</span>
+            <div><strong>Chưa có voucher riêng</strong><span>Các ưu đãi cá nhân sẽ xuất hiện ở đây.</span></div>
+          </div>
+        {% endif %}
+      </section>
+
+      <section class="panel mem-panel">
+        <div class="mem-section-heading"><h2>Voucher đang mở</h2><a href="/me/membership">Tất cả <span aria-hidden="true">→</span></a></div>
+        {% if pub %}
+          <div class="mem-voucher-list">
+            {% for v in pub %}
+              <div class="mem-voucher-row">
+                <strong class="mem-vcode">{{ v.code }}</strong>
+                <span>{{ v.description }}</span>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="muted small">Hiện chưa có voucher công khai.</p>
+        {% endif %}
+      </section>
+
+      {% if used %}
+      <section class="panel mem-panel">
+        <h2>Voucher đã dùng</h2>
+        {% for u in used %}<p class="small">{{ u.code }} · -{{ u.amount|vnd }}</p>{% endfor %}
+      </section>
+      {% endif %}
+    </aside>
+  </div>
+</div>
+{% endblock %}
