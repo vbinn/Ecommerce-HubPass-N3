@@ -1,3 +1,13 @@
+# CHANGES – 30/12/2026: Thời lượng tìm phòng và nhãn ngày trên bảng giờ
+
+- **Tìm phòng (`/rooms`):** bộ lọc "Thời lượng" có thêm 5 giờ và 7 giờ, khách chọn được đủ từ 1 đến 8 giờ. Trước đây chỉ có 1, 2, 3, 4, 6 và 8 giờ.
+- **Bảng giờ trang chủ:** khi bảng không hiện lịch hôm nay, tiêu đề ghi ngày cụ thể, ví dụ "Bảng giờ ngày 31/12/2026", thay cho "Bảng giờ ngày mai". Nhãn vẫn đúng khi ngày đặt được gần nhất không phải ngày mai, chẳng hạn do cơ sở đóng cửa.
+- Chỉ sửa giao diện ở `templates/public/rooms.html` và `templates/public/home.html`. Không đổi cách tính giá, quy tắc đặt phòng, API hay CSDL.
+- **Còn lại:** ô "Thời lượng" ở trang chi tiết phòng (`templates/public/room_detail.html`) chưa có 5 và 7 giờ. Khách tìm theo 5 hoặc 7 giờ rồi mở phòng thì ô này quay về 1 giờ.
+- Kiểm thử: 154/154 test đạt (`npm test`). Chưa có test riêng cho hai thay đổi này.
+
+---
+
 # CHANGES – 28/12/2026: F32 – Thông báo và nhắc lịch
 
 - Sau khi backend xác nhận thanh toán, khách nhận thông báo kèm mã đơn và liên kết xem chi tiết. Chuông hiển thị số chưa đọc, khách có thể đánh dấu từng thông báo hoặc tất cả.
