@@ -1,0 +1,72 @@
+diff --git a/HubPass/hubpass/static/css/home3d.css b/HubPass/hubpass/static/css/home3d.css
+index de311da..ed49331 100644
+--- a/HubPass/hubpass/static/css/home3d.css
++++ b/HubPass/hubpass/static/css/home3d.css
+@@ -22,21 +22,12 @@
+   100%     { transform: translate3d(0, 0, 0) rotateY(-10deg); z-index: 4; opacity: 1; }
+ }
+ 
+-/* Màn hình 2: khung ảnh tự chuyển */
+-.cube-wrap { width: 100%; max-width: 360px; margin: 0 auto; }
+-.cube { position: relative; width: 100%; aspect-ratio: 4 / 5; border-radius: 16px; box-shadow: 0 24px 50px rgba(0, 0, 0, .55); }
+-.cube .face { opacity: 0; animation: fade 16s infinite; }
+-.cube .face:nth-child(1) { animation-delay: -1s; }
+-.cube .face:nth-child(2) { animation-delay: -13s; }
+-.cube .face:nth-child(3) { animation-delay: -9s; }
+-.cube .face:nth-child(4) { animation-delay: -5s; }
+-.cube .face img { animation: zoom 8s ease-in-out infinite alternate; }
+-@keyframes fade { 0% { opacity: 0; } 6%, 25% { opacity: 1; } 31%, 100% { opacity: 0; } }
+-@keyframes zoom { from { transform: scale(1); } to { transform: scale(1.08); } }
+-@media (prefers-reduced-motion: reduce) {
+-  .cube .face, .cube .face img { animation: none; }
+-  .cube .face:first-child { opacity: 1; }
+-}
++/* Màn hình 2: ảnh đổi theo loại phòng đang rê chuột, cao bằng bảng giờ */
++.board-grid { align-items: stretch; align-content: center; }
++.cube { position: relative; height: 100%; min-height: 320px; border-radius: 16px; box-shadow: 0 24px 50px rgba(0, 0, 0, .55); }
++.cube .face { opacity: 0; transition: opacity .35s; }
++.cube .face.on { opacity: 1; }
++.board tbody tr:hover td.label { color: var(--hl); }
+ 
+ @media (max-width: 1080px) {
+   .screen { min-height: 0; }
+diff --git a/HubPass/hubpass/static/js/home-preview.js b/HubPass/hubpass/static/js/home-preview.js
+new file mode 100644
+index 0000000..224c05e
+--- /dev/null
++++ b/HubPass/hubpass/static/js/home-preview.js
+@@ -0,0 +1,11 @@
++/* Rê chuột (hoặc dùng phím Tab) vào dòng loại phòng nào trên bảng giờ thì hiện ảnh loại đó. */
++(function () {
++  var faces = document.querySelectorAll('.cube .face');
++  document.querySelectorAll('.board tr[data-type]').forEach(function (row) {
++    function show() {
++      faces.forEach(function (f) { f.classList.toggle('on', f.dataset.type === row.dataset.type); });
++    }
++    row.addEventListener('mouseenter', show);
++    row.addEventListener('focusin', show);
++  });
++})();
+diff --git a/HubPass/hubpass/templates/public/home.html b/HubPass/hubpass/templates/public/home.html
+index 4530537..c7f34c3 100644
+--- a/HubPass/hubpass/templates/public/home.html
++++ b/HubPass/hubpass/templates/public/home.html
+@@ -22,14 +22,16 @@
+     <div class="row between"><div><h2>Bảng giờ {{ 'hôm nay' if board_day == today else 'ngày mai' }}</h2><div class="sub">{{ board_day|dmy }} · bấm vào ô để xem phòng trống</div></div><div class="sub" data-clock></div></div>
+     {% if rows %}
+     <table><thead><tr><th scope="col">Loại phòng</th>{% for l in labels %}<th scope="col">{{ l }}</th>{% endfor %}</tr></thead>
+-    <tbody>{% for r in rows %}<tr><td class="label">{{ r.type.name.split(' ')[0:3]|join(' ') }}<small>{{ r.count }} {{ 'khu' if r.type.booking_mode == 'SEAT' else 'phòng' }} · {{ r.type.capacity }} {{ 'chỗ' if r.type.booking_mode == 'SEAT' else 'người' }}</small></td>
++    <tbody>{% for r in rows %}<tr data-type="{{ r.type.id }}"><td class="label">{{ r.type.name.split(' ')[0:3]|join(' ') }}<small>{{ r.count }} {{ 'khu' if r.type.booking_mode == 'SEAT' else 'phòng' }} · {{ r.type.capacity }} {{ 'chỗ' if r.type.booking_mode == 'SEAT' else 'người' }}</small></td>
+       {% for c in r.cells %}<td>{% set hh = labels[loop.index0] %}<a href="/rooms?type={{ r.type.id }}{% if c.state in ('free','few') and (board_day != today or hh|int > now_hour) %}&date={{ board_day }}&start={{ hh }}:00&hours=1{% endif %}" class="cell {{ c.state }}" aria-label="{{ r.type.name }} lúc {{ labels[loop.index0] }}h: {{ 'còn' if c.state in ('free','few') else 'hết' }} {{ c.n if c.state in ('free','few') else '' }}" style="text-decoration:none">{% if c.state in ('free','few') %}{{ c.n }}{% endif %}</a></td>{% endfor %}</tr>{% endfor %}</tbody></table>
+     <div class="legend"><span><i style="background:var(--hl)"></i>Còn nhiều</span><span><i style="background:#9c8a2e"></i>Sắp hết</span><span><i style="background:#34444f"></i>Hết chỗ</span><span><i style="background:#1f2c36"></i>Đã qua</span><span>Số trong ô = phòng/ghế còn trống</span></div>
+     {% else %}<p class="sub mt">Ngày này cơ sở đóng cửa.</p>{% endif %}
+   </div>
+-  <div class="cube-wrap" aria-hidden="true"><div class="cube">{% for t in types %}{% if loop.index0 >= types|length - 4 %}<div class="face">{% if t.image %}<img src="{{ t.image }}" alt="">{% else %}<b>{{ t.capacity }}</b>{% endif %}<span>{{ t.name }}</span></div>{% endif %}{% endfor %}</div></div>
++  <div class="cube-wrap" aria-hidden="true"><div class="cube">{% for t in types %}<div class="face{{ ' on' if loop.first else '' }}" data-type="{{ t.id }}">{% if t.image %}<img src="{{ t.image }}" alt="">{% else %}<b>{{ t.capacity }}</b>{% endif %}<span>{{ t.name }}</span></div>{% endfor %}</div></div>
+ </div></section>
+ 
++<script src="{{ url_for('static', filename='js/home-preview.js') }}" defer></script>
++
+ {% if promos %}<section class="section tight"><div class="container">{% for p in promos %}<div class="panel row between" style="background:var(--hl);border-color:var(--hl-d)"><div><strong style="font-size:1.1rem">⚡ {{ p.name }}</strong><br>{{ p.banner or '' }} {% if p.type_name %}<span class="small">(áp dụng: {{ p.type_name }})</span>{% endif %}</div><a class="btn" href="/rooms{{ '?type=%d' % p.room_type_id if p.room_type_id else '' }}">Xem phòng −{{ p.discount_percent }}%</a></div>{% endfor %}</div></section>{% endif %}
+ 
+ <section class="section"><div class="container"><div class="row between"><h2>Chọn không gian phù hợp</h2><a href="/rooms">Xem tất cả →</a></div>

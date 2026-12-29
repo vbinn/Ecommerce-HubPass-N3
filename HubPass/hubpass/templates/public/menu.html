@@ -1,4 +1,12 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% from "macros.html" import badge %}
 {% block title %}Đồ ăn và nước{% endblock %}
+{% macro section(g) %}{% if g[1] %}<section class="menu-group"><h2>{{ g[0] }}</h2><ul class="menu-list">{% for i in g[1] %}
+<li{% if i.status == 'SOLD_OUT' %} class="off"{% endif %}><div class="menu-line"><span class="menu-name">{{ i.name }}{% if i.status != 'AVAILABLE' %} {{ badge(i.status) }}{% endif %}</span><span class="menu-dots" aria-hidden="true"></span><span class="menu-price">{{ i.price|vnd }}</span></div>
+{% if i.description %}<p class="menu-desc">{{ i.description }}</p>{% endif %}</li>{% endfor %}</ul></section>{% endif %}{% endmacro %}
 {% block content %}<div class="container"><div class="page-head"><h1>Đồ ăn &amp; nước</h1><p class="muted">Gọi tại quầy hoặc đặt kèm khi đặt phòng (giao tới phòng, phí phục vụ {{ fee|vnd }}/đơn). Khi đang dùng phòng bạn có thể gọi thêm trong trang đơn của mình.</p></div>
-{% for key, g in groups.items() %}{% if g[1] %}<h2 class="mt">{{ g[0] }}</h2><div class="grid g3">{% for i in g[1] %}<div class="panel row between"><div><strong>{{ i.name }}</strong>{% if i.status == 'SOLD_OUT' %}<br><span class="badge b-bad">Hết hàng</span>{% endif %}</div><span class="money">{{ i.price|vnd }}</span></div>{% endfor %}</div>{% endif %}{% endfor %}</div>{% endblock %}
+{% if groups.DRINK[1] or groups.FOOD[1] or groups.SNACK[1] %}<div class="menu-board">
+<div class="menu-banner"><div><p class="menu-brand">{{ biz.business_name }}</p><p class="menu-sub">Đồ uống · Đồ ăn · Ăn vặt</p></div><span class="menu-word" aria-hidden="true">MENU</span></div>
+<div class="menu-col">{{ section(groups.DRINK) }}</div>
+<div class="menu-col menu-col-food"><svg class="menu-cup" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" aria-hidden="true"><path d="M20 48h66v26a28 28 0 0 1-28 28H48a28 28 0 0 1-28-28zM86 56h8a13 13 0 0 1 0 26h-9M14 112h78M40 36c-6-8 6-12 0-20M62 36c-6-8 6-12 0-20"/></svg>
+{{ section(groups.FOOD) }}{{ section(groups.SNACK) }}</div></div>
+{% else %}<div class="empty">Thực đơn đang được cập nhật.</div>{% endif %}</div>{% endblock %}

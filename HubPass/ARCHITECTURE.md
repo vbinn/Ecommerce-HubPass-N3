@@ -177,4 +177,4 @@ Cấu trúc thực tế khác sơ đồ thư mục đề xuất ở mục 2:
 - Ưu đãi hạng thành viên và khuyến mãi **không cộng dồn**: lấy mức cao hơn, sau đó mới trừ voucher.
 - Đổi lịch chỉ cho khung giờ giá bằng hoặc thấp hơn (phần chênh được hoàn); gia hạn thu thêm tiền ngay.
 - Hoàn tiền: hệ thống tạo yêu cầu, admin chuyển khoản thủ công và nhập mã giao dịch.
-- Combo và ghế đặt theo giờ dùng chung sổ sức chứa phòng 100 chỗ (60/40, chỉnh trong Cấu hình).
+- Combo và ghế đặt theo giờ dùng chung sổ sức chứa phòng 100 chỗ (chung một quỹ 100 ghế, không chia hạn mức).

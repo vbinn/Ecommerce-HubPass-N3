@@ -13,7 +13,7 @@ const DEFAULTS = {
   contact_email: ['hotro@hubpass.local', 'Email liên hệ', 'Cơ sở'],
   open_time: ['07:00', 'Giờ mở cửa (HH:MM)', 'Giờ & đặt chỗ'],
   close_time: ['22:00', 'Giờ đóng cửa (HH:MM)', 'Giờ & đặt chỗ'],
-  slot_minutes: ['30', 'Bước thời gian (phút)', 'Giờ & đặt chỗ'],
+  slot_minutes: ['60', 'Bước thời gian (phút)', 'Giờ & đặt chỗ'],   // trước đây là '30'
   min_hours: ['1', 'Thời lượng tối thiểu (giờ)', 'Giờ & đặt chỗ'],
   max_hours: ['8', 'Thời lượng tối đa (giờ)', 'Giờ & đặt chỗ'],
   advance_days: ['30', 'Đặt trước tối đa (ngày)', 'Giờ & đặt chỗ'],
@@ -22,8 +22,6 @@ const DEFAULTS = {
   hold_minutes: ['10', 'Thời gian giữ chỗ chờ thanh toán (phút)', 'Giờ & đặt chỗ'],
   max_pending_per_user: ['2', 'Số đơn chờ thanh toán tối đa mỗi khách', 'Giờ & đặt chỗ'],
   whole_hall_min_notice_hours: ['24', 'Thuê nguyên phòng lớn: đặt trước tối thiểu (giờ)', 'Giờ & đặt chỗ'],
-  hall_booking_quota: ['60', 'Phòng 100 chỗ: hạn mức ghế đặt theo giờ', 'Phòng 100 chỗ'],
-  hall_combo_quota: ['40', 'Phòng 100 chỗ: hạn mức combo/vãng lai mỗi ngày', 'Phòng 100 chỗ'],
   cancel_full_hours: ['24', 'Hủy trước ≥ X giờ: hoàn 100%', 'Hủy & hoàn tiền'],
   cancel_half_hours: ['2', 'Hủy trước ≥ X giờ (và < mốc trên): hoàn một phần', 'Hủy & hoàn tiền'],
   cancel_half_percent: ['50', 'Tỷ lệ hoàn ở mốc giữa (%)', 'Hủy & hoàn tiền'],

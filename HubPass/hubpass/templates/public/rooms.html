@@ -5,12 +5,11 @@
 <form class="filters" method="get" action="/rooms" aria-label="Bộ lọc phòng">
   <div class="form-grid">
     <div class="field"><label for="f-date">Ngày</label><input id="f-date" type="date" name="date" value="{{ a.get('date','') }}" min="{{ today }}"></div>
-    <div class="field"><label for="f-start">Giờ bắt đầu</label><input id="f-start" type="time" name="start" step="1800" value="{{ a.get('start','') }}"></div>
-    <div class="field"><label for="f-hours">Thời lượng</label><select id="f-hours" name="hours">{% for h in [1,1.5,2,3,4,6,8] %}<option value="{{ h }}" {{ 'selected' if a.get('hours','1')|float == h else '' }}>{{ h|string|replace('.0','')|replace('.', ',') }} giờ</option>{% endfor %}</select></div>
+    <div class="field"><label for="f-start">Giờ bắt đầu</label><input id="f-start" type="time" name="start" step="3600" value="{{ a.get('start','') }}"></div>
+    <div class="field"><label for="f-hours">Thời lượng</label><select id="f-hours" name="hours">{% for h in [1,2,3,4,6,8] %}<option value="{{ h }}" {{ 'selected' if a.get('hours','1')|float == h else '' }}>{{ h|string|replace('.0','')|replace('.', ',') }} giờ</option>{% endfor %}</select></div>
     <div class="field"><label for="f-people">Số người</label><input id="f-people" type="number" min="0" max="100" name="people" value="{{ a.get('people','') }}"></div>
     <div class="field"><label for="f-type">Loại phòng</label><select id="f-type" name="type"><option value="">Tất cả</option>{% for t in types %}<option value="{{ t.id }}" {{ 'selected' if a.get('type')|string == t.id|string else '' }}>{{ t.name }}</option>{% endfor %}</select></div>
     <div class="field"><label for="f-floor">Tầng</label><select id="f-floor" name="floor"><option value="">Tất cả</option>{% for f in floors %}<option value="{{ f }}" {{ 'selected' if a.get('floor')|string == f|string else '' }}>Tầng {{ f }}</option>{% endfor %}</select></div>
-    <div class="field"><label for="f-price">Giá tối đa/giờ (đ)</label><input id="f-price" type="number" step="1000" min="0" name="max_price" value="{{ a.get('max_price','') }}"></div>
     <div class="field"><label for="f-rating">Đánh giá từ</label><select id="f-rating" name="min_rating"><option value="">Bất kỳ</option>{% for r in [3,4,5] %}<option value="{{ r }}" {{ 'selected' if a.get('min_rating')|string == r|string else '' }}>{{ r }} sao</option>{% endfor %}</select></div>
     <div class="field"><label for="f-sort">Sắp xếp</label><select id="f-sort" name="sort">{% for k, l in [('cap','Sức chứa tăng dần'),('cap_desc','Sức chứa giảm dần'),('price_asc','Giá thấp đến cao'),('price_desc','Giá cao đến thấp'),('rating','Đánh giá cao nhất')] %}<option value="{{ k }}" {{ 'selected' if a.get('sort','cap') == k else '' }}>{{ l }}</option>{% endfor %}</select></div>
   </div>

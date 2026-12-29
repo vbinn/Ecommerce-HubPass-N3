@@ -45,7 +45,7 @@ describe('F32 – Thông báo và nhắc lịch', () => {
   });
 
   it('Combo đã trả tiền có thông báo dẫn đến đúng đơn', async () => {
-    const url = (await c.post('/combos/buy', { combo: '1', date: clock.localToday() })).location;
+    const url = (await c.post('/combos/buy', { agree: '1', combo: '1', date: clock.localToday() })).location;
     const p = payments.getByCode(url.split('/').pop());
     const order = db.q1('SELECT * FROM combo_orders WHERE id=?', [p.ref_id]);
     await c.post(url + '/simulate', { mode: 'exact' });
@@ -109,7 +109,7 @@ describe('F32 – Thông báo và nhắc lịch', () => {
     assert.equal(booking(b.id).status, 'IN_USE');
     checkAt(b, b.end_at, 11, 0);
     checkAt(b, b.end_at, 10, 1);
-    const url = (await c.post(link(b) + '/extend', { minutes: '60' })).location;
+    const url = (await c.post(link(b) + '/extend', { agree: '1', minutes: '60' })).location;
     assert.match(url, /^\/pay\//);
     assert.equal(booking(b.id).end_at, b.end_at);
     await c.post(url + '/simulate', { mode: 'exact' });

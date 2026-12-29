@@ -33,6 +33,80 @@
 
 ---
 
+# CHANGES – 25–27/12/2026: combo, chọn ghế, thực đơn, trang quản trị
+
+## Tóm lược
+| Phần | Thay đổi |
+|---|---|
+| Combo | Combo theo giờ kèm nước; admin thêm, sửa, ẩn, bán lại combo |
+| Chọn ghế | Sơ đồ khu học chung 100 chỗ, xem 2D hoặc 3D, chọn đúng ghế mong muốn |
+| Thực đơn | Bảng menu nền đen, tên món màu vàng |
+| Dashboard | Giao diện mới, thêm số liệu phòng, booking, khách, combo |
+| Sidebar admin | 30 chức năng có icon, chỉ hiện trong trang quản trị |
+
+## Combo ngồi lâu kèm nước
+- Thêm 3 combo vào dữ liệu mẫu: Khởi Động 3 Giờ (49.000đ), Nửa Ngày 5 Giờ (59.000đ), Cả Ngày 2 Ly (79.000đ). Hai combo cũ giữ nguyên giá.
+- Mỗi combo có thêm số giờ ngồi, số ly nước và giá mua lẻ (Admin chỉnh được). Trang combo hiện giá gạch ngang và số tiền tiết kiệm.
+- Lễ tân phát nước từng ly đến khi đủ; combo theo giờ hết giờ thì hiện nhãn "Quá giờ".
+- Không bán combo theo giờ khi hôm đó không còn đủ giờ. Đơn đã mua giữ số giờ và số ly lúc mua.
+
+## Quản lý combo trong tài khoản admin
+- Vào từ sidebar "Quản lý combo" hoặc ô "Combo bán chạy" trên Dashboard. Danh sách có nhãn "Đang bán" / "Đã ẩn", combo đang bán xếp trước.
+- Thêm, sửa, ẩn và bán lại combo (`POST /admin/combos/<id>/restore`). Ẩn combo không ảnh hưởng đơn đã đặt.
+- Không cho lưu khi trùng tên, giá dưới 1.000đ, giá mua lẻ thấp hơn giá combo hoặc chưa nhập đồ uống.
+- Sửa giá, số giờ, số ly không ảnh hưởng đơn đã bán; sửa tên, mô tả, đồ uống thì vé đã bán cũng đổi theo.
+
+## Chọn ghế khu học chung (100 chỗ)
+- Sơ đồ mặt bằng: 20 ghế bar cạnh cửa kính (W1–W20), 4 bàn dài 10 chỗ (L1–L4), 10 bàn cafe 4 chỗ (T1–T10). Trên điện thoại cuộn ngang.
+- Dùng chung cho đặt theo giờ, mua combo và bán tại quầy. Đặt theo giờ chọn được nhiều ghế; combo chọn một ghế, giữ cả ngày.
+- **Gộp chung 100 chỗ:** bỏ khu "Combo / Vãng lai" và hạn mức 60 ghế theo giờ / 40 combo (hai mục này không còn trong Cấu hình). Ghế nào cũng chọn được cho mọi loại đơn. Bố cục và màu sơ đồ giữ nguyên, nhãn đổi thành "Bàn cafe 4 chỗ".
+- Combo chỉ bán khi còn ghế trống suốt từ lúc mua (hoặc giờ mở cửa) tới lúc đóng cửa.
+- Máy chủ chặn hai đơn giữ cùng ghế trong giờ trùng nhau, kể cả đơn đang chờ thanh toán. Đơn hủy hoặc hết hạn thì nhả ghế.
+- Không chọn ghế thì hệ thống tự xếp: bàn dài, bàn bar, rồi bàn cafe. Gia hạn phải ngồi tiếp ghế cũ; đổi lịch giữ ghế cũ nếu còn trống, nếu không thì xếp ghế khác và báo khách.
+- Số ghế hiện ở trang thanh toán, chi tiết đơn, thông báo và màn hình lễ tân.
+- Trang Sơ đồ: bấm vào phòng để mở trang đặt. Khu học chung chỉ báo kín khi hết chỗ (trước đây có một người đặt đã báo "Đang có người").
+- Trang phòng có nút chuyển **2D / 3D** (mặc định 2D). Chế độ 3D dựng khối bằng CSS, xoay trái/phải được và có nút đặt lại góc nhìn; cách chọn ghế và tính giá không đổi.
+- API mới: `GET /api/rooms/<id>/seats`. Mã chính: `backend-node/src/services/seats.js`, `hubpass/static/js/seats.js`.
+
+## Trang thực đơn `/menu`
+- Bố cục bảng menu: Đồ uống, Đồ ăn và Ăn vặt, dải MENU dọc. Tablet chuyển dải MENU lên trên; điện thoại xếp một cột.
+- Nền đen, tên món màu vàng thương hiệu, giá màu trắng. Món hết hàng có nhãn "Hết hàng"; món có mô tả thì hiện bên dưới tên.
+
+## Dashboard quản trị `/admin`
+- Chia thành các phần: Cần xử lý, Doanh thu, Phòng, Booking, Khách, Combo & món; có thanh nhảy nhanh. Mọi số liệu và liên kết cũ vẫn còn, cách tính không đổi.
+- Số liệu mới: tình trạng phòng lúc này theo loại; đơn theo trạng thái, kênh, tỷ lệ hủy và vắng mặt; khách theo hạng, khách quay lại, khách chi nhiều nhất; suất combo 7 ngày tới, ly nước chưa phát.
+- Biểu đồ có trục số, rê chuột xem giá trị, mục "Xem bảng số liệu" bên dưới.
+- Các hàm mới trong `backend-node/src/services/reports.js` chỉ dùng `SELECT`. Không sửa tính tiền, trạng thái đơn, phân quyền hay schema.
+- Mã chính: `services/reports.js`, `charts.js` (`columnFigure`), `routes/admin.js`, `templates/admin/dashboard.html`.
+
+## Sidebar chức năng của admin
+- Thay cho thanh công cụ ngang và khối "Quản lý" cuối Dashboard. 30 chức năng có icon, chia 6 nhóm: Tổng quan, Vận hành, Đơn & khách, Phòng & sản phẩm, Tài chính, Hệ thống.
+- Đánh dấu trang đang mở; nhóm thu gọn được và trình duyệt nhớ lựa chọn. Màn hình từ 1000px trở xuống mở bằng nút "Chức năng quản trị".
+- Chỉ hiện ở các trang `/admin` và `/staff`. Ở trang dành cho khách, admin không thấy thanh chức năng; bấm nút "HubPass" trên đầu trang để vào.
+- Lễ tân và F&B vẫn dùng thanh ngang. Phân quyền không đổi.
+- Mã chính: `templates/admin/_sidebar.html`, `templates/base.html`, `static/js/app.js`.
+
+## Cơ sở dữ liệu
+Các cột mới tự được thêm khi khởi động, dữ liệu cũ giữ nguyên:
+
+| Bảng | Cột mới |
+|---|---|
+| `combos` | `hours`, `drink_qty`, `list_price` |
+| `combo_orders` | `hours`, `drink_qty`, `drinks_claimed`, `seat_codes` |
+| `bookings` | `seat_codes` |
+
+- CSDL đã có dữ liệu **không** tự có 3 combo mới: thêm trong Admin → Combo, hoặc chạy `npm run reset-db` (xóa hết dữ liệu).
+- Đơn chưa có ghế hoặc mang mã ghế của sơ đồ đầu tiên (A1–J10) vẫn được chừa đủ chỗ, nhưng lễ tân phải chỉ ghế khi khách đến.
+
+## Kiểm tra
+Thêm 12 test, tổng 35 test đều đạt. Đã xem trên trình duyệt: chọn ghế ở 1280 và 390px; thực đơn ở 1280, 1024, 820 và 390px; Dashboard ở 1280, 820 và 390px; 29 trang trong sidebar ở 1280, 1024 và 390px. `docs/TEST_RESULTS.txt` vẫn là kết quả của lần chạy 23 test.
+
+## Cần nhóm chốt
+- Giá 3 combo mới.
+- Khách ngồi quá giờ combo có bị tính phụ phí không (hiện chỉ báo cho lễ tân).
+
+---
+
 # CHANGES – 24/12/2026: chuyển backend sang Node.js
 
 - Backend mới ở `backend-node/` (Express + `node:sqlite`). Giao diện, cấu trúc CSDL, quy tắc nghiệp vụ và `.env` giữ nguyên; CSDL cũ dùng tiếp được.

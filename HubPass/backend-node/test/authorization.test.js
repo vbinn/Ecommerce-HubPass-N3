@@ -21,7 +21,7 @@ async function denied(request, status, path) {
 }
 const lock = { do: 'profile', role: 'CUSTOMER', full_name: 'Khách thử', status: 'LOCKED' };
 const account = () => db.q1("SELECT * FROM users WHERE email='khach2@hubpass.local'");
-const combo = () => ({ combo: '1', date: clock.localToday() });
+const combo = () => ({ agree: '1', combo: '1', date: clock.localToday() });
 
 describe('F03 – phân quyền', () => {
   for (const [role, login] of Object.entries({
@@ -48,7 +48,9 @@ describe('F03 – phân quyền', () => {
         else await denied(() => c.get(path), refused, path);
       }
       const html = (await c.get('/combos')).text;
-      const header = html.split('<main')[0];
+      // menu nhân viên chỉ hiện trong khu vực /admin và /staff
+      const home = admin ? '/admin' : role === 'RECEPTION' ? '/staff' : role === 'FNB_STAFF' ? '/staff/fnb' : '/combos';
+      const header = (await c.get(home)).text.split('<main')[0];
       for (const [path, visible] of Object.entries({
         '/admin/users': admin, '/admin/settings': admin, '/admin/refunds': admin,
         '/staff': front, '/staff/walkin': front, '/staff/combos': front, '/staff/pos': counter,
@@ -151,8 +153,8 @@ describe('F03 – phân quyền', () => {
       assert.match((await owner.get(pay + '/success')).text, /class="qr"/);
       for (const route of [detail, pay + '/success', api]) await denied(() => other.get(route), 404, route);
       if (path === '/book') {
-        for (const [action, data] of Object.entries({ extend: { minutes: '60' }, reschedule: form({ start: '16:00' }),
-          order: { qty_1: '1' }, review: { rating: '5' }, cancel: {} }))
+        for (const [action, data] of Object.entries({ extend: { agree: '1', minutes: '60' }, reschedule: form({ start: '16:00' }),
+          order: { agree: '1', qty_1: '1' }, review: { rating: '5' }, cancel: {} }))
           await denied(() => other.post(detail + '/' + action, data), 404, action);
       }
     }

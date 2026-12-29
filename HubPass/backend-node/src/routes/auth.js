@@ -131,6 +131,7 @@ function login(c) {
   if (u.status !== 'ACTIVE') return fail('Tài khoản đã bị khóa. Vui lòng liên hệ cơ sở.', 403);
   db.x('UPDATE users SET failed_logins=0, locked_until=NULL, last_login_at=? WHERE id=?', [clock.nowDb(), u.id]);
   startSession(c, u.id);
+  if (c.form.get('remember')) c.session.set('remember', true);
   if (u.role !== 'CUSTOMER') audit.log('auth.login', 'user', u.id, { actor: u });
   flash(`Xin chào, ${u.full_name}!`, 'success');
   if (c.values.get('next')) return redirect(safeNext('/me'));

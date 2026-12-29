@@ -39,9 +39,10 @@ class Session {
     const attrs = `; HttpOnly; Path=/; SameSite=Lax${config.COOKIE_SECURE ? '; Secure' : ''}`;
     if (!Object.keys(this.data).length) return this.had && this.modified ? `${COOKIE}=; Max-Age=0${attrs}` : null;
     if (!this.modified && !this.data.uid) return null;      // khách chưa đăng nhập: chỉ gửi khi có thay đổi
-    const life = config.SESSION_DAYS * 86400;
+    // Có "lưu đăng nhập": giữ 30 ngày. Không tick: cookie mất khi đóng trình duyệt, server cho tối đa 1 ngày.
+    const keep = !!this.data.remember, life = (keep ? config.REMEMBER_DAYS : 1) * 86400;
     const body = Buffer.from(JSON.stringify({ d: this.data, e: Date.now() + life * 1000 })).toString('base64url');
-    return `${COOKIE}=${body}.${sign(body)}${this.data.uid ? `; Max-Age=${life}` : ''}${attrs}`;
+    return `${COOKIE}=${body}.${sign(body)}${this.data.uid && keep ? `; Max-Age=${life}` : ''}${attrs}`;
   }
 }
 

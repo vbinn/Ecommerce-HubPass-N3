@@ -11,7 +11,7 @@ const config = require('./config');
 const clock = require('./clock');
 const db = require('./db');
 const { cur, user, takeFlashes, Args } = require('./context');
-const { PyFloat, asFloat, round, round1, urlencode } = require('./py');
+const { PyFloat, asFloat, round, round1, urlencode, ValueError } = require('./py');
 const { csrfToken } = require('./security');
 
 nunjucks.installJinjaCompat();                              // cắt chuỗi/mảng [a:b], True/False/None
@@ -145,7 +145,27 @@ const Loader = nunjucks.Loader.extend({
 });
 const env = new nunjucks.Environment(new Loader(path.join(config.APP, 'templates')), { autoescape: true });
 
+function accessTime(value) {
+  if (!value) return null;
+  try {
+    return clock.fromDb(value);
+  } catch (error) {
+    if (error instanceof ValueError) return null;
+    throw error;
+  }
+}
+
+function accessDuration(booking) {
+  const start = accessTime(booking.checkin_at);
+  const end = booking.status === 'IN_USE' ? clock.now() : accessTime(booking.checkout_at);
+  if (!start || !end || end < start) return null;
+  const minutes = Math.floor((end - start) / clock.MIN);
+  return Math.floor(minutes / 60) + ' giờ ' + String(minutes % 60).padStart(2, '0') + ' phút';
+}
+
 const filters = {
+  access_duration: accessDuration,
+  access_dt: value => accessTime(value) ? clock.fmtDt(value) : '—',
   vnd: clock.vnd, dt: clock.fmtDt, tm: clock.fmtTime, dd: clock.fmtDate, dlong: clock.fmtDayLong, dmy: clock.fmtDayStr,
   amen: (s) => (s || '').split(',').map((a) => a.trim()).filter(Boolean),
   string: (v) => (v instanceof runtime.SafeString ? v : pyStr(v)),
@@ -181,6 +201,7 @@ function render(name, vars = {}) {
     unread: u ? db.val('SELECT COUNT(*) FROM notifications WHERE user_id=? AND read_at IS NULL', [u.id], 0) : 0,
     biz: Object.fromEntries(BIZ.map((k) => [k, settings.get(k)])),
     dev_mode: config.DEV_SIMULATOR,
+    nav_types: db.q('SELECT id, name FROM room_types ORDER BY capacity'),
     ...vars,
   });
 }

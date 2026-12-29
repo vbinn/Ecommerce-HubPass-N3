@@ -60,7 +60,7 @@ const config = {
   SMTP_PASSWORD: env('SMTP_PASSWORD', ''),
   SMTP_FROM: env('SMTP_FROM', 'HubPass <no-reply@hubpass.local>'),
   COOKIE_SECURE: flag('COOKIE_SECURE', '0'),
-  SESSION_DAYS: 7,
+  REMEMBER_DAYS: 30,
   AUTO_SEED: true,
   TESTING: false,
 };

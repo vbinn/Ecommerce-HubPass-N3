@@ -1,6 +1,8 @@
 {% extends "base.html" %}{% from "macros.html" import csrf, badge %}
 {% block title %}{{ s.title }}{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/image-upload.js') }}"></script>{% endblock %}
 {% block content %}<div class="container"><div class="page-head"><div class="crumbs"><a href="/admin">Quản trị</a> / <a href="/admin/{{ entity }}">{{ s.title }}</a> / {{ 'Sửa' if row else 'Thêm mới' }}</div><h1>{{ 'Sửa' if row else 'Thêm' }} · {{ s.title }}</h1></div>
+{% if s.note and rid %}<p class="muted small" style="max-width:860px">{{ s.note }}</p>{% endif %}
 <form class="panel" method="post" style="max-width:860px">{{ csrf() }}<div class="form-grid">{% for f in s.fields %}
 {% if f.type == 'bool' %}<div class="field"><label class="check"><input type="checkbox" name="{{ f.name }}" value="1" {{ 'checked' if vals[f.name] in (1, '1', True) else '' }}> {{ f.label }}</label></div>
 {% else %}<div class="field" {% if f.type == 'textarea' %}style="grid-column:1/-1"{% endif %}><label for="f-{{ f.name }}">{{ f.label }}{% if f.req %} *{% endif %}</label>
@@ -12,6 +14,12 @@
 {% else %}<input id="f-{{ f.name }}" type="text" name="{{ f.name }}" value="{{ vals[f.name] }}" {{ 'required' if f.req }}>{% endif %}
 {% if f.help %}<span class="hint">{{ f.help }}</span>{% endif %}</div>{% endif %}{% endfor %}</div>
 <div class="row"><button class="btn" type="submit">Lưu</button><a class="btn btn-ghost" href="/admin/{{ entity }}">Hủy</a></div></form>
+{% if entity == 'rooms' and rid %}<div class="panel mt"><h2>Ảnh phòng ({{ images|length }}/6)</h2>
+<input type="file" accept="image/*" multiple aria-label="Chọn ảnh phòng" data-upload="/admin/rooms/{{ rid }}/images/add" data-token="{{ csrf_token() }}">
+<p class="hint" data-upload-status aria-live="polite">Chọn một hoặc nhiều ảnh, ảnh được nén rồi tải lên ngay.</p>
+<div class="grid g3">{% for i in images %}<div><img src="{{ i.path }}" alt="Ảnh {{ loop.index }}" class="card-img">
+{% if i.is_cover %}<span class="badge b-hl">Ảnh bìa</span>{% else %}<form method="post" action="/admin/rooms/{{ rid }}/images/cover">{{ csrf() }}<input type="hidden" name="image_id" value="{{ i.id }}"><button class="btn btn-ghost btn-sm" type="submit">Đặt làm bìa</button></form>{% endif %}
+<form method="post" action="/admin/rooms/{{ rid }}/images/delete" data-confirm="Xóa ảnh này?">{{ csrf() }}<input type="hidden" name="image_id" value="{{ i.id }}"><button class="btn btn-danger btn-sm" type="submit">Xóa</button></form></div>{% endfor %}</div></div>{% endif %}
 {% if entity == 'rooms' and rid %}<div class="panel mt"><h2>Đơn đang bị ảnh hưởng ({{ affected|length }})</h2>{% if affected %}<p class="small">Nếu phòng bảo trì, xử lý các đơn dưới đây: đổi sang phòng tương đương (qua lễ tân) hoặc hủy do cơ sở.</p>
 <div class="table-wrap"><table class="table"><tbody>{% for b in affected %}<tr><td><a href="/staff/booking/{{ b.code }}">{{ b.code }}</a></td><td>{{ b.customer_name }}</td><td>{{ b.start_at|dd }} {{ b.start_at|tm }}–{{ b.end_at|tm }}</td><td>{{ badge(b.status) }}</td></tr>{% endfor %}</tbody></table></div>
 <form method="post" action="/admin/rooms/{{ rid }}/cancel-affected" data-confirm="Hủy TẤT CẢ đơn này (hoàn 100% + voucher đền bù)?" class="mt-s">{{ csrf() }}<button class="btn btn-danger" type="submit">Hủy tất cả (hoàn 100% + voucher đền bù)</button></form>{% else %}<p class="muted">Không có.</p>{% endif %}</div>{% endif %}</div>{% endblock %}
