@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const clock = require('../src/clock');
 const config = require('../src/config');
 const db = require('../src/db');
+const settings = require('../src/services/settings');
 const py = require('../src/py');
 const qr = require('../src/qr');
 const { hashPassword, checkPassword } = require('../src/security');
@@ -394,6 +395,223 @@ describe('Hàm nền', () => {
     assert.equal(qr.makeMatrix('HUBPASS:ABCD2345').length, 25);
     assert.throws(() => qr.makeMatrix('x'.repeat(300)));
   });
+});
+
+describe('F04 - Ngày giờ đặt phòng mặc định', () => {
+  const cases = [
+    ['05:00', 0, '07:00'],
+    ['08:10', 0, '09:00'],
+    ['20:29', 0, '21:00'],
+    ['20:31', 1, '07:00'],
+    ['23:56', 1, '07:00']
+  ];
+
+  for (const [time, days, expected] of cases) {
+    it(`Truy cập lúc ${time} → ${days ? 'ngày mai' : 'hôm nay'
+      } ${expected}`, async () => {
+        const today = clock.localToday();
+        goTo(clock.parseLocal(today, time));
+
+        const date = clock.parseDay(today)
+          .plus(days * clock.DAY)
+          .strftime('%Y-%m-%d');
+
+        const c = new Client();
+        const res = await c.get('/');
+
+        assert.equal(res.status, 200);
+
+        function inputValue(id) {
+          const tag = res.text.match(
+            new RegExp(`<input\\b[^>]*id="${id}"[^>]*>`)
+          );
+
+          assert.ok(tag);
+          return tag[0].match(/\bvalue="([^"]*)"/)?.[1];
+        }
+
+        assert.equal(inputValue('s-date'), date);
+        const startSelect = res.text.match(
+          /<select\b[^>]*id="s-start"[^>]*>([\s\S]*?)<\/select>/
+        );
+
+        assert.ok(startSelect);
+
+        const selectedStart = startSelect[1].match(
+          /<option\b[^>]*value="([^"]*)"/
+        )?.[1];
+
+        assert.equal(selectedStart, expected);
+      });
+  }
+});
+
+describe('F04 - Giới hạn khung giờ tìm phòng', () => {
+
+  const cases = [
+    [30, [
+      { start: '19:30', hours: [1, 2] },
+      { start: '20:00', hours: [1, 2] },
+      { start: '20:30', hours: [1] },
+      { start: '21:00', hours: [1] }
+    ]],
+    [60, [
+      { start: '20:00', hours: [1, 2] },
+      { start: '21:00', hours: [1] }
+    ]]
+  ];
+
+  for (const [step, expected] of cases) {
+    it(`Loại bỏ giờ đã qua và thời lượng vượt giờ đóng cửa (bước ${step} phút)`, async () => {
+      settings.setValue('slot_minutes', step);
+      const today = clock.localToday();
+      goTo(clock.parseLocal(today, '18:42'));
+
+      const c = new Client();
+      const res = await c.get('/api/booking-options', { date: today });
+
+      assert.equal(res.status, 200);
+      assert.deepEqual(res.json().slots, expected);
+    });
+  }
+
+  it('Hết giờ đặt hôm nay nhưng vẫn đặt được ngày mai', async () => {
+    const today = clock.localToday();
+    goTo(clock.parseLocal(today, '20:35'));
+
+    const tomorrow = clock.parseDay(today)
+      .plus(clock.DAY)
+      .strftime('%Y-%m-%d');
+
+    const c = new Client();
+
+    const current = await c.get('/api/booking-options', {
+      date: today
+    });
+
+    assert.equal(current.status, 200);
+    assert.deepEqual(current.json().slots, []);
+
+    const next = await c.get('/api/booking-options', {
+      date: tomorrow
+    });
+
+    assert.equal(next.status, 200);
+
+    const slots = next.json().slots;
+
+    assert.deepEqual(slots[0], {
+      start: '07:00',
+      hours: [1, 2, 3, 4, 5, 6, 7, 8]
+    });
+
+    assert.deepEqual(slots.at(-1), {
+      start: '21:00',
+      hours: [1]
+    });
+  });
+
+  it('Không trả khung giờ cho ngày ngoài hạn đặt phòng', async () => {
+    const today = clock.parseDay(clock.localToday());
+
+    const dates = [
+      today.minus(clock.DAY).strftime('%Y-%m-%d'),
+      today.plus(31 * clock.DAY).strftime('%Y-%m-%d')
+    ];
+
+    const c = new Client();
+
+    for (const date of dates) {
+      const res = await c.get('/api/booking-options', {
+        date
+      });
+
+      assert.equal(res.status, 200);
+      assert.deepEqual(res.json().slots, []);
+    }
+  });
+
+});
+
+describe('F04 - Đồng bộ trạng thái bảng giờ', () => {
+
+  it('Không cho bấm các ô giờ không đủ điều kiện đặt', async () => {
+    const today = clock.localToday();
+    goTo(clock.parseLocal(today, '18:42'));
+
+    const c = new Client();
+    const res = await c.get('/');
+
+    assert.equal(res.status, 200);
+
+    const inactive = Array.from(
+      res.text.matchAll(
+        /<span\b[^>]*class="cell past"[^>]*data-board-start="([^"]+)"/g
+      ),
+      m => m[1]
+    );
+
+    assert.ok(inactive.includes('18:00'));
+    assert.ok(inactive.includes('19:00'));
+
+    const active = Array.from(
+      res.text.matchAll(
+        /<a\b[^>]*data-board-start="([^"]+)"/g
+      ),
+      m => m[1]
+    );
+
+    assert.ok(active.length > 0);
+
+    assert.ok(active.every(
+      time => ['20:00', '21:00'].includes(time)
+    ));
+  });
+
+  it('Bảng giờ ngày mai điều hướng đúng ngày đặt phòng', async () => {
+    const today = clock.localToday();
+    goTo(clock.parseLocal(today, '20:35'));
+
+    const tomorrow = clock.parseDay(today)
+      .plus(clock.DAY)
+      .strftime('%Y-%m-%d');
+
+    const c = new Client();
+    const res = await c.get('/');
+
+    assert.equal(res.status, 200);
+
+    assert.ok(
+      res.text.includes(`data-board-date="${tomorrow}"`)
+    );
+
+    assert.match(res.text, /class="deck"/);
+    assert.match(res.text, /class="cube-wrap"/);
+    assert.match(res.text, /<tr\b[^>]*data-type="[^"]+"/);
+    assert.match(res.text, /js\/home-preview\.js/);
+    assert.match(res.text, /js\/home_booking\.js/);
+
+    const links = Array.from(
+      res.text.matchAll(
+        /<a\b[^>]*href="([^"]*)"[^>]*data-board-start="([^"]+)"/g
+      )
+    );
+
+    assert.ok(links.length > 0);
+
+    for (const [, href, start] of links) {
+      const url = new URL(
+        href.replace(/&amp;/g, '&'),
+        'http://localhost'
+      );
+
+      assert.equal(url.pathname, '/rooms');
+      assert.equal(url.searchParams.get('date'), tomorrow);
+      assert.equal(url.searchParams.get('start'), start);
+      assert.equal(url.searchParams.get('hours'), '1');
+    }
+  });
+
 });
 
 describe('Đặt phòng', () => {

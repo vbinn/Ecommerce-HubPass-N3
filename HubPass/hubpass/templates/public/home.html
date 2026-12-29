@@ -6,27 +6,133 @@
   <div>
     <h1>Chỗ học, chỗ họp.<br>Đặt theo giờ, vào bằng QR.</h1>
     <p class="lead">{{ types|length }} loại không gian từ phòng đơn đến khu học chung {{ hall.capacity }} chỗ. Thanh toán trước bằng chuyển khoản, nhận mã QR ngay và check-in không cần chờ.</p>
-    <form class="searchbar" action="/rooms" method="get" aria-label="Tìm phòng trống">
-      <div class="field"><label for="s-date">Ngày</label><input id="s-date" type="date" name="date" value="{{ today }}" min="{{ today }}" required></div>
-      <div class="field"><label for="s-start">Giờ bắt đầu</label><input id="s-start" type="time" name="start" value="{{ default_start.strftime('%H:%M') }}" step="3600" required></div>
-      <div class="field"><label for="s-hours">Thời lượng</label><select id="s-hours" name="hours">{% for h in [1,2,3,4,6,8] %}<option value="{{ h }}">{{ h|string|replace('.0','')|replace('.', ',') }} giờ</option>{% endfor %}</select></div>
-      <div class="field"><label for="s-people">Số người</label><input id="s-people" type="number" name="people" min="1" max="100" value="2"></div>
-      <button class="btn" type="submit">Tìm phòng trống</button>
-    </form>
+    <form id="home-search" class="searchbar" action="/rooms" method="get" aria-label="Tìm phòng trống">
+
+        <div class="field">
+          <label for="s-date">Ngày</label>
+          <input id="s-date" type="date" name="date"
+            value="{{ default_start.strftime('%Y-%m-%d') if default_start else today }}" min="{{ today }}"
+            max="{{ max_date }}" required>
+        </div>
+
+        <div class="field">
+          <label for="s-start">Giờ bắt đầu</label>
+          <select id="s-start" name="start" required {% if not booking_slots %}disabled{% endif %}>
+            {% for slot in booking_slots %}
+            <option value="{{ slot.start }}" data-hours="{{ slot.hours|join(',') }}">
+              {{ slot.start }}
+            </option>
+            {% else %}
+            <option value="">Không còn giờ phù hợp</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="s-hours">Thời lượng</label>
+          <select id="s-hours" name="hours" required {% if not booking_slots %}disabled{% endif %}>
+            {% if booking_slots %}
+            {% for h in booking_slots[0].hours %}
+            <option value="{{ h }}">{{ h }} giờ</option>
+            {% endfor %}
+            {% else %}
+            <option value="">Không có thời lượng</option>
+            {% endif %}
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="s-people">Số người</label>
+          <input id="s-people" type="number" name="people" min="1" max="100" value="2" required>
+        </div>
+
+        <button id="s-submit" class="btn" type="submit" {% if not booking_slots %}disabled{% endif %}>
+          Tìm phòng trống
+        </button>
+
+        <p id="s-availability" class="small muted" role="status" style="grid-column:1/-1;margin:0" {% if booking_slots
+          %}hidden{% endif %}>
+          Ngày đã chọn không còn khung giờ đặt hợp lệ.
+        </p>
+      </form>
   </div>
   <div class="deck" aria-hidden="true">{% for t in types %}{% if loop.index0 < 4 %}<div class="face">{% if t.image %}<img src="{{ t.image }}" alt="">{% else %}<b>{{ t.capacity }}</b>{% endif %}<span>{{ t.name }}</span></div>{% endif %}{% endfor %}</div>
 </div></section>
 
 <section class="hero screen"><div class="container board-grid">
-  <div class="board" role="region" aria-label="Bảng giờ phòng trống">
-    <div class="row between"><div><h2>Bảng giờ {{ 'hôm nay' if board_day == today else 'ngày mai' }}</h2><div class="sub">{{ board_day|dmy }} · bấm vào ô để xem phòng trống</div></div><div class="sub" data-clock></div></div>
-    {% if rows %}
-    <table><thead><tr><th scope="col">Loại phòng</th>{% for l in labels %}<th scope="col">{{ l }}</th>{% endfor %}</tr></thead>
-    <tbody>{% for r in rows %}<tr data-type="{{ r.type.id }}"><td class="label">{{ r.type.name.split(' ')[0:3]|join(' ') }}<small>{{ r.count }} {{ 'khu' if r.type.booking_mode == 'SEAT' else 'phòng' }} · {{ r.type.capacity }} {{ 'chỗ' if r.type.booking_mode == 'SEAT' else 'người' }}</small></td>
-      {% for c in r.cells %}<td>{% set hh = labels[loop.index0] %}<a href="/rooms?type={{ r.type.id }}{% if c.state in ('free','few') and (board_day != today or hh|int > now_hour) %}&date={{ board_day }}&start={{ hh }}:00&hours=1{% endif %}" class="cell {{ c.state }}" aria-label="{{ r.type.name }} lúc {{ labels[loop.index0] }}h: {{ 'còn' if c.state in ('free','few') else 'hết' }} {{ c.n if c.state in ('free','few') else '' }}" style="text-decoration:none">{% if c.state in ('free','few') %}{{ c.n }}{% endif %}</a></td>{% endfor %}</tr>{% endfor %}</tbody></table>
-    <div class="legend"><span><i style="background:var(--hl)"></i>Còn nhiều</span><span><i style="background:#9c8a2e"></i>Sắp hết</span><span><i style="background:#34444f"></i>Hết chỗ</span><span><i style="background:#1f2c36"></i>Đã qua</span><span>Số trong ô = phòng/ghế còn trống</span></div>
-    {% else %}<p class="sub mt">Ngày này cơ sở đóng cửa.</p>{% endif %}
-  </div>
+  <div class="board" role="region" aria-label="Bảng giờ phòng trống" data-board-date="{{ board_day }}">
+
+      <div class="row between">
+        <div>
+          <h2>Bảng giờ {{ 'hôm nay' if board_day == today else 'ngày mai' }}</h2>
+          <div class="sub">
+            {{ board_day|dmy }} · bấm vào ô để xem phòng trống
+          </div>
+        </div>
+        <div class="sub" data-clock></div>
+      </div>
+
+      {% if rows %}
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Loại phòng</th>
+
+            {% for l in labels %}
+            <th scope="col">{{ l }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+
+        <tbody>
+          {% for r in rows %}
+          <tr data-type="{{ r.type.id }}">
+            <td class="label">
+              {{ r.type.name.split(' ')[0:3]|join(' ') }}
+              <small>
+                {{ r.count }}
+                {{ 'khu' if r.type.booking_mode == 'SEAT' else 'phòng' }}
+                · {{ r.type.capacity }}
+                {{ 'chỗ' if r.type.booking_mode == 'SEAT' else 'người' }}
+              </small>
+            </td>
+
+            {% for c in r.cells %}
+            {% set hh = board_starts[loop.index0] %}
+
+            <td>
+              {% if c.state in ('free','few') %}
+              <a href="/rooms?type={{ r.type.id }}&date={{ board_day }}&start={{ hh }}&hours=1"
+                class="cell {{ c.state }}" data-board-start="{{ hh }}"
+                aria-label="{{ r.type.name }} lúc {{ hh }}: còn {{ c.n }}" style="text-decoration:none">
+                {{ c.n }}
+              </a>
+              {% else %}
+              <span class="cell {{ c.state }}" data-board-start="{{ hh }}" role="img"
+                aria-label="{{ r.type.name }} lúc {{ hh }}: {{ 'Không còn nhận đặt' if c.state == 'past' else 'Hết chỗ' }}">
+              </span>
+              {% endif %}
+            </td>
+
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+      <div class="legend">
+        <span><i style="background:var(--hl)"></i>Còn nhiều</span>
+        <span><i style="background:#9c8a2e"></i>Sắp hết</span>
+        <span><i style="background:#34444f"></i>Hết chỗ</span>
+        <span><i style="background:#1f2c36"></i>Không còn nhận đặt</span>
+        <span>Số trong ô = phòng/ghế còn trống</span>
+      </div>
+
+      {% else %}
+      <p class="sub mt">Ngày này cơ sở đóng cửa.</p>
+      {% endif %}
+
+    </div>
   <div class="cube-wrap" aria-hidden="true"><div class="cube">{% for t in types %}<div class="face{{ ' on' if loop.first else '' }}" data-type="{{ t.id }}">{% if t.image %}<img src="{{ t.image }}" alt="">{% else %}<b>{{ t.capacity }}</b>{% endif %}<span>{{ t.name }}</span></div>{% endfor %}</div></div>
 </div></section>
 
@@ -50,4 +156,7 @@
 {% if vouchers %}<section class="section tight"><div class="container"><h2>Mã giảm giá</h2><div class="grid g4">{% for v in vouchers %}<div class="panel flat"><strong class="codebox" style="font-size:1rem;letter-spacing:.1em">{{ v.code }}</strong><p class="small mt-s" style="margin-bottom:0">{{ v.description }}</p></div>{% endfor %}</div></div></section>{% endif %}
 
 {% if reviews %}<section class="section tight"><div class="container"><h2>Khách nói gì</h2><div class="grid g3">{% for v in reviews %}<div class="panel">{{ stars(v.rating) }}<p class="mt-s">“{{ v.comment }}”</p><p class="small muted" style="margin:0">{{ v.full_name.split(' ')[-1] }} · {{ v.room_name }}</p></div>{% endfor %}</div></div></section>{% endif %}
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/home_booking.js') }}"></script>
 {% endblock %}
