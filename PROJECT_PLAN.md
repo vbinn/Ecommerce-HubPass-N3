@@ -28,7 +28,7 @@ Thời hạn để trống, nhóm điền theo hạn chính thức. Trạng thá
 | Mã | Công việc | Người phụ trách | Kết quả cần đạt | Thời hạn | Trạng thái |
 |---|---|---|---|---|---|
 | CV01 | Phân tích yêu cầu (issue #1) | Duyên | Tài liệu yêu cầu, sơ đồ | ___ | Chờ review |
-| CV02 |Theme, layout, component trong mã nguồn (F34) | Duyên | | ___ | Chưa xong |
+| CV02 |	Design System và component dùng chung(F34) | Duyên | | Theme, layout, component trong mã nguồn  | Chưa xong |
 | CV03 | Tài khoản, phân quyền (F01–F03) | Tùng | Xác thực, hồ sơ và phân quyền theo vai trò | ___ | Đã triển khai và kiểm thử |
 | CV04 | Thanh toán, thông báo (F13, F32) | Tùng | SePay thử nghiệm, thông báo và nhắc lịch trên web | ___ | Đã triển khai và kiểm thử, chờ nghiệm thu độc lập |
 | CV05 | Phòng, đặt phòng (F07–F12, F31) | Trí | Đặt phòng không trùng lịch | ___ | Chưa xong |
