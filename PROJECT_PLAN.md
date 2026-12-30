@@ -16,7 +16,7 @@ Nhóm tự quản, không có nhóm trưởng chính thức.
 | Giai đoạn | Nội dung | Thời gian đề xuất | Kết quả |
 |---|---|---|---|
 | 1 | Khảo sát, xác định yêu cầu | Tuần 1 | REQUIREMENTS.md được nhóm duyệt |
-| 2 | Thiết kế giao diện | Tuần 1 | Figma, Design System |
+| 2 | Thiết kế giao diện | Tuần 1 | 	Design System, layout và component dùng chung |
 | 3 | Frontend | Tuần 2 | Giao diện các module |
 | 4 | Backend, cơ sở dữ liệu | Tuần 2–3 | API và CSDL |
 | 5 | Tích hợp, kiểm thử | Tuần 3–4 | Luồng chính chạy được, test đạt |
@@ -28,7 +28,7 @@ Thời hạn để trống, nhóm điền theo hạn chính thức. Trạng thá
 | Mã | Công việc | Người phụ trách | Kết quả cần đạt | Thời hạn | Trạng thái |
 |---|---|---|---|---|---|
 | CV01 | Phân tích yêu cầu (issue #1) | Duyên | Tài liệu yêu cầu, sơ đồ | ___ | Chờ review |
-| CV02 | Thiết kế Figma, Design System (F34) | Duyên | File Figma | ___ | Chưa xong |
+| CV02 |Theme, layout, component trong mã nguồn (F34) | Duyên | | ___ | Chưa xong |
 | CV03 | Tài khoản, phân quyền (F01–F03) | Tùng | Xác thực, hồ sơ và phân quyền theo vai trò | ___ | Đã triển khai và kiểm thử |
 | CV04 | Thanh toán, thông báo (F13, F32) | Tùng | SePay thử nghiệm, thông báo và nhắc lịch trên web | ___ | Đã triển khai và kiểm thử, chờ nghiệm thu độc lập |
 | CV05 | Phòng, đặt phòng (F07–F12, F31) | Trí | Đặt phòng không trùng lịch | ___ | Chưa xong |
