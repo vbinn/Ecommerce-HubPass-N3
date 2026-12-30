@@ -34,7 +34,7 @@ Thời hạn để trống, nhóm điền theo hạn chính thức. Trạng thá
 | CV05 | Phòng, đặt phòng (F07–F12, F31) | Trí | Đặt phòng không trùng lịch | ___ | Chưa xong |
 | CV06 | Giao diện khách, bản đồ (F04–F06, F19, F20) | Quỳnh | Trang chủ, danh sách, sơ đồ | ___ | Chưa xong |
 | CV07 | Mã QR, check-in/out, IoT (F14–F18, F33) | Mẫn | Module ra vào, mô phỏng IoT | ___ | Chưa xong |
-| CV08 | Thành viên, điểm, voucher (F21–F24) | Duyên | Trang thành viên, quản trị voucher | ___ | Chưa xong |
+| CV08 | Thành viên, điểm, voucher (F21–F24) | Duyên | Trang thành viên, quản trị voucher | ___ | Đã kiểm thử |
 | CV09 | Combo, Dashboard (F25–F30) | Bình | Module combo, thống kê | ___ | Chưa xong |
 | CV10 | Kiểm thử tích hợp | Bình và cả nhóm | Test case, lỗi đã sửa | ___ | Chưa xong |
 | CV11 | Triển khai, báo cáo | Cả nhóm | Website online, báo cáo | ___ | Chưa xong |
